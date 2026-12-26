@@ -6,6 +6,9 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 26 Dec 2026 | The event log uses Node's built-in `node:sqlite`, with append-only enforced by triggers | No native package to build; Node 22.14 prints an experimental warning, which the scripts hide. Switch to `better-sqlite3` if it breaks |
+| 26 Dec 2026 | Phase 00 tests use throwaway worlds `test`, `test2`, `test3` and bot names `Probe`, `Probe2`, `Probe3` | A character's first world and name are part of its life and must not be used for testing |
+| 26 Dec 2026 | `minecraft-data` is 3.120.0, not the 3.97.0 its patch names | 3.97.0 has no 1.21.11 data, and Mineflayer 4.39.0 needs 3.114.0 or newer. The patch only touches 1.21.6 and applies cleanly |
 | 26 Dec 2026 | This laptop (Windows 11, Ryzen 7 8845HS, 15 GB) runs the lives for now, over the NTNU VPN | The human's choice; revisit if capacity or the VPN fails |
 | 26 Dec 2026 | One person builds | The human's answer |
 | 26 Dec 2026 | Java 21 (Eclipse Temurin) installed system-wide with winget | Paper 1.21.11 needs Java 21; the human approved |
