@@ -134,7 +134,7 @@ async function main() {
     outageId = null;
     child = fork(path.join(ROOT, 'body', 'inhabitant', 'process.js'), [], {
       cwd: path.join(ROOT, 'body'),
-      env: { ...process.env, INHABITANT_BODY: JSON.stringify({ host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version }) },
+      env: { ...process.env, INHABITANT_BODY: JSON.stringify({ host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version, life: life.name }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       execArgv: ['--disable-warning=ExperimentalWarning'],
     });

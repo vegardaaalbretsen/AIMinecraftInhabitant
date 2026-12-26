@@ -14,7 +14,7 @@ import { installContainerWatch } from './containers.js';
  * @param {{host:string, port:number, name:string, version:string, emit:(kind:string, details?:object)=>void, onBot?:(bot:any)=>void}} o
  * @returns {Promise<{bot:any, quit:()=>void, runner:any, perceive:()=>object}>} resolves once the bot has spawned
  */
-export async function startBody({ host, port, name, version, emit, onBot = () => {} }) {
+export async function startBody({ host, port, name, version, emit, onBot = () => {}, life = null }) {
   setSettings({
     host, port, auth: 'offline', minecraft_version: version,
     bot_view_distance: 8, narrate_behavior: false, block_place_delay: 0,
@@ -35,7 +35,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   onBot(bot);
   // Mineflayer adds bot.chat and bot.findBlocks when its plugins load on 'inject_allowed', one tick after createBot.
   // This listener is added after the plugin loader's, so it runs after they exist.
-  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot); installLeashes(bot); installSocial(bot, emit); installContainerWatch(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit }; });
+  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot); installLeashes(bot); installSocial(bot, emit); installContainerWatch(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit, lifeName: life ?? name }; });
   watchAggro(bot);
   installReflexes(bot);
 

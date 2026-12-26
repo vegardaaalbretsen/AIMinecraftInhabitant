@@ -54,7 +54,7 @@ const { startBody } = await import('../body/inhabitant/body.js');
 const { planFor, progress } = await import('../body/inhabitant/build/builder.js');
 let chosenId = null;
 const { bot, runner, quit } = await startBody({
-  host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version,
+  host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version, life: 'skills',
   emit: (kind, details) => {
     if (kind === 'block_placed') log.append({ source: 'body', kind, details: { ...details, build_id: chosenId }, cause_id: chosenId });
     else if (['death', 'kicked'].includes(kind)) console.log(`  body: ${kind} ${JSON.stringify(details)}`);
@@ -77,7 +77,8 @@ else {
   await cmd(`tp ${NAME} ${sx + 0.5} 200 ${sz + 0.5}`);
   await wait(3000);
   const { isEmpty } = await import('../body/inhabitant/build/place.js');
-  const Vec3 = (await import('vec3')).default;
+  const { createRequire } = await import('node:module');
+  const Vec3 = createRequire(path.join(ROOT, 'body', 'package.json'))('vec3').Vec3;
   let gy = null;
   for (let y = 199; y > -60; y--) { const b = bot.blockAt(new Vec3(sx, y, sz)); if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name)) { gy = y; break; } }
   if (gy == null) throw new Error('No ground found at the site.');
@@ -116,9 +117,34 @@ for (let i = 1; i <= 4; i++) {
   console.log(`[test] build run ${i}: ${res.ok ? 'finished' : res.reason} ${res.missing ? JSON.stringify(res.missing) : ''} — ${p.right}/${p.total} right; ${JSON.stringify(res.details ?? {}).slice(0, 400)}`);
   if (res.ok || res.reason === 'needs_missing') break;
 }
+// looking at it: a picture, the build critic, and a repair round when it finds something, at most two
+const critiques = [];
+if (res.ok && !argv.includes('--no-look')) {
+  const { loadEnv } = await import('../config/load.js');
+  const { IdunTransport } = await import('../mind/idun.js');
+  const { ModelQueue } = await import('../mind/queue.js');
+  const { critique } = await import('../mind/critic.js');
+  loadEnv();
+  const queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: process.env[config.idun.key_env] }), log });
+  const plan = planFor(bot, args);
+  const cx = Math.round(plan.blocks.reduce((n, b) => n + b.x, 0) / plan.blocks.length);
+  const cz = Math.round(plan.blocks.reduce((n, b) => n + b.z, 0) / plan.blocks.length);
+  const span = Math.max(...plan.blocks.map((b) => Math.max(Math.abs(b.x - cx), Math.abs(b.z - cz))));
+  for (let round = 1; round <= 3; round++) {
+    const photo = await runner.run('photograph', { x: cx, y: site.y + 2, z: cz, distance: span + 7 });
+    if (!photo.ok) { console.log(`[test] no picture: ${photo.reason} ${String(photo.message).slice(-200)}`); break; }
+    const c = await critique(queue, { design, file: photo.details.file, eventId: chosenId });
+    critiques.push({ round, file: photo.details.file, ...c });
+    log.append({ source: 'harness', kind: 'critique', details: { round, file: photo.details.file, ...c }, cause_id: chosenId });
+    console.log(`[test] critic, round ${round}: looks like "${c.looks_like}"; acceptable ${c.acceptable}; ${c.problems.map((p) => `${p.where}: ${p.what}`).join(' | ') || 'no problems'}`);
+    if (c.acceptable || round === 3) break;
+    const again = await runner.run('build', args); // checks every block again and repairs what is off
+    console.log(`[test] repair round ${round}: ${again.ok ? 'all right' : again.reason} ${JSON.stringify(again.details ?? {}).slice(0, 200)}`);
+  }
+}
 const after = progress(bot, args);
 log.append({ source: 'harness', kind: 'action_result', details: { ...res, args: { design: name } }, cause_id: chosenId });
-const report = { design: name, site, ok: res.ok, reason: res.reason ?? null, right: after.right, total: after.total, minutes: Math.round((Date.now() - t0) / 6000) / 10, finished_at: new Date().toISOString() };
+const report = { design: name, site, critiques, ok: res.ok, reason: res.reason ?? null, right: after.right, total: after.total, minutes: Math.round((Date.now() - t0) / 6000) / 10, finished_at: new Date().toISOString() };
 writeFileSync(path.join(ROOT, 'docs', 'measurements', `${new Date().toISOString().slice(0, 10)}-build-${name}.json`), JSON.stringify(report, null, 2));
 console.log(`[test] ${JSON.stringify(report)}`);
 rcon.close();

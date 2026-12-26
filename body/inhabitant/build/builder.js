@@ -96,7 +96,10 @@ export async function build(bot, a) {
   const scaffolds = new Set();        // blocks it placed only to stand on
   const designItems = new Set(plan.blocks.map((b) => itemFor(b.block)).concat(plan.foundation.map((f) => f.block)));
   const scaffold = SCAFFOLD.find((s) => !designItems.has(s) && (inv(bot)[s] ?? 0) > 0) ?? null;
-  const onPlaced = (_old, nu) => { if (nu && !want.has(key(nu.position)) && SCAFFOLD.includes(nu.name)) scaffolds.add(key(nu.position)); };
+  // scaffolding is only what the pathfinder puts down to stand on: the chosen scaffold block, placed while the
+  // builder itself was not placing. The foundation and the design are never taken for scaffolding.
+  let placing = false;
+  const onPlaced = (_old, nu) => { if (nu && !placing && scaffold && nu.name === scaffold && !want.has(key(nu.position))) scaffolds.add(key(nu.position)); };
   bot.on('blockPlaced', onPlaced);
   const stats = { placed: 0, already: 0, cleared: 0, failed: [], repaired: 0, rounds: 0 };
   // placing block after block from one spot is not being stuck; the action manager wakes the reflex when it ends
@@ -110,13 +113,14 @@ export async function build(bot, a) {
     if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
     if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos))) return false; stats.cleared++; }
     if (!(await approach(bot, pos, protect, scaffold))) return false;
+    placing = true;
     try {
       await placeOriented(bot, b);
       protect.add(key(b));
       stats.placed++;
       emit('block_placed', { x: b.x, y: b.y, z: b.z, block: b.block, part: reason, build_id: buildId, kind: a.design.kind, purpose: a.design.purpose ?? null });
       return true;
-    } catch (e) { stats.failed.push({ ...pos, block: b.block, why: e.message.slice(0, 160) }); return false; }
+    } catch (e) { stats.failed.push({ ...pos, block: b.block, why: e.message.slice(0, 160) }); return false; } finally { placing = false; }
   };
 
   try {
@@ -148,7 +152,7 @@ export async function build(bot, a) {
       if (stop()) return stats;
       const wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b));
       const inWay = plan.air.filter((s) => !isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z))));
-      const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name));
+      const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => bot.blockAt(new Vec3(x, y, z))?.name === scaffold);
       stats.rounds = round;
       if (!wrong.length && !inWay.length && !extra.length) break;
       for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z)); }
