@@ -13,6 +13,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 26 Dec 2026 | This laptop (Windows 11, Ryzen 7 8845HS, 15 GB) runs the lives for now, over the NTNU VPN | The human's choice; revisit if capacity or the VPN fails |
 | 26 Dec 2026 | One person builds | The human's answer |
 | 26 Dec 2026 | Java 21 (Eclipse Temurin) installed system-wide with winget | Paper 1.21.11 needs Java 21; the human approved |
+| 26 Dec 2026 | The 24-hour connection test no longer blocks phase 00. It runs alongside later phases, and its box is ticked when a life's log shows 24 hours connected without help | The human's choice. Later phases run long lives anyway, so the test costs no extra time |
 | 26 Dec 2026 | Creeper damage is off | One creeper could ruin a week of building |
 | 26 Dec 2026 | Nights are not skipped, and the character is free to stay up | It stays active for most of its life |
 | 26 Dec 2026 | The server accepts connections only from its own computer | Names are not checked in offline mode |
