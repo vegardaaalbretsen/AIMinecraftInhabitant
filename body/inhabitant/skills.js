@@ -18,6 +18,7 @@ import { inv, has, dist, near, hostilesSeen, isNight, item, block, NIGHT_FROM, N
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
 import { SOCIAL } from './social.js';
+import { CONTAINER_SKILLS } from './containers.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -222,6 +223,7 @@ export const SKILLS = {
   ...EXPRESSIVE,
   ...ANIMALS,
   ...SOCIAL,
+  ...CONTAINER_SKILLS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */

@@ -7,6 +7,7 @@ import { writeFileSync, renameSync } from 'node:fs';
 import { needs as computeNeeds } from './needs.js';
 import { checkFinish, cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { NoRepeat } from './norepeat.js';
+import { Possessions } from './possessions.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
 import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, parseAnswer } from './prompts.js';
@@ -25,6 +26,7 @@ export class Mind {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
     this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, ...timing };
     this.norepeat = new NoRepeat(skills);
+    this.possessions = new Possessions();
     /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
     this.reflex = null;
     this.lastReflex = null;
@@ -61,6 +63,7 @@ export class Mind {
 
   /** After a restart, continue the same life: take the newest goal, project and home from the log. */
   restore() {
+    this.possessions.restore(this.log.recent(2000, 'container_seen'));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
     const goal = last('goal_set');
     const project = last('project_set');
@@ -88,6 +91,9 @@ export class Mind {
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
       if (where?.mc_day != null) this.lastSleptDay = where.mc_day;
+    } else if (kind === 'container_seen') {
+      const loss = this.possessions.container(details ?? {});
+      if (loss) { this.#record('loss_noticed', loss, this.#lastId('container_seen')); this.wakeup?.(); }
     } else if (kind === 'reflex_started') {
       this.reflex = { name: details?.reflex ?? null, since: Date.now() };
     } else if (kind === 'reflex_finished') {
@@ -281,6 +287,8 @@ export class Mind {
     this.state.last_result = { ...compact(result), id: resultId };
     this.state.results.push(compact(result));
     if (this.state.results.length > 20) this.state.results.shift();
+    // what it took down itself is not a loss
+    if (result.ok && skill === 'take_down') this.possessions.frames.delete(`${args.x},${args.y},${args.z}`);
     if (result.ok && skill === 'sleep' && result.details?.bed) {
       this.state.home = result.details.bed;
       this.#record('home_set', { ...result.details.bed, why: 'it slept in this bed' }, resultId);
@@ -328,6 +336,7 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
     this.state.needs = computeNeeds(p, { lastSleptDay: this.lastSleptDay });
+    for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);
     return p;
   }
 

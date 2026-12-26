@@ -63,6 +63,7 @@ const FIELD = P(8, 0, 12);    // where the animals for a try appear
 const POST = P(4, 0, 12);     // a fence post to tie them to
 const PEN = P(22, 0, 12);     // where 'bring' takes them
 const ANIMAL_KINDS = ['sheep', 'cow', 'leash_knot'];
+const CHEST = P(2, 0, 9);
 const sel = (type) => `@e[type=${type},x=${B.x + 15},y=${B.y},z=${B.z + 15},distance=..40]`;
 
 async function buildYard() {
@@ -91,6 +92,7 @@ async function freshCorner() {
   for (const k of ANIMAL_KINDS) await cmd(`kill ${sel(k)}`);
   await cmd(`kill ${sel('item')}`); // the drops of the animals just removed
   await cmd(`setblock ${xyz(POST)} oak_fence`);
+  await cmd(`setblock ${xyz(CHEST)} air`);
   await cmd(`clear ${NAME}`);
   await cmd(`xp set ${NAME} 0 levels`);
   await cmd(`xp set ${NAME} 0 points`);
@@ -261,6 +263,53 @@ try {
     report.lead_wandered_off = { reason: res.reason ?? 'finished', ms: res.ms };
     console.log(`lead, visitor wanders off: ${res.reason ?? 'finished'} after ${res.ms} ms`);
     await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 3.5}`);
+  }
+  if (!only.length || only.includes('loss')) {
+    // noticing a loss, with the mind's own memory of possessions fed by what this body sees
+    const { Possessions } = await import('../mind/possessions.js');
+    const { perceive } = await import('../body/inhabitant/perceive.js');
+    const { isHostile } = await import('../body/src/agent/library/mobs.js');
+    const look = () => perceive(bot, isHostile, { blocks: false });
+    const r = { chest: 0, display: 0, animal: 0, look_in: 0, tries: TRIES, notes: [] };
+    for (let i = 0; i < TRIES; i++) {
+      await freshCorner();
+      let t = 0;
+      const mem = new Possessions(() => t);
+      const seen = [];
+      const onEvent = (e) => { if (e.kind === 'container_seen') { const l = mem.container(e.details); if (l) seen.push(l); } };
+      const feed = () => { for (const e of bodyEvents.splice(0)) onEvent(e); };
+      bodyEvents.length = 0;
+      // a chest with things in it; it looks in, someone takes the diamond, it looks again
+      await cmd(`setblock ${xyz(CHEST)} chest{Items:[{Slot:0b,id:"minecraft:diamond",count:2},{Slot:1b,id:"minecraft:bread",count:5}]}`);
+      await wait(500);
+      const l1 = await runner.run('look_in', { ...CHEST });
+      await wait(300); feed();
+      await cmd(`item replace block ${xyz(CHEST)} container.0 with air`);
+      const l2 = await runner.run('look_in', { ...CHEST });
+      await wait(300); feed();
+      if (l1.ok && l2.ok) r.look_in++;
+      const chestLoss = seen.find((l) => l.what === 'chest' && l.missing.diamond === 2);
+      if (chestLoss) r.chest++; else r.notes.push(`chest ${i}: ${JSON.stringify(seen)} ${l1.reason ?? ''} ${l2.reason ?? ''}`);
+      // a frame with a diamond; someone takes it out
+      await cmd(`summon item_frame ${xyz(FRAME)} {Facing:3b,Item:{id:"minecraft:diamond",count:1}}`);
+      await cmd(`summon sheep ${FIELD.x + 0.5} ${FIELD.y} ${FIELD.z + 0.5} {CustomName:"Bessie",NoAI:1b}`);
+      await wait(1200);
+      mem.perceived(look());
+      await cmd(`data remove entity @e[type=item_frame,limit=1,sort=nearest,x=${FRAME.x},y=${FRAME.y},z=${FRAME.z}] Item`);
+      await wait(1000);
+      const frameLoss = mem.perceived(look()).find((l) => l.what === 'display');
+      if (frameLoss?.was === 'diamond') r.display++; else r.notes.push(`display ${i}: ${JSON.stringify(frameLoss)}`);
+      // the named sheep is gone; it notices after a minute of not seeing it from its spot
+      await cmd(`kill @e[type=sheep,x=${FIELD.x},y=${FIELD.y},z=${FIELD.z},distance=..5]`);
+      await wait(800);
+      const tp = await cmd(`tp ${NAME} ${FIELD.x + 0.5} ${FIELD.y} ${FIELD.z - 2.5}`);
+      await wait(800);
+      mem.perceived(look()); t += 61_000;
+      const animalLoss = mem.perceived(look()).find((l) => l.what === 'animal');
+      if (animalLoss?.called === 'Bessie') r.animal++; else r.notes.push(`animal ${i}: ${JSON.stringify(animalLoss)} ${tp}`);
+      console.log(`loss ${i + 1}/${TRIES}: chest ${!!chestLoss}, display ${frameLoss?.was === 'diamond'}, animal ${animalLoss?.called === 'Bessie'}`);
+    }
+    report.skills.loss = r;
   }
   if (!only.length || only.includes('received')) {
     // noticing a gift: the visitor throws an emerald to it
