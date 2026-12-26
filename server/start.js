@@ -30,6 +30,8 @@ async function stopChild(child) {
 }
 
 let child = await runOnce();
+// What the human types in this window goes to the server console, like `op <name>`.
+process.stdin.on('data', (d) => { try { child.stdin.write(d); } catch { /* server is restarting */ } });
 // On the first start Paper writes its own config. Set anti-xray, and restart if it changed.
 if (existsSync(paper.paperWorldDefaults(life)) && paper.applyAntiXray(server, life)) {
   console.log('[setup] Anti-xray settings changed; restarting so Paper loads them.');
