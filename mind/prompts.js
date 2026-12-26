@@ -127,7 +127,7 @@ export function formatPerception(p, home) {
   const w = p.where ?? {};
   const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
     .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
-  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
   const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}`);
   return [

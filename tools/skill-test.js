@@ -45,6 +45,10 @@ const ANVIL = P(2, 0, 2);
 const SIGN = P(6, 0, 4);
 const WALL = P(12, 1, 2);     // a block in the wall; frames hang on its south side
 const FRAME = P(12, 1, 3);    // where that frame hangs
+const FIELD = P(8, 0, 12);    // where the animals for a try appear
+const POST = P(4, 0, 12);     // a fence post to tie them to
+const PEN = P(22, 0, 12);     // where 'bring' takes them
+const ANIMAL_KINDS = ['sheep', 'cow', 'leash_knot'];
 const sel = (type) => `@e[type=${type},x=${B.x + 15},y=${B.y},z=${B.z + 15},distance=..40]`;
 
 async function buildYard() {
@@ -68,6 +72,9 @@ async function freshCorner() {
   await cmd(`kill ${sel('glow_item_frame')}`);
   await cmd(`kill ${sel('item')}`);
   await cmd(`setblock ${xyz(SIGN)} air`);
+  for (const k of ANIMAL_KINDS) await cmd(`kill ${sel(k)}`);
+  await cmd(`kill ${sel('item')}`); // the drops of the animals just removed
+  await cmd(`setblock ${xyz(POST)} oak_fence`);
   await cmd(`clear ${NAME}`);
   await cmd(`xp set ${NAME} 0 levels`);
   await cmd(`xp set ${NAME} 0 points`);
@@ -76,6 +83,7 @@ async function freshCorner() {
 }
 
 // ---------------------------------------------------------------- what each skill gets
+const summon = async (kind, dx = 0) => { await cmd(`summon ${kind} ${FIELD.x + dx + 0.5} ${FIELD.y} ${FIELD.z + 0.5}`); await wait(600); };
 const TESTS = {
   rename: {
     setup: async () => { await cmd(`give ${NAME} iron_pickaxe`); await cmd(`xp set ${NAME} 5 levels`); },
@@ -92,6 +100,51 @@ const TESTS = {
     setup: async () => { await cmd(`give ${NAME} item_frame`); await cmd(`give ${NAME} diamond`); },
     args: () => ({ item: 'diamond', ...WALL }),
     stopOn: 'entitySpawn', // the frame hangs, the diamond is still in hand
+  },
+  name_animal: {
+    setup: async (i) => { await cmd(`give ${NAME} name_tag[custom_name="Bessie ${i}"]`); await summon('sheep'); },
+    args: (i) => ({ animal: 'sheep', name: `Bessie ${i}` }),
+    stopAfterMs: 400,
+  },
+  leash: {
+    setup: async () => { await cmd(`give ${NAME} lead`); await summon('sheep'); },
+    args: () => ({ animal: 'sheep' }),
+    stopAfterMs: 400,
+  },
+  tie: {
+    setup: async () => { await cmd(`give ${NAME} lead`); await summon('sheep'); await runner.run('leash', { animal: 'sheep' }); },
+    args: () => ({ ...POST }),
+    stopAfterMs: 400,
+  },
+  unleash: {
+    setup: async () => { await cmd(`give ${NAME} lead`); await summon('sheep'); await runner.run('leash', { animal: 'sheep' }); },
+    args: () => ({ animal: 'sheep' }),
+    stopAfterMs: 300,
+  },
+  bring: {
+    setup: async () => { await cmd(`give ${NAME} lead`); await summon('sheep'); },
+    args: () => ({ animal: 'sheep', ...PEN }),
+    stopAfterMs: 2500, // on the way, with the sheep on its lead
+  },
+  feed: {
+    setup: async () => { await cmd(`give ${NAME} wheat 3`); await summon('cow'); },
+    args: () => ({ animal: 'cow' }),
+    stopAfterMs: 300,
+  },
+  breed: {
+    setup: async () => { await cmd(`give ${NAME} wheat 2`); await summon('cow'); await summon('cow', 2); },
+    args: () => ({ animal: 'cow' }),
+    stopAfterMs: 1500, // between the first and the second cow
+  },
+  shear: {
+    setup: async () => { await cmd(`give ${NAME} shears`); await summon('sheep'); },
+    args: () => ({}),
+    stopAfterMs: 300,
+  },
+  dye_animal: {
+    setup: async () => { await cmd(`give ${NAME} red_dye`); await summon('sheep'); },
+    args: () => ({ dye: 'red_dye' }),
+    stopAfterMs: 300,
   },
   take_down: {
     setup: async () => { await cmd(`summon item_frame ${xyz(FRAME)} {Facing:3b,Item:{id:"minecraft:diamond",count:1}}`); await wait(500); },
@@ -121,7 +174,16 @@ async function lostItems(before) {
   for (const [k, v] of Object.entries(before)) if ((now[k] ?? 0) < v) lost[k] = v - (now[k] ?? 0);
   const frame = (await rcon.command(`data get entity @e[type=item_frame,limit=1,x=${B.x + 15},y=${B.y},z=${B.z + 15},distance=..40] Item.id`)).match(/minecraft:([a-z0-9_]+)/)?.[1] ?? null;
   const sign = (await rcon.command(`data get block ${xyz(SIGN)}`)).includes('front_text');
-  return { lost, frames: await count('item_frame'), frame_holds: frame, dropped: await count('item'), sign_placed: sign, client_agrees: JSON.stringify(Object.entries(inventory()).sort()) === JSON.stringify(Object.entries(now).sort()) };
+  // not lost: a lead on an animal, or food an animal ate (it is in love)
+  const onLead = Number((await rcon.command(`execute if entity @e[type=sheep,x=${B.x + 15},y=${B.y},z=${B.z + 15},distance=..40,nbt={leash:{}}]`)).match(/Count: (\d+)/i)?.[1] ?? 0);
+  let fed = 0;
+  for (let i = 0; i < 4; i++) {
+    const r = await rcon.command(`data get entity @e[type=cow,limit=1,sort=nearest,x=${FIELD.x},y=${FIELD.y},z=${FIELD.z},distance=${i ? `${i * 0.5}..` : '..'}] InLove`);
+    if (/has the following entity data: [1-9]/.test(r)) fed++;
+  }
+  if (lost.lead && onLead) { lost.lead -= Math.min(lost.lead, onLead); if (!lost.lead) delete lost.lead; }
+  if (lost.wheat && fed) { lost.wheat -= Math.min(lost.wheat, fed); if (!lost.wheat) delete lost.wheat; }
+  return { lost, on_lead: onLead, fed, frames: await count('item_frame'), frame_holds: frame, dropped: await count('item'), sign_placed: sign, client_agrees: JSON.stringify(Object.entries(inventory()).sort()) === JSON.stringify(Object.entries(now).sort()) };
 }
 
 // ---------------------------------------------------------------- run

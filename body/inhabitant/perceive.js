@@ -1,6 +1,8 @@
 // What the character can perceive right now: only what a player standing in its place could see or feel.
 import { whereIs } from './interface.js';
-import { FRAMES, frameItem, customNameOf, isSign, signLines } from './things.js';
+import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
+
+const WOOL = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
 
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 export const SEE_BLOCKS = 24;   // blocks: how far it looks for block types
@@ -55,6 +57,10 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     };
     const called = e.type !== 'player' ? safe(() => customNameOf(bot, e)) : null;
     if (called) seen.called = called; // a name tag over it
+    if (safe(() => entityMeta(bot, e, 'baby'))) seen.young = true;
+    if (e.name === 'sheep') { const w = Number(safe(() => entityMeta(bot, e, 'wool')) ?? 0); seen.wool = w & 0x10 ? 'sheared' : WOOL[w & 0x0f]; }
+    const holder = safe(() => bot.inhabitant?.leashHolder?.(e));
+    if (holder != null) seen.lead = holder === me.id ? 'on its lead' : (bot.entities[holder]?.name === 'leash_knot' ? 'tied to a post' : 'on a lead');
     if (FRAMES.includes(e.name)) {
       const s = e.position.floored();
       Object.assign(seen, { x: s.x, y: s.y, z: s.z, holds: safe(() => frameItem(bot, e)) ?? null });

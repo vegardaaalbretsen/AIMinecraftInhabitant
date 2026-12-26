@@ -6,7 +6,7 @@ import { SKILLS, checkArgs, inv } from './skills.js';
 export function reasonFromMessage(msg) {
   const m = String(msg ?? '');
   if (/right tools?|need a .*pickaxe|cannot harvest|can't harvest/i.test(m)) return 'no_tool';
-  if (/no path|cannot reach|could not reach|can't reach|unreachable|took to long|too far|stuck|path/i.test(m)) return 'unreachable';
+  if (/no path|cannot reach|could not reach|can.t reach|unreachable|took to long|too far|stuck/i.test(m)) return 'unreachable'; // not "Found a path", which says it went
   if (/could not find|no .* nearby|not find|none found|nothing to/i.test(m)) return 'not_found';
   if (/do not have|don't have|not enough|missing/i.test(m)) return 'needs_missing';
   return 'not_finished';

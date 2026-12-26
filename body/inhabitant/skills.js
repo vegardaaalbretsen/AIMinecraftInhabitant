@@ -16,6 +16,7 @@ import Vec3 from 'vec3';
 
 import { inv, has, dist, near, hostilesSeen, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
+import { ANIMALS } from './animals.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -218,6 +219,7 @@ export const SKILLS = {
     done: () => true,
   },
   ...EXPRESSIVE,
+  ...ANIMALS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */
