@@ -4,7 +4,17 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- Current prompt: 02a, built and measured on branch `phase_02a`; next 02b and 02c.
+- Current prompt: 02b merged into main on 27 Dec. Next: 02c (fair mining and staying alive), on a new branch.
+- Idea from the human for later (27 Dec): the character thinks "I want this kind of house" in its own words, and a design step turns that wish into a design (the build guide) that the builder follows. The builder is ready for it: a design is a description, and whatever is left open comes back as questions. The wish and every answer must come from the character (rules 1 and 4); the design step adds nothing of its own. Decide where it fits (with tastes in 03a/03b) before building it.
+- Fixed after the human's look on 27 Dec: the tower had no way between floors (now a ladder, and a question when a design with floors has none); the builder got stuck on the ladder (it now holds sneak there and breaks blocks within reach, 15 s at most); fences and walls now rise where the ground drops. Four sheep stayed in the test pen, but that ground drops only one block, so a steep slope is not tested yet.
+- Phase 02b, standing in the `skills` world (front faces south, the corner given is the front-left one):
+  - cabin at -80 67 -80 (168/168 blocks right; at the foot of an ice-spike mountain, a poor site)
+  - round tower at 384 86 -608 (315/315; its build process was killed after 150 s and the second run finished it)
+  - L-shaped house at 410 78 -600 (345/345 by the server; rebuilt once after the hip-roof valley fix)
+  - path at 396 79 -585, wall at 420 76 -585, fence with a gate at 440 64 -600; a second run of each places nothing
+  - `npm run why -- skills x y z` gives the part, the action and the test project for every placed block.
+  - Still open for 02b: the human names each building without being told, and points at ten blocks for `why`. Garden, bridge and underground room compile and are unit-tested but not built in the game yet.
+- Phase 02a: done apart from the human seeing every skill once in the game.
 - Phase 02a: every skill works in at least 9 of 10 tries in the `skills` world, and stopping one halfway loses nothing. See `docs/measurements/2026-12-26-skills.md`. Still open: the human has seen every skill once in the game (watch `npm run test:skills` in spectator mode on `skills`).
 - Added in 02a: rename, write_sign, display, take_down, name_animal, leash, tie, unleash, bring, feed, breed, shear, dye_animal, give, lead, look_in, pick_up; the received and container_seen events; loss_noticed in the mind; signs, frames, name tags, wool and leads in perception. Mob griefing is on, with our plugin keeping creepers from breaking blocks. Name tags have a datapack recipe.
 - `dev` runs Halvor and Toto with all of this since the restart on 26 Dec around 22:15.

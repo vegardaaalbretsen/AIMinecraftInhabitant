@@ -1,0 +1,54 @@
+{
+ "kind": "building",
+ "purpose": "a round watchtower",
+ "footprint": {
+  "shape": "circle",
+  "diameter": 7
+ },
+ "floors": 2,
+ "wall_height": 4,
+ "roof": {
+  "shape": "flat",
+  "battlements": true
+ },
+ "materials": {
+  "walls": "stone_bricks",
+  "floor": "spruce_planks",
+  "foundation": "cobblestone",
+  "roof": "stone_brick_slab",
+  "battlements": "stone_brick_wall",
+  "window": "glass_pane",
+  "door": "spruce_door"
+ },
+ "symmetry": "left_right",
+ "openings": [
+  {
+   "type": "door",
+   "wall": "front",
+   "at": "center"
+  },
+  {
+   "type": "window",
+   "wall": "left",
+   "at": "center",
+   "width": 1,
+   "height": 2,
+   "sill": 1,
+   "floor": 1
+  },
+  {
+   "type": "window",
+   "wall": "back",
+   "at": "center",
+   "width": 1,
+   "height": 2,
+   "sill": 1,
+   "floor": 1
+  }
+ ],
+ "decoration": [],
+ "inner_access": {
+  "type": "ladder"
+ },
+ "roof_access": true
+}

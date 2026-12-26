@@ -1,0 +1,18 @@
+{
+  "design": "tower",
+  "site": {
+    "x": 384,
+    "y": 86,
+    "z": -608,
+    "facing": "south",
+    "design": "tower",
+    "chosen_at": "2026-12-26T22:48:46.995Z"
+  },
+  "critiques": [],
+  "ok": true,
+  "reason": null,
+  "right": 323,
+  "total": 323,
+  "minutes": 0.2,
+  "finished_at": "2026-12-26T23:21:35.790Z"
+}

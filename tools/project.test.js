@@ -42,3 +42,12 @@ test('model prompts name no goal and no favourite thing', () => {
     assert.equal(m, null, `${f} contains "${m?.[0]}"`);
   }
 });
+
+test('the test designs never reach the mind (rule 1)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const p = await import('node:path');
+  const dir = p.join(p.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'mind');
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    assert.ok(!/designs/.test(readFileSync(p.join(dir, f), 'utf8')), `mind/${f} mentions the test designs`);
+  }
+});

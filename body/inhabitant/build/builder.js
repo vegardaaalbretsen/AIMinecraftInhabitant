@@ -1,0 +1,292 @@
+// Carrying out a design (prompt 02b, steps 3 to 5 and 7): prepare the site, lay the foundation, place every block
+// in an order that works, with scaffolding where it cannot reach, then compare every block with the design and
+// repair the differences. Each placed block is reported with the part of the design it belongs to.
+//
+// Nothing is kept between runs but the design and where it stands: building again compiles the same blocks,
+// skips what is already right and does the rest. So stopping, a crash or missing materials only pause it.
+import pf from 'mineflayer-pathfinder';
+import Vec3 from 'vec3';
+import * as skills from '../../src/agent/library/skills.js';
+import { compile } from './compile.js';
+import { blockInfo } from './info.js';
+import { placeOriented, matches, isEmpty, itemFor, REACH } from './place.js';
+
+const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
+const REPAIR_ROUNDS = 3;
+const key = (p) => `${p.x},${p.y},${p.z}`;
+const inv = (bot) => { const c = {}; for (const it of bot.inventory.items()) c[it.name] = (c[it.name] ?? 0) + it.count; return c; };
+
+let infoCache = null;
+const info = (bot) => (infoCache ??= blockInfo(bot.version));
+
+export function planFor(bot, a) {
+  return compile(a.design, { x: a.x, y: a.y, z: a.z, facing: a.facing }, info(bot));
+}
+
+/** The ground at a column: the top block that is not empty, near the height given. */
+function groundAt(bot, x, z, nearY, skip = null) {
+  for (let y = nearY + 6; y >= nearY - 8; y--) {
+    const b = bot.blockAt(new Vec3(x, y, z));
+    if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name) && b.name !== skip) return y;
+  }
+  return null;
+}
+
+/** Every block the design will need here, counted on the site: the foundation and the ground-following work too. */
+export function materialsNeeded(bot, plan) {
+  const need = {};
+  const add = (b, n = 1) => { const it = itemFor(b); need[it] = (need[it] ?? 0) + n; };
+  for (const b of plan.blocks) if (!b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) add(b.block);
+  for (const f of plan.foundation) {
+    let n = 0;
+    for (let y = f.top; y > f.top - 8; y--) { const b = bot.blockAt(new Vec3(f.x, y, f.z)); if (!b || !isEmpty(b)) break; n++; }
+    if (n) add(f.block, n);
+  }
+  const cp = columnPlan(bot, plan.columns);
+  for (const c of plan.columns) {
+    if (c.mode === 'replace_top') { add(c.block); continue; }
+    const p = cp.get(c);
+    for (const b of p ? p.stack : [c.block]) add(b);
+  }
+  return need;
+}
+
+export function missingMaterials(bot, plan) {
+  const have = inv(bot);
+  return Object.entries(materialsNeeded(bot, plan)).filter(([k, v]) => (have[k] ?? 0) < v).map(([k, v]) => `${v - (have[k] ?? 0)} more ${k}`);
+}
+
+/** Pathfinder movements that never break a block of the design that is already right. */
+function movementsFor(bot, protect, scaffold) {
+  const m = new pf.Movements(bot);
+  m.canDig = true;
+  m.allow1by1towers = !!scaffold;
+  m.scafoldingBlocks = scaffold ? [bot.registry.itemsByName[scaffold].id] : [];
+  m.allowParkour = false;
+  m.exclusionAreasBreak.push((b) => (protect.has(key(b.position)) ? 1000 : 0));
+  return m;
+}
+
+/** On a ladder a player who lets go slides down; holding sneak keeps it where it is, as players do. */
+function holdOnLadder(bot) {
+  const at = bot.blockAt(bot.entity.position.floored());
+  const onLadder = at?.name === 'ladder' || bot.blockAt(bot.entity.position.offset(0, 0.5, 0).floored())?.name === 'ladder';
+  bot.setControlState('sneak', !!onLadder);
+}
+
+/** Walk until the spot is within reach, without standing in it. */
+async function approach(bot, pos, protect, scaffold) {
+  const eye = () => bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
+  const inside = () => { const f = bot.entity.position.floored(); return (f.x === pos.x && f.z === pos.z && (f.y === pos.y || f.y + 1 === pos.y)); };
+  if (eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH - 0.4 && !inside()) return true;
+  bot.pathfinder.setMovements(movementsFor(bot, protect, scaffold));
+  const goal = new pf.goals.GoalCompositeAll([new pf.goals.GoalNear(pos.x, pos.y, pos.z, 3), new pf.goals.GoalInvert(new pf.goals.GoalNear(pos.x, pos.y, pos.z, 1))]);
+  bot.setControlState('sneak', false);
+  const watch = setInterval(() => { if (bot.interrupt_code) bot.pathfinder.stop(); }, 200);
+  try { await bot.pathfinder.goto(goal); } catch { /* checked below */ } finally { clearInterval(watch); }
+  holdOnLadder(bot);
+  return eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH && !inside();
+}
+
+/**
+ * Breaks one block, the builder's own way: within reach by its own movement (which never breaks the design), with
+ * the best tool it carries, and never more than 15 seconds on it. Mindcraft's breakBlockAt walked its own way and
+ * could not get there from a ladder, and tried for ever.
+ */
+async function clear(bot, pos, protect = new Set(), scaffold = null) {
+  const b = bot.blockAt(pos);
+  if (!b || isEmpty(b) || b.name === 'bedrock' || b.hardness == null || b.hardness < 0) return isEmpty(b);
+  if (!(await approach(bot, pos, protect, scaffold))) return false;
+  if (!bot.canDigBlock(bot.blockAt(pos))) return false; // out of reach after all
+  try { await bot.tool?.equipForBlock?.(b, {}); } catch { /* bare hands */ }
+  try {
+    await Promise.race([bot.dig(bot.blockAt(pos), true), new Promise((_, rej) => setTimeout(() => rej(new Error('too slow')), 15_000))]);
+  } catch { try { bot.stopDigging(); } catch { /* not digging */ } }
+  return isEmpty(bot.blockAt(pos));
+}
+
+/**
+ * Builds the design. Returns a summary. Throws only when the body cannot go on; a stop leaves it half done, which
+ * the next run continues.
+ * @param {any} bot @param {{design:object, x:number, y:number, z:number, facing:string, build_id?:string|number}} a
+ */
+export async function build(bot, a) {
+  const plan = planFor(bot, a);
+  if (plan.questions.length) throw new Error(`The design leaves open: ${plan.questions.join(' ')}`);
+  const emit = bot.inhabitant?.emit ?? (() => {});
+  const buildId = a.build_id ?? a._build_id ?? null;
+  const want = new Map(plan.blocks.map((b) => [key(b), b]));
+  const protect = new Set();          // blocks of the design that are already right: never broken on the way
+  const scaffolds = new Set();        // blocks it placed only to stand on
+  const designItems = new Set(plan.blocks.map((b) => itemFor(b.block)).concat(plan.foundation.map((f) => f.block)));
+  const scaffold = SCAFFOLD.find((s) => !designItems.has(s) && (inv(bot)[s] ?? 0) > 0) ?? null;
+  // scaffolding is only what the pathfinder puts down to stand on: the chosen scaffold block, placed while the
+  // builder itself was not placing. The foundation and the design are never taken for scaffolding.
+  let placing = false;
+  const onPlaced = (_old, nu) => { if (nu && !placing && scaffold && nu.name === scaffold && !want.has(key(nu.position))) scaffolds.add(key(nu.position)); };
+  bot.on('blockPlaced', onPlaced);
+  const stats = { placed: 0, already: 0, cleared: 0, failed: [], repaired: 0, rounds: 0 };
+  // placing block after block from one spot is not being stuck; the action manager wakes the reflex when it ends
+  bot.modes?.pause?.('unstuck');
+  const stop = () => !!bot.interrupt_code;
+  const reserved = bot.reserved_blocks ?? (bot.reserved_blocks = new Map());
+  for (const it of designItems) reserved.set(it, Date.now() + 3600_000); // Mindcraft's own paths do not build with them
+
+  const placeOne = async (b, reason = b.part) => {
+    const pos = new Vec3(b.x, b.y, b.z);
+    if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
+    if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold))) return false; stats.cleared++; }
+    if (!(await approach(bot, pos, protect, scaffold))) return false;
+    placing = true;
+    try {
+      await placeOriented(bot, b);
+      protect.add(key(b));
+      stats.placed++;
+      emit('block_placed', { x: b.x, y: b.y, z: b.z, block: b.block, part: reason, build_id: buildId, kind: a.design.kind, purpose: a.design.purpose ?? null });
+      return true;
+    } catch (e) { stats.failed.push({ ...pos, block: b.block, why: e.message.slice(0, 160) }); return false; } finally { placing = false; }
+  };
+
+  try {
+    // 1. the site: clear what stands where the design has blocks or room
+    for (const s of plan.air) { if (stop()) return stats; const p = new Vec3(s.x, s.y, s.z); if (!isEmpty(bot.blockAt(p))) { if (await clear(bot, p, protect, scaffold)) stats.cleared++; } }
+    // 2. the foundation, from the bottom of each hole up
+    for (const f of plan.foundation) {
+      if (stop()) return stats;
+      let bottom = f.top;
+      while (bottom > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, bottom - 1, f.z)))) bottom--;
+      for (let y = bottom; y <= f.top; y++) {
+        if (!isEmpty(bot.blockAt(new Vec3(f.x, y, f.z)))) continue;
+        await placeOne({ x: f.x, y, z: f.z, block: f.block, props: {}, part: 'the foundation' });
+      }
+    }
+    // 3. the blocks, in the design's order: floor, walls from the bottom up, openings, roof, decoration
+    for (const b of plan.blocks) { if (stop()) return stats; if (!b.auto) await placeOne(b); }
+    // 4. work that follows the ground
+    const cp = columnPlan(bot, plan.columns);
+    for (const c of plan.columns.filter((c) => !c.after).concat(plan.columns.filter((c) => c.after))) {
+      if (stop()) return stats;
+      if (columnDone(bot, c, cp)) { stats.already++; continue; }
+      if (c.mode === 'replace_top') {
+        const g = groundAt(bot, c.x, c.z, c.near_y);
+        if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
+        if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z), protect, scaffold); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
+        continue;
+      }
+      const p = cp.get(c);
+      if (!p) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
+      for (const [i, b] of p.stack.entries()) {
+        const y = p.ground + 1 + i;
+        const cur = bot.blockAt(new Vec3(c.x, y, c.z))?.name;
+        if (cur === b) continue;
+        if (!isEmpty(bot.blockAt(new Vec3(c.x, y, c.z)))) await clear(bot, new Vec3(c.x, y, c.z), protect, scaffold); // a gate where a post must go, or the like
+        await placeOne({ x: c.x, y, z: c.z, block: b, props: b === c.block ? (c.props ?? {}) : {}, part: i === p.stack.length - 1 ? c.part : `${c.part}, raised where the ground drops` });
+      }
+    }
+    // 5. check every block against the design and repair, a few rounds
+    for (let round = 1; round <= REPAIR_ROUNDS; round++) {
+      if (stop()) return stats;
+      const wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b));
+      const inWay = plan.air.filter((s) => !isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z))));
+      // scaffolding from this run, and any left from an earlier run that was stopped: scaffold-kind blocks above
+      // the ground near the building that the design does not have
+      for (const p of leftovers(bot, plan, a.y, want)) scaffolds.add(p);
+      const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name) && !want.has(`${x},${y},${z}`));
+      stats.rounds = round;
+      if (!wrong.length && !inWay.length && !extra.length) break;
+      for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z), protect, scaffold); }
+      for (const b of wrong) {
+        if (stop()) return stats;
+        if (b.auto) { const lower = plan.blocks.find((x) => x.block === b.block && !x.auto && x.x === b.x && x.z === b.z && x.y === b.y - 1); if (lower) { await clear(bot, new Vec3(lower.x, lower.y, lower.z), protect, scaffold); if (await placeOne(lower, `${lower.part} (repaired)`)) stats.repaired++; } continue; }
+        if (await placeOne(b, `${b.part} (repaired)`)) stats.repaired++;
+      }
+      // scaffolding comes down from the top
+      for (const [x, y, z] of extra.sort((p, q) => q[1] - p[1])) { if (stop()) return stats; if (await clear(bot, new Vec3(x, y, z), protect, scaffold)) scaffolds.delete(`${x},${y},${z}`); }
+    }
+  } finally {
+    bot.setControlState('sneak', false);
+    bot.removeListener('blockPlaced', onPlaced);
+    for (const it of designItems) reserved.delete(it);
+  }
+  stats.wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
+  stats.failed = stats.failed.slice(-10);
+  return stats;
+}
+
+/** Scaffold-kind blocks standing above the ground within 3 blocks of the building that the design does not have. */
+function leftovers(bot, plan, groundY, want) {
+  if (!plan.blocks.length) return [];
+  const xs = plan.blocks.map((b) => b.x); const zs = plan.blocks.map((b) => b.z);
+  const foundation = new Set(plan.foundation.map((f) => `${f.x},${f.z}`));
+  const out = [];
+  for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x++) for (let z = Math.min(...zs) - 3; z <= Math.max(...zs) + 3; z++) {
+    for (let y = groundY + 1; y <= plan.size.top + 1; y++) {
+      if (want.has(`${x},${y},${z}`)) continue;
+      if (y === groundY && foundation.has(`${x},${z}`)) continue;
+      if (SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name)) out.push(`${x},${y},${z}`);
+    }
+  }
+  return out;
+}
+
+/** How far the world is from the design: the blocks that are not right yet. */
+export function progress(bot, a) {
+  const plan = planFor(bot, a);
+  if (plan.questions.length) return null;
+  const right = plan.blocks.filter((b) => matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
+  return { right, total: plan.blocks.length };
+}
+
+/**
+ * What each column of a fence or wall must look like on this ground: on a slope a post reaches as high as its
+ * neighbours' ground plus the height, so nothing can step over where the ground drops. A gate stays at its own
+ * ground, so it can be walked through; the posts beside it rise to it. Returns per column: ground, and the blocks
+ * from the ground up (the fill block, the work itself on top).
+ */
+export function columnPlan(bot, columns) {
+  const ground = new Map();
+  const skipOf = (c) => [c.block, c.fill].filter(Boolean);
+  for (const c of columns) if (c.mode === 'on_ground') ground.set(c, groundBelow(bot, c, skipOf(c)));
+  const out = new Map();
+  for (const c of columns) {
+    if (c.mode !== 'on_ground') continue;
+    const g = ground.get(c);
+    if (g == null) { out.set(c, null); continue; }
+    let top = g + (c.height ?? 1);
+    if (c.line && !c.gate) {
+      for (const n of columns) {
+        if (n === c || n.line !== c.line || n.mode !== 'on_ground' || Math.max(Math.abs(n.x - c.x), Math.abs(n.z - c.z)) !== 1) continue;
+        const gn = ground.get(n);
+        if (gn != null) top = Math.max(top, gn + (c.height ?? 1));
+      }
+    }
+    const stack = [];
+    for (let y = g + 1; y <= top; y++) stack.push(y === top ? c.block : (c.fill ?? c.block));
+    out.set(c, { ground: g, stack });
+  }
+  return out;
+}
+
+/** The ground under a column, below any of the work already standing on it. */
+function groundBelow(bot, c, skip) {
+  for (let y = c.near_y + 8; y >= c.near_y - 8; y--) {
+    const b = bot.blockAt(new Vec3(c.x, y, c.z));
+    if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name) && !skip.includes(b.name)) return y;
+  }
+  return null;
+}
+
+/** Whether a column of ground-following work (path, wall, fence, garden) is there in the world, as columnPlan says. */
+export function columnDone(bot, c, cp = columnPlan(bot, [c])) {
+  const at = (y) => bot.blockAt(new Vec3(c.x, y, c.z))?.name;
+  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && at(g) === c.block; }
+  const p = cp.get(c);
+  if (!p) return false;
+  if (!p.stack.every((b, i) => at(p.ground + 1 + i) === b)) return false;
+  return ![c.block, c.fill].includes(at(p.ground + 1 + p.stack.length)); // nothing of it above the top
+}
+
+/** How many scaffold blocks still stand round the building. */
+export function scaffoldLeft(bot, a, plan = planFor(bot, a)) {
+  return leftovers(bot, plan, a.y, new Map(plan.blocks.map((b) => [key(b), b]))).length;
+}

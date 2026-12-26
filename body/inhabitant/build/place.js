@@ -1,0 +1,100 @@
+// Placing a block the way the design wants it, as a survival player does (prompt 02b, step 3). The game decides a
+// block's state from how the player places it: stairs, doors and gates face the way the player looks; logs take
+// the axis of the face clicked; a slab or stairs goes to the top half when the click is on the upper half of a
+// side, or on the underside of a block. So the builder chooses the face to click and the way to look.
+import Vec3 from 'vec3';
+
+const FACES = [new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1), new Vec3(0, 1, 0)];
+// Yaw in Mineflayer: 0 looks north (-z), PI/2 west, PI south, -PI/2 east.
+const YAW = { north: 0, west: Math.PI / 2, south: Math.PI, east: -Math.PI / 2 };
+const OPPOSITE = { north: 'south', south: 'north', east: 'west', west: 'east' };
+// Clicking these opens or uses them instead of placing against them.
+const USES = /chest|crafting_table|furnace|smoker|_door$|_trapdoor$|fence_gate$|anvil|barrel|lever|_button$|_bed$|table$|loom|stonecutter|grindstone|bell|beacon|hopper|dispenser|dropper|shulker_box|_sign$|note_block|jukebox|repeater|comparator|composter|lectern|cake|brewing_stand|enchanting_table|ender_chest|respawn_anchor/;
+export const REACH = 4.4;
+
+const EMPTY = new Set(['air', 'cave_air', 'void_air', 'water', 'lava', 'short_grass', 'tall_grass', 'fern', 'large_fern', 'snow', 'dead_bush', 'vine', 'seagrass', 'tall_seagrass']);
+export const isEmpty = (b) => !b || EMPTY.has(b.name) || (b.boundingBox === 'empty' && !/door|sign|torch|button|lever|rail|carpet|pressure_plate|banner|flower|sapling|lantern/.test(b.name));
+const solid = (b) => !!b && b.boundingBox === 'block' && !USES.test(b.name);
+
+/** The name of the item that places this block. */
+export const itemFor = (block) => block.replace(/_wall_(torch|sign|banner|head|skull)$/, '_$1').replace(/^wall_torch$/, 'torch');
+
+/** Whether the block in the world is what the design wants there: the same block, with the states it names. */
+export function matches(block, want) {
+  if (!block || block.name !== want.block) return false;
+  const props = block.getProperties?.() ?? {};
+  for (const [k, v] of Object.entries(want.props ?? {})) if (k in props && String(props[k]) !== String(v)) return false;
+  return true;
+}
+
+/** Which faces could place this block with the states it wants, and how to click and look. */
+function ways(bot, target, want) {
+  const p = want.props ?? {};
+  const out = [];
+  for (const face of FACES) {
+    const ref = bot.blockAt(target.minus(face));
+    if (!solid(ref)) continue;
+    if (p.axis && ((p.axis === 'y' && face.y === 0) || (p.axis === 'x' && face.x === 0) || (p.axis === 'z' && face.z === 0))) continue;
+    const half = p.half === 'top' || p.type === 'top' ? 'top' : (p.half === 'bottom' || p.type === 'bottom' ? 'bottom' : null);
+    if (half === 'top' && face.y > 0) continue;   // clicking the top of a block below gives a bottom half
+    if (half === 'bottom' && face.y < 0) continue; // clicking the underside of a block above gives a top half
+    if (/_door$/.test(want.block) && face.y <= 0) continue; // a door stands on the block below it
+    // a ladder (and anything hung on a wall) faces away from the block it hangs on: click that block's face
+    if (/^ladder$|_wall_torch$|^wall_torch$|_wall_sign$|_wall_banner$/.test(want.block) && p.facing) {
+      const v = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[p.facing];
+      if (face.y !== 0 || face.x !== v[0] || face.z !== v[1]) continue;
+    }
+    // the spot clicked on the face, relative to the reference block
+    const delta = new Vec3(0.5 + face.x * 0.5, 0.5 + face.y * 0.5, 0.5 + face.z * 0.5);
+    if (face.y === 0) delta.y = half === 'top' ? 0.8 : half === 'bottom' ? 0.2 : 0.5;
+    out.push({ ref, face, delta, score: face.y > 0 ? 0 : face.y === 0 ? 1 : 2 });
+  }
+  return out.sort((a, b) => a.score - b.score);
+}
+
+/**
+ * Places one block of the design. The bot must stand within reach. Throws when it cannot.
+ * @returns {Promise<'placed'|'already'>}
+ */
+export async function placeOriented(bot, want, tries = 3) {
+  for (let i = 1; ; i++) {
+    try { return await placeOnce(bot, want); } catch (e) {
+      // placed, but facing the way it looked a moment before: break it and place it again
+      const now = bot.blockAt(new Vec3(want.x, want.y, want.z));
+      if (i >= tries || !/^Placed /.test(e.message) || now?.name !== want.block) throw e;
+      await bot.dig(now, true);
+      await bot.waitForTicks(4);
+    }
+  }
+}
+
+async function placeOnce(bot, want) {
+  const target = new Vec3(want.x, want.y, want.z);
+  if (matches(bot.blockAt(target), want)) return 'already';
+  if (!isEmpty(bot.blockAt(target))) throw new Error(`Something is in the way at ${target}: ${bot.blockAt(target)?.name}`);
+  const item = bot.inventory.items().find((i) => i.name === itemFor(want.block));
+  if (!item) throw new Error(`It has no ${itemFor(want.block)} to place.`);
+  const options = ways(bot, target, want);
+  if (!options.length) throw new Error(`Nothing to place the ${want.block} against at ${target} the way the design wants it.`);
+  const eye = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
+  const reachable = options.filter((o) => eye.distanceTo(o.ref.position.plus(o.delta)) <= REACH);
+  if (!reachable.length) throw new Error(`The ${want.block} at ${target} is out of reach.`);
+  const way = reachable[0];
+  if (bot.heldItem?.name !== item.name) await bot.equip(item, 'hand');
+  const facing = want.props?.facing;
+  if (facing && YAW[facing] != null && !/chest|furnace|smoker|barrel|observer|piston|dispenser|dropper/.test(want.block)) {
+    // stairs, doors and gates face the way the player looks
+    await bot.look(YAW[facing], 0.3, true);
+  } else if (facing && YAW[OPPOSITE[facing]] != null) {
+    await bot.look(YAW[OPPOSITE[facing]], 0.3, true); // chests and furnaces face the player
+  } else {
+    await bot.lookAt(way.ref.position.plus(way.delta), true);
+  }
+  // Mineflayer sends a new look on its next physics tick; the click must come after the server has it, or the
+  // block takes the way the bot looked before
+  await bot.waitForTicks(3);
+  await bot._placeBlockWithOptions(way.ref, way.face, { forceLook: 'ignore', delta: way.delta, swingArm: 'right' });
+  const now = bot.blockAt(target);
+  if (!matches(now, want)) throw new Error(`Placed ${now?.name} ${JSON.stringify(now?.getProperties?.() ?? {})} at ${target}, wanted ${want.block} ${JSON.stringify(want.props ?? {})}.`);
+  return 'placed';
+}
