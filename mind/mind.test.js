@@ -46,7 +46,7 @@ test('the goal and its reason are logged before any action, and every action tra
   const body = new FakeBody({ skills: { collect: (a, b) => { b.perception.inventory.stuff = (b.perception.inventory.stuff ?? 0) + 1; return { ok: true }; } } });
   const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('collect', { block: 'stuff' }) });
   const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
-  await until(() => kinds(log).includes('project_finished'));
+  await until(() => kinds(log).includes('project_finished') && queue.calls.filter((c) => c.role === 'director').length >= 2);
   await mind.stop();
   const k = kinds(log);
   assert.ok(k.indexOf('goal_set') < k.indexOf('action_chosen'), 'goal before action');
@@ -158,4 +158,24 @@ test('a craft that lacks ingredients stays blocked while only the view changes',
   assert.equal(nr.blocked('craft', { item: 't' }, { ...p, inventory: { log: 2 } }), null, 'carrying more does');
   nr.record('collect', { block: 'x' }, { ok: false, reason: 'not_found' }, p);
   assert.equal(nr.blocked('collect', { block: 'x' }, morePlantsSeen), null, 'seeing new blocks unblocks a search');
+});
+
+test('the Planner keeps working while the Director thinks', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const body = new FakeBody({ skills: { look_around: () => ({ ok: true }) } });
+  let release; let directorCalls = 0;
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  const call = queue.call.bind(queue);
+  queue.call = async (role, req, o) => {
+    if (role === 'director' && ++directorCalls === 2) await new Promise((r) => { release = r; }); // the daily review takes long
+    return call(role, req, o);
+  };
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: { ...FAST, directorGapMs: 0 } }).start();
+  await until(() => kinds(log).includes('action_result'));
+  mind.onHeartbeat({ where: { mc_day: 1 } }); mind.onHeartbeat({ where: { mc_day: 2 } }); // a new day wakes the Director
+  await until(() => directorCalls === 2);
+  const before = log.recent(1000, 'action_result').length;
+  await until(() => log.recent(1000, 'action_result').length >= before + 3);
+  release();
+  await mind.stop();
 });

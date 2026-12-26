@@ -48,10 +48,11 @@ export class Mind {
     return this;
   }
 
-  async stop() {
+  /** Stops the loop. A model call may still be running; the loop is not waited for longer than a few seconds. */
+  async stop(waitMs = 5000) {
     this.running = false;
     this.wakeup?.();
-    await this.loop;
+    await Promise.race([this.loop, sleep(waitMs)]);
   }
 
   /** After a restart, continue the same life: take the newest goal, project and home from the log. */
@@ -104,11 +105,16 @@ export class Mind {
         if (!this.skills?.length) { this.skills = await this.body.skills(); continue; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
-        if (this.wakeDirector && (this.wakeDirector.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || !this.state.project)) {
-          await this.#direct();
-          continue;
+        // The Director thinks beside the Planner, as the plan's layers do: a large model may take minutes, and the
+        // body keeps working on the open project meanwhile. Only with no open project does it wait for the Director.
+        if (this.wakeDirector && !this.directing && (this.wakeDirector.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || this.state.project?.state !== 'open')) {
+          const trigger = this.wakeDirector;
+          this.directing = this.#direct().catch((e) => {
+            this.wakeDirector ??= trigger; // ask again later
+            if (!(e instanceof ModelsUnavailableError) && !(e instanceof BodyGoneError)) this.#record('mind_error', { where: 'director', message: String(e?.stack ?? e).slice(0, 2000) });
+          }).finally(() => { this.directing = null; this.state.director_thinking = false; this.#save(); this.wakeup?.(); });
         }
-        if (!this.state.project) { await this.#pause(this.timing.retryMs); continue; }
+        if (this.state.project?.state !== 'open') { this.#mode(this.directing ? 'waiting_for_director' : 'idle'); await this.#pause(this.timing.retryMs); continue; }
         await this.#planAndAct();
         await this.#pause(this.timing.plannerGapMs);
       } catch (e) {
@@ -126,7 +132,8 @@ export class Mind {
     const trigger = this.wakeDirector;
     this.wakeDirector = null;
     this.lastDirectorAt = Date.now();
-    this.#mode('director_thinking');
+    this.state.director_thinking = true;
+    this.#save();
     const p = await this.#perceive();
     const wokeId = this.#record('director_woke', { trigger: trigger.why }, trigger.cause);
     const messages = directorMessages({
@@ -148,7 +155,7 @@ export class Mind {
       } catch (e) { problem = `it was not JSON (${e.message})`; }
       if (problem) this.#record('model_answer_invalid', { role: 'director', problem }, wokeId);
     }
-    if (!answer) { this.wakeDirector = { why: `${trigger.why} (asked again after an unusable answer)`, cause: wokeId }; await this.#pause(this.timing.retryMs); return; }
+    if (!answer) { await sleep(this.timing.retryMs); this.wakeDirector ??= { why: `${trigger.why} (asked again after an unusable answer)`, cause: wokeId }; return; }
 
     // Record first, act second: the goal and its reason are in the log before the Planner sees them.
     const kept = answer.keep_goal && this.state.goal && answer.goal.trim() === this.state.goal.goal;
