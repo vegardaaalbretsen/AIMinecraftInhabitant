@@ -4,7 +4,16 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- Current prompt: 00, in progress.
+- Current prompt: 01, in progress, on branch `phase_01`. Phase 00 is merged; its 24-hour item and the capacity test with two and three lives are still open.
+- Phase 01, built and unit-tested (45 project tests, 89 Mindcraft tests, all pass), not yet run in the game:
+  - Body: requests `do_skill`, `stop`, `perceive`, `skills`, `quit`; 12 skills under one contract; fair block search; events `damaged`, `danger`, `reflex_started`, `reflex_finished`. See `docs/INTERFACE.md`.
+  - Mind (`mind/mind.js`, inside the supervisor): Director, Planner, no-repeat rule, safe mode. Every decision is logged first, chained goal → project → step → action → result.
+  - Tools: `npm run window -- dev`, `npm run check:trace -- dev`, `npm run deaths -- dev`.
+  - The life `dev` runs Halvor's sheet as `HalvorDev` on port 25568.
+- Phase 01 next: the human sets `eula=true` in `worlds/dev/eula.txt`. Then run a short real test (server, life, window), fix what breaks, and hand the 24-hour run to the human. After that come the network-unplug test, `check:trace` and `deaths`.
+
+### Phase 00 state
+
 - Done, with evidence:
   - Settings read back from the running server: all match (`npm run server:settings`).
   - The bot rejoined after its process was killed (about 5 s) and after a 40 s server stop (about 20 s).
@@ -19,11 +28,9 @@ Update this before you stop, so the next session can continue without asking.
 - Not done:
   - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
   - The 24-hour test, which now runs alongside later phases (see DECISIONS).
-- For phase 01:
-  - The `connected` and `spawned` events have no game time.
-  - Damage and fights are not logged. The zombie fight left no trace in the event log; only `npm run status` showed the low health.
+- Fixed in phase 01: game time on `connected` and `spawned`, and damage and fights are logged.
 - Running in the background: the `test` server and life, in the human's own terminals, since 16:00 UTC on 26 Dec.
-- Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. After that, phase 01.
+- Capacity, when the human accepts the two EULAs: start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`.
 
 ## Phases
 
