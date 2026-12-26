@@ -69,6 +69,7 @@ Create these in prompt 00 and keep this list correct.
 | --- | --- |
 | `npm test` | Unit tests, without network |
 | `npm run server` | Starts the Minecraft server |
+| `npm run server:settings` | Reads every setting back from the running server and compares it with the plan |
 | `npm run life` | Starts a character and keeps it running |
 | `npm run status` | Shows health, current goal, last events and the model queue |
 | `npm run stop` | Saves and stops everything cleanly |
