@@ -12,7 +12,7 @@ The full design is in `docs/PLAN.md`. This file holds what you need in every ses
 4. Build in small steps. Run the tests and commit after each one.
 5. Read the real source before you use a Mindcraft or Mineflayer function. Never guess a name.
 6. A phase is done when its "Done when" list has passed in the real game. Unit tests alone are not enough. Show the evidence: log lines, numbers or a screenshot.
-7. If a test takes hours, start it in the background, tell the human how to check on it, and stop. Do not report a result you have not seen.
+7. If a test takes hours, do not start it from Claude Code. It must run outside Claude Code, in a terminal the human starts or as a system service. Give the human the exact command to start it and tell them how to check on it, then stop. Do not report a result you have not seen.
 8. If the plan turns out to be wrong, say so, propose a change, and record the outcome in `docs/DECISIONS.md`.
 9. Before you stop, update `docs/PROGRESS.md`: what works, what does not, what to do next.
 
