@@ -75,6 +75,7 @@ async function buildYard() {
   await cmd(`fill ${xyz(P(-3, 0, -3))} ${xyz(P(-3, 1, 33))} glass`);
   await cmd(`fill ${xyz(P(33, 0, -3))} ${xyz(P(33, 1, 33))} glass`);
   await cmd(`setblock ${xyz(ANVIL)} anvil`);
+  await cmd(`setblock ${xyz(P(5, 0, 6))} crafting_table`);
   await cmd(`fill ${xyz(P(10, 0, 2))} ${xyz(P(14, 2, 2))} stone_bricks`);
   await cmd('time set day');
   await cmd('weather clear');
@@ -181,6 +182,18 @@ const TESTS = {
     args: () => ({ player: VISITOR, ...PEN }),
     stopAfterMs: 2000,
   },
+  dye_wool: {
+    skill: 'craft',
+    setup: async () => { await cmd(`give ${NAME} white_wool`); await cmd(`give ${NAME} red_dye`); },
+    args: () => ({ item: 'red_wool' }),
+    stopAfterMs: 300,
+  },
+  dye_glass: {
+    skill: 'craft',
+    setup: async () => { await cmd(`give ${NAME} glass 8`); await cmd(`give ${NAME} blue_dye`); },
+    args: () => ({ item: 'blue_stained_glass' }),
+    stopAfterMs: 1500,
+  },
   take_down: {
     setup: async () => { await cmd(`summon item_frame ${xyz(FRAME)} {Facing:3b,Item:{id:"minecraft:diamond",count:1}}`); await wait(500); },
     args: () => ({ ...FRAME }),
@@ -190,7 +203,7 @@ const TESTS = {
 
 const inventory = () => { const c = {}; for (const it of bot.inventory.items()) c[it.name] = (c[it.name] ?? 0) + it.count; return c; };
 /** What the server says the bot carries: the truth, whatever the bot's own copy of its inventory says. */
-const ITEMS_WATCHED = ['iron_pickaxe', 'oak_sign', 'item_frame', 'diamond', 'name_tag', 'lead', 'shears', 'wheat', 'white_wool', 'red_dye', 'red_wool'];
+const ITEMS_WATCHED = ['iron_pickaxe', 'oak_sign', 'item_frame', 'diamond', 'name_tag', 'lead', 'shears', 'wheat', 'white_wool', 'red_dye', 'red_wool', 'glass', 'blue_dye', 'blue_stained_glass'];
 async function serverInventory() {
   const c = {};
   for (const id of new Set([...ITEMS_WATCHED, ...Object.keys(inventory())])) {
@@ -234,7 +247,7 @@ try {
       await freshCorner();
       await t.setup(i);
       await wait(400);
-      const res = await runner.run(name, t.args(i));
+      const res = await runner.run(t.skill ?? name, t.args(i));
       r.tries.push({ ok: res.ok, reason: res.reason ?? null, missing: res.missing, ms: res.ms, message: res.ok ? undefined : String(res.message ?? '').slice(-200) });
       if (res.ok) r.ok++;
       console.log(`${name} ${i + 1}/${TRIES}: ${res.ok ? 'ok' : `FAILED ${res.reason} ${res.missing ?? ''} ${String(res.message ?? '').slice(-160)}`} (${res.ms} ms)`);
@@ -245,7 +258,7 @@ try {
     await wait(400);
     const before = await serverInventory();
     const moment = t.stopOn ? new Promise((r) => { bot.once(t.stopOn, r); setTimeout(r, 15000); }) : wait(t.stopAfterMs);
-    const running = runner.run(name, t.args(0));
+    const running = runner.run(t.skill ?? name, t.args(0));
     await moment;
     runner.stop();
     const res = await running;

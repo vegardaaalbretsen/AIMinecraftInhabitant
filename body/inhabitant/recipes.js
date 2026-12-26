@@ -20,9 +20,40 @@ export function toMinecraftData(recipe, data) {
   return null;
 }
 
+const COLOURS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
+const DYED = ['wool', 'carpet', 'bed'];
+
+/**
+ * minecraft-data keeps only the first choice where the game takes several: dyeing wool red reads "red_dye and
+ * black_wool", though the game takes wool of any colour. This adds the other colours for wool, carpet and beds.
+ * Returns how many recipes it added.
+ */
+export function addDyeingChoices(data) {
+  let added = 0;
+  for (const family of DYED) {
+    for (const colour of COLOURS) {
+      const out = data.itemsByName[`${colour}_${family}`];
+      const dye = data.itemsByName[`${colour}_dye`];
+      if (!out || !dye) continue;
+      const list = (data.recipes[out.id] ??= []);
+      for (const other of COLOURS) {
+        if (other === colour) continue;
+        const from = data.itemsByName[`${other}_${family}`];
+        if (!from) continue;
+        const ingredients = [dye.id, from.id];
+        if (list.some((r) => r.ingredients && r.ingredients.length === 2 && r.ingredients.includes(dye.id) && r.ingredients.includes(from.id))) continue;
+        list.push({ ingredients, result: { id: out.id, count: 1 } });
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
 /** Adds the datapack's recipes to minecraft-data for this version, once. Returns the item names it added. */
 export function installDatapackRecipes(version) {
   const data = minecraftData(version);
+  addDyeingChoices(data);
   const added = [];
   for (const r of datapackRecipes()) {
     const m = toMinecraftData(r, data);
