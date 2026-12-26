@@ -108,7 +108,7 @@ if (!project) {
 chosenId = log.append({ source: 'harness', kind: 'action_chosen', details: { skill: 'build', args: { ...args, design: name }, why: 'test of the builder (npm run test:build)' }, cause_id: project.id });
 
 const t0 = Date.now();
-const before = progress(bot, args);
+const before = progress(bot, args) ?? { right: 0, total: 0 };
 console.log(`[test] ${name}: ${before.right}/${before.total} blocks already right`);
 let res = null;
 for (let i = 1; i <= 4; i++) {
@@ -146,7 +146,7 @@ if (res.ok && !argv.includes('--no-look')) {
     if (!again.details?.placed && !again.details?.cleared && !again.details?.repaired) { console.log('[test] nothing to repair; accepted with the critique logged'); break; }
   }
 }
-const after = progress(bot, args);
+const after = progress(bot, args) ?? { right: 0, total: 0 };
 log.append({ source: 'harness', kind: 'action_result', details: { ...res, args: { design: name } }, cause_id: chosenId });
 const report = { design: name, site, critiques, ok: res.ok, reason: res.reason ?? null, right: after.right, total: after.total, minutes: Math.round((Date.now() - t0) / 6000) / 10, finished_at: new Date().toISOString() };
 writeFileSync(path.join(ROOT, 'docs', 'measurements', `${new Date().toISOString().slice(0, 10)}-build-${name}.json`), JSON.stringify(report, null, 2));

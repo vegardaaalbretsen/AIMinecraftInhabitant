@@ -1,0 +1,1 @@
+{ "kind": "fence", "points": [[0, 0], [7, 0], [7, 7], [0, 7], [0, 1]], "material": "oak_fence", "gate": "oak_fence_gate", "gates": [3] }

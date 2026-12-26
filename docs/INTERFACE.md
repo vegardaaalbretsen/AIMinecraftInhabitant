@@ -88,6 +88,8 @@ Added in phase 02a. None is tied to a trait or a mood; the Planner just has more
 | `give {player, item, count?}` | Mindcraft's `giveToPlayer` | It carries fewer, and that player picked them up |
 | `lead {player, x, y, z}` | Walks ahead; stops and looks back when they are more than 6 blocks behind; gives up (`wandered_off`) after 30 s beyond 24 | It is at the spot and they are within 6 blocks |
 | `pick_up {item}` | Walks to an item lying on the ground that it can see | It carries more of it |
+| `build {design, x, y, z, facing}` | Phase 02b builder (`body/inhabitant/build/`): compiles the design, clears and levels the site, lays the foundation, places every block the way it faces, with scaffolding, then checks and repairs. Reports `block_placed` for each block. Run again to carry on | Every block of the design is in place, the spots that must be empty are, and no scaffolding is left |
+| `photograph {x, y, z, distance?}` | Mindcraft's camera, from a dry open spot | The picture is saved in `data/<life>/photos` |
 | `look_in {x, y, z}` | Opens a chest or barrel it has seen and closes it again | It saw inside |
 
 Dyeing blocks (wool, carpet, glass, terracotta, concrete powder) uses `craft`. The name tag recipe comes from the world's datapack (`server/datapack`), and the body learns it from the same file.

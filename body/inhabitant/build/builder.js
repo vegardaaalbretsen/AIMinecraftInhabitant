@@ -24,10 +24,10 @@ export function planFor(bot, a) {
 }
 
 /** The ground at a column: the top block that is not empty, near the height given. */
-function groundAt(bot, x, z, nearY) {
+function groundAt(bot, x, z, nearY, skip = null) {
   for (let y = nearY + 6; y >= nearY - 8; y--) {
     const b = bot.blockAt(new Vec3(x, y, z));
-    if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name)) return y;
+    if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name) && b.name !== skip) return y;
   }
   return null;
 }
@@ -141,7 +141,9 @@ export async function build(bot, a) {
     // 4. work that follows the ground
     for (const c of plan.columns.filter((c) => !c.after).concat(plan.columns.filter((c) => c.after))) {
       if (stop()) return stats;
-      const g = groundAt(bot, c.x, c.z, c.near_y);
+      if (columnDone(bot, c)) { stats.already++; continue; }
+      // the ground under what stands on it already: a wall half built is not ground
+      const g = groundAt(bot, c.x, c.z, c.near_y, c.mode === 'on_ground' ? c.block : null);
       if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
       if (c.mode === 'replace_top') {
         if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z)); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
@@ -198,6 +200,17 @@ export function progress(bot, a) {
   if (plan.questions.length) return null;
   const right = plan.blocks.filter((b) => matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
   return { right, total: plan.blocks.length };
+}
+
+/** Whether a column of ground-following work (path, wall, fence, garden) is there in the world. */
+export function columnDone(bot, c) {
+  const at = (y) => bot.blockAt(new Vec3(c.x, y, c.z))?.name;
+  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && at(g) === c.block; }
+  // standing on the ground: exactly `height` blocks of it on the ground
+  const g = groundAt(bot, c.x, c.z, c.near_y, c.block);
+  if (g == null) return false;
+  for (let h = 1; h <= (c.height ?? 1); h++) if (at(g + h) !== c.block) return false;
+  return at(g + (c.height ?? 1) + 1) !== c.block;
 }
 
 /** How many scaffold blocks still stand round the building. */

@@ -1,0 +1,18 @@
+{
+  "design": "lhouse",
+  "site": {
+    "x": 410,
+    "y": 78,
+    "z": -600,
+    "facing": "south",
+    "design": "lhouse",
+    "chosen_at": "2026-12-26T22:55:38.376Z"
+  },
+  "critiques": [],
+  "ok": true,
+  "reason": null,
+  "right": 346,
+  "total": 346,
+  "minutes": 0.4,
+  "finished_at": "2026-12-26T23:05:52.945Z"
+}

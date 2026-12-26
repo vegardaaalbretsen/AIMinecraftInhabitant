@@ -1,0 +1,18 @@
+{
+  "design": "path",
+  "site": {
+    "x": 396,
+    "y": 79,
+    "z": -585,
+    "facing": "south",
+    "design": "path",
+    "chosen_at": "2026-12-26T23:06:09.922Z"
+  },
+  "critiques": [],
+  "ok": true,
+  "reason": null,
+  "right": 0,
+  "total": 0,
+  "minutes": 0,
+  "finished_at": "2026-12-26T23:07:48.069Z"
+}

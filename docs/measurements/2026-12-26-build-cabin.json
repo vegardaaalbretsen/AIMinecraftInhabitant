@@ -1,0 +1,111 @@
+{
+  "design": "cabin",
+  "site": {
+    "x": -80,
+    "y": 67,
+    "z": -80,
+    "facing": "south",
+    "design": "cabin",
+    "chosen_at": "2026-12-26T22:23:05.495Z"
+  },
+  "critiques": [
+    {
+      "round": 1,
+      "file": "C:\\Users\\vegar\\Documents\\Cogito\\AIMinecraftInhabitant\\data\\skills\\photos\\2026-12-26T22-48-04-599Z.jpg",
+      "looks_like": "A small oak cabin built into the side of a snowy, icy mountain, with a window on the front, a log-framed gable, and a spruce roof partially visible above the ice.",
+      "problems": [
+        {
+          "what": "The cabin is partially buried; ice and snow blocks sit directly in front of the lower wall, hiding the door and foundation",
+          "where": "front wall"
+        },
+        {
+          "what": "The door is not visible, likely blocked or covered by the surrounding ice",
+          "where": "front center"
+        },
+        {
+          "what": "A single plank block protrudes at an angle from the roof ridge like a misplaced block",
+          "where": "roof top"
+        },
+        {
+          "what": "The right side of the roof appears to lack stair blocks/overhang, leaving the log wall exposed",
+          "where": "right roof slope"
+        },
+        {
+          "what": "Cobblestone foundation blocks are exposed and mixed with ice in an irregular patch",
+          "where": "base of the cabin"
+        }
+      ],
+      "acceptable": false
+    },
+    {
+      "round": 2,
+      "file": "C:\\Users\\vegar\\Documents\\Cogito\\AIMinecraftInhabitant\\data\\skills\\photos\\2026-12-26T22-48-11-992Z.jpg",
+      "looks_like": "A small oak cabin with a gabled spruce roof, built into the side of a snowy ice mountain, with a glass window and cobblestone base visible.",
+      "problems": [
+        {
+          "what": "door",
+          "where": "front wall, center"
+        },
+        {
+          "what": "lantern beside door",
+          "where": "front wall"
+        },
+        {
+          "what": "left window",
+          "where": "left wall"
+        },
+        {
+          "what": "most of the front and side walls are buried/hidden inside the ice and snow of the mountain",
+          "where": "lower half of the cabin"
+        },
+        {
+          "what": "ice/snow blocks intrude into the cabin footprint, replacing floor and foundation areas",
+          "where": "front and interior"
+        },
+        {
+          "what": "a misplaced stair block sticking up above the ridge, roof not finished symmetrically",
+          "where": "roof ridge"
+        },
+        {
+          "what": "roof overhang incomplete on the visible side",
+          "where": "roof edges"
+        }
+      ],
+      "acceptable": false
+    },
+    {
+      "round": 3,
+      "file": "C:\\Users\\vegar\\Documents\\Cogito\\AIMinecraftInhabitant\\data\\skills\\photos\\2026-12-26T22-48-19-086Z.jpg",
+      "looks_like": "A small oak cabin with a gabled roof, partially buried in a snowy ice mountain; only the upper walls and roof stick out of the snow.",
+      "problems": [
+        {
+          "what": "The cabin is mostly buried in snow and ice; the front wall, door, and foundation are hidden by terrain",
+          "where": "lower half of the build"
+        },
+        {
+          "what": "No door is visible on the front wall",
+          "where": "front wall"
+        },
+        {
+          "what": "A stray oak plank block sticks up above the roof ridge",
+          "where": "roof ridge"
+        },
+        {
+          "what": "The roof appears incomplete/asymmetric — one slope seems to lack stair blocks, with exposed log/plank faces",
+          "where": "roof"
+        },
+        {
+          "what": "No lantern visible beside the door",
+          "where": "front wall"
+        }
+      ],
+      "acceptable": false
+    }
+  ],
+  "ok": true,
+  "reason": null,
+  "right": 168,
+  "total": 168,
+  "minutes": 0.8,
+  "finished_at": "2026-12-26T22:48:20.946Z"
+}

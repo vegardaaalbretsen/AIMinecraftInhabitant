@@ -86,3 +86,12 @@ From NTNU's page, with its model table dated 23 October 2026.
 - **Waiting looks like being stuck.** Mindcraft's `unstuck` reflex fires after 20 s without moving while an action runs. A skill that waits on purpose pauses only that mode while it waits.
 - **Mob griefing.** With it off, sheep cannot eat grass, so their wool never grows back. Paper has no setting for creeper damage alone; our plugin `server/plugin` clears the blocks from creeper explosions.
 - **Datapack format** for 1.21.11 is 94.1 (`version.json` in the server jar); `pack.mcmeta` uses `min_format`/`max_format`.
+
+## Found in phase 02b (26–27 December 2026, in the `skills` world)
+
+- **Look before click.** Stairs, doors and gates take the direction the player looks. Mineflayer sends a new look on its next physics tick, so a click sent at once uses the old one. Wait 3 ticks; a block that still comes out wrong is broken and placed again (19/19 in two runs).
+- **The camera** (prismarine-viewer) has models up to 1.21.4. It renders 1.21.11 worlds, but it draws stairs unreliably: a hip roof with all 134 stairs in place (checked over RCON) came out as scattered pieces. The critic then reports the roof missing. The block check against the world is the measure; the critic is advisory.
+- **Closing the camera** with Mindcraft's `close()` destroys the GL context while three.js still frees buffers, and the error ends the process. `photograph` closes it without destroying the context.
+- **The camera draws chunks in a worker.** Wait for `viewer.world.waitForChunksToRender()` before rendering, or a building across a chunk border comes out cut in half.
+- **Photos from inside water** turn everything blue. `photograph` stands only on dry, open ground.
+- **The build critic** (`GLM-5.3-Flash`) takes images (`npm run vision:check`). It names what it sees well ("a small oak cabin with a gabled roof", "a small grey stone brick tower with a crenellated top") but also counts what the picture cannot show, and calls a round tower made of blocks square.
