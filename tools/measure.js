@@ -13,8 +13,20 @@ import { ModelQueue } from '../mind/queue.js';
 import { EventLog } from '../mind/log.js';
 
 // A neutral task: turn a description of the body's state into JSON. It mentions no goal or wish.
-const STATE = 'Health 14 of 20. Food 9 of 20. It is 21:30 in the game, night. Two zombies are 12 and 20 blocks away. '
-  + 'The inventory holds 3 bread, 1 stone axe and 17 cobblestone. Standing in a forest at x 112, y 71, z -48.';
+// Every call gets its own random state, so no answer can come from a cache of an identical request.
+const MOBS = ['zombie', 'skeleton', 'spider', 'creeper'];
+const ITEMS = ['bread', 'stone_axe', 'cobblestone', 'oak_log', 'torch', 'apple', 'coal'];
+const r = (n) => Math.floor(Math.random() * n);
+export function makeTask() {
+  const health = 1 + r(20), food = r(21), hour = r(24), minute = r(60);
+  const is_night = hour >= 19 || hour < 6;
+  const threats = Array.from({ length: r(4) }, () => ({ kind: MOBS[r(MOBS.length)], distance: 2 + r(40) }));
+  const inventory = [...ITEMS].sort(() => Math.random() - 0.5).slice(0, 1 + r(4)).map((item) => ({ item, count: 1 + r(64) }));
+  const text = `Health ${health} of 20. Food ${food} of 20. It is ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} in the game, ${is_night ? 'night' : 'day'}. `
+    + (threats.length ? `Hostile mobs nearby: ${threats.map((t) => `a ${t.kind} ${t.distance} blocks away`).join(', ')}. ` : 'No hostile mobs nearby. ')
+    + `The inventory holds ${inventory.map((i) => `${i.count} ${i.item}`).join(', ')}. Standing at x ${r(2000) - 1000}, y ${50 + r(40)}, z ${r(2000) - 1000}.`;
+  return { text, expected: { health, food, is_night, threats: threats.length, inventory: inventory.length } };
+}
 export const SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -27,13 +39,12 @@ export const SCHEMA = {
     inventory: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['item', 'count'], properties: { item: { type: 'string' }, count: { type: 'integer' } } } },
   },
 };
-const EXPECTED = { health: 14, food: 9, is_night: true, threats: 2, inventory: 3 };
 
-export function request(maxTokens) {
+export function request(maxTokens, task = makeTask()) {
   return {
     messages: [
       { role: 'system', content: 'You convert descriptions of a Minecraft player\'s state into JSON that matches the given schema. Answer with the JSON only.' },
-      { role: 'user', content: `${STATE}\n\nSchema: ${JSON.stringify(SCHEMA)}` },
+      { role: 'user', content: `${task.text}\n\nSchema: ${JSON.stringify(SCHEMA)}` },
     ],
     response_format: { type: 'json_schema', json_schema: { name: 'state', strict: true, schema: SCHEMA } },
     max_tokens: maxTokens,
@@ -42,7 +53,7 @@ export function request(maxTokens) {
 }
 
 /** Whether a reply is valid structured output with the right facts in it. */
-export function validAnswer(text) {
+export function validAnswer(text, EXPECTED) {
   let j;
   try { j = JSON.parse(String(text).trim().replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return false; }
   return j && j.health === EXPECTED.health && j.food === EXPECTED.food && j.is_night === EXPECTED.is_night
@@ -93,11 +104,12 @@ async function main() {
     const t0 = Date.now();
     try {
       if (kind === 'embed') {
-        const r = await queue.call('measure', { input: [STATE] }, { kind: 'embed', model });
-        return { ok: true, valid: r.dimensions > 0, first: null, total: r.total_ms };
+        const res = await queue.call('measure', { input: [makeTask().text] }, { kind: 'embed', model });
+        return { ok: true, valid: res.dimensions > 0, first: null, total: res.total_ms };
       }
-      const r = await queue.call('measure', request(m.max_tokens ?? 4000), { model });
-      return { ok: true, valid: validAnswer(r.text), first: r.first_token_ms, firstAnswer: r.first_answer_ms, total: r.total_ms, reasoningChars: r.reasoning?.length ?? 0, tokens: r.usage?.completion_tokens ?? null };
+      const task = makeTask();
+      const res = await queue.call('measure', request(m.max_tokens ?? 4000, task), { model });
+      return { ok: true, valid: validAnswer(res.text, task.expected), first: res.first_token_ms, firstAnswer: res.first_answer_ms, total: res.total_ms, reasoningChars: res.reasoning?.length ?? 0, tokens: res.usage?.completion_tokens ?? null };
     } catch (e) {
       return { ok: false, valid: false, error: String(e.message ?? e).slice(0, 200), total: Date.now() - t0 };
     }
@@ -134,7 +146,7 @@ async function main() {
   const s = (v) => (v == null ? '–' : (v / 1000).toFixed(1));
   const lines = [
     `# Model measurements, ${date}`, '',
-    `Endpoint ${config.idun.base_url}. Task: turn a short game state into JSON with a strict schema (temperature 0).`,
+    `Endpoint ${config.idun.base_url}. Task: turn a short, randomly generated game state into JSON with a strict schema (temperature 0). Every call has a different state, so no answer can come from a cache.`,
     `Each model: ${m.rounds_single} calls one at a time, then ${m.rounds_parallel} rounds of ${m.parallel} calls at once. Retries off. Times in seconds.`,
     '"First token" counts reasoning tokens too; "first answer" is the first token of the visible answer.', '',
     '| Model | Mode | Valid | Errors | First token (median) | First answer (median) | Total (median) | Total (p90) | Reasoning chars (median) |',
