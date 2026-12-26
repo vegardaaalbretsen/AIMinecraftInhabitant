@@ -185,7 +185,11 @@ function building(d, fr, put, air, out) {
       const hx = r.shape === 'shed' ? x - x0 : Math.min(x - x0, x1 - x);
       if (along === 'z') return { h: hz, axis: 'z' };
       if (along === 'x') return { h: hx, axis: 'x' };
-      return hz <= hx ? { h: hz, axis: 'z' } : { h: hx, axis: 'x' };
+      // a hip roof: also the diagonals, so the inside corner of an L gets a valley, not a tall column under the roof
+      const ray = (dx, dz) => { let n = 0; while (E.has(k2(x + dx * (n + 1), z + dz * (n + 1)))) n++; return n; };
+      const hd = Math.min(ray(1, 1), ray(1, -1), ray(-1, 1), ray(-1, -1));
+      const hmin = Math.min(hz, hx, hd);
+      return { h: hmin, axis: hz <= hx ? 'z' : 'x' };
     };
     const base = wallTop + 1 - r.overhang;
     const H = new Map([...E].map((k) => { const [x, z] = parse(k); return [k, height(x, z)]; }));

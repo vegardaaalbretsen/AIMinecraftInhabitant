@@ -60,6 +60,8 @@ test('an L-shaped house with a hip roof and a round tower with battlements compi
   const pl = compile(L, at, info);
   assert.deepEqual(pl.questions, []);
   assert.ok(pl.blocks.some((b) => b.part.includes('slope of the roof')));
+  // a hip roof has no wall under it: the inside corner of the L is a valley, not a column of wall
+  assert.equal(pl.blocks.filter((b) => b.part === 'the gable end under the roof').length, 0);
   const tower = { kind: 'building', purpose: 'a test tower', footprint: { shape: 'circle', diameter: 7 }, floors: 2, wall_height: 4,
     roof: { shape: 'flat', battlements: true }, materials: { walls: 'stone_bricks', floor: 'oak_planks', foundation: 'cobblestone', roof: 'stone_brick_slab', battlements: 'stone_brick_wall', door: 'spruce_door', window: 'glass' },
     symmetry: 'none', openings: [{ type: 'door', wall: 'front', at: 'center' }, { type: 'window', wall: 'left', at: 'center', width: 1, height: 2, sill: 1, floor: 1 }], decoration: [] };
