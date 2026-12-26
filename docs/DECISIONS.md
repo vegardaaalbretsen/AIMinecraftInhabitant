@@ -30,6 +30,8 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 26 Dec 2026 | The human may not veto a goal | Otherwise the audience sees the human's taste |
 | 26 Dec 2026 | Toto (`characters/B.md`, life `toto`) joins Halvor in the `dev` world. A life with `"world": "dev"` uses that life's server and keeps its own data, mind and window (8091); `npm run server`/`stop` for a guest never start or stop the host's server | The human asked for a second character in their world. Each life still has its own model queue, so two lives may make up to 20 parallel calls in theory; in practice each mind makes at most 2 at a time. Phase 06 should move to one shared queue if more lives are added |
 | 26 Dec 2026 | Toto's sheet gains a trait: uneasy in tight, dark places, happiest under open sky | The human wanted him to live above ground. A temperament makes that likely without writing a goal (rule 1). Changed after his test life in `dev` began; his real life will start with it |
+| 26 Dec 2026 | Mob griefing is on. Creepers break no blocks through our own plugin, `server/plugin` (`InhabitantRules`, about 20 lines), built with the JDK against the Paper API the server already has | With mob griefing off, sheep cannot eat grass, so wool never grows back. The human wants mob griefing. Paper and the game rules have no setting for creepers alone. Nothing was downloaded. Creepers still hurt players; mobs may now pick up items and villagers farm |
+| 26 Dec 2026 | Name tags are crafted from string, an iron nugget and paper on a diagonal (`server/datapack`), giving one. The body learns the same recipe from the same file | Name tags cannot be crafted in 1.21.11. The human approved the recipe. Cheap, but it needs smelted iron and paper |
 
 ## Open
 

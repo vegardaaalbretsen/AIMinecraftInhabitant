@@ -55,7 +55,7 @@
     },
     "gamerules": {
       "players_sleeping_percentage": "101",
-      "mob_griefing": "false"
+      "mob_griefing": "true"
     },
     "world_border": 6000,
     "anti_xray": { "enabled": true, "engine-mode": 1, "max-block-height": 320 }

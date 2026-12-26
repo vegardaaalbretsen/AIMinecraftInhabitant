@@ -199,6 +199,7 @@ export async function readBack(server, life) {
   const startLog = readFileSync(path.join(life.dir, 'logs', 'latest.log'), 'utf8');
   row('minecraft version (log)', server.minecraft_version, startLog.match(/Starting minecraft server version (\S+)/)?.[1] ?? '?');
   row('paper build (log)', server.paper_build, startLog.match(/running Paper version [\d.]+-(\d+)-/)?.[1] ?? '?');
+  row('plugin InhabitantRules: creepers break no blocks (log)', true, /\[InhabitantRules\] Creeper explosions break no blocks/.test(startLog));
   const ax = readAntiXray(life) ?? {};
   for (const [k, v] of Object.entries(server.anti_xray)) row(`anti-xray ${k}`, v, ax[k]);
   const pid = readFileSync(path.join(life.dir, 'server.pid'), 'utf8').trim();

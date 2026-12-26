@@ -5,6 +5,7 @@ import { setSettings } from '../src/agent/settings.js';
 import { MODES } from './modes.js';
 import { whereIs } from './interface.js';
 import { installKnown } from './known.js';
+import { installDatapackRecipes } from './recipes.js';
 
 /**
  * @param {{host:string, port:number, name:string, version:string, emit:(kind:string, details?:object)=>void, onBot?:(bot:any)=>void}} o
@@ -16,6 +17,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
     bot_view_distance: 8, narrate_behavior: false, block_place_delay: 0,
     allow_insecure_coding: false, init_message: '', blocked_actions: [],
   });
+  installDatapackRecipes(version); // before Mineflayer and Mindcraft read the recipes
   // Imported after the settings are in place: mcdata reads them when it loads.
   const { initBot } = await import('../src/utils/mcdata.js');
   const { watchAggro, isHostile } = await import('../src/agent/library/mobs.js');

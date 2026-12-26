@@ -1,0 +1,5 @@
+name: InhabitantRules
+version: 1.0.0
+main: no.cogito.inhabitant.WorldRules
+api-version: '1.21'
+description: Creeper explosions break no blocks.
