@@ -1,0 +1,14 @@
+{
+  "kind": "building", "purpose": "a family house with a kitchen wing",
+  "footprint": { "shape": "L", "width": 11, "depth": 9, "cut_corner": "back_right", "cut_width": 5, "cut_depth": 4 },
+  "floors": 1, "wall_height": 4,
+  "roof": { "shape": "hip", "overhang": 1 },
+  "materials": { "walls": "bricks", "corners": "dark_oak_log", "floor": "dark_oak_planks", "foundation": "cobblestone",
+                 "roof": "dark_oak_stairs", "roof_ridge": "dark_oak_planks", "window": "glass_pane", "door": "dark_oak_door" },
+  "symmetry": "none",
+  "openings": [ { "type": "door", "wall": "front", "at": 2 },
+                { "type": "window", "wall": "front", "at": 5, "width": 3, "height": 2, "sill": 1 },
+                { "type": "window", "wall": "left", "at": 3, "width": 2, "height": 2, "sill": 1 },
+                { "type": "window", "wall": "back", "at": 1, "width": 2, "height": 2, "sill": 1 } ],
+  "decoration": [ { "type": "path_to_door", "block": "gravel", "length": 4 } ]
+}

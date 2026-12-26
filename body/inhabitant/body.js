@@ -35,7 +35,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   onBot(bot);
   // Mineflayer adds bot.chat and bot.findBlocks when its plugins load on 'inject_allowed', one tick after createBot.
   // This listener is added after the plugin loader's, so it runs after they exist.
-  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot); installLeashes(bot); installSocial(bot, emit); installContainerWatch(bot, emit); });
+  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot); installLeashes(bot); installSocial(bot, emit); installContainerWatch(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit }; });
   watchAggro(bot);
   installReflexes(bot);
 

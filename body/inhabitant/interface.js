@@ -14,7 +14,7 @@
 // `where` is {mc_day, mc_time, dimension, x, y, z}, all from what the bot itself can see.
 export const BODY_EVENTS = ['connected', 'spawned', 'disconnected', 'kicked', 'death', 'respawned', 'slept', 'woke',
   'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
-  'damaged', 'danger', 'reflex_started', 'reflex_finished', 'received', 'container_seen'];
+  'damaged', 'danger', 'reflex_started', 'reflex_finished', 'received', 'container_seen', 'block_placed'];
 export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'skills', 'quit'];
 
 /**

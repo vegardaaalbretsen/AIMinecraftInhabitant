@@ -1,0 +1,12 @@
+{
+  "kind": "building", "purpose": "a small cabin to sleep in",
+  "footprint": { "shape": "rect", "width": 7, "depth": 5 }, "floors": 1, "wall_height": 3,
+  "roof": { "shape": "gable", "overhang": 1, "ridge": "side_to_side" },
+  "materials": { "walls": "oak_planks", "corners": "oak_log", "floor": "spruce_planks", "foundation": "cobblestone",
+                 "roof": "spruce_stairs", "roof_ridge": "spruce_slab", "window": "glass_pane", "door": "oak_door" },
+  "symmetry": "left_right",
+  "openings": [ { "type": "door", "wall": "front", "at": "center" },
+                { "type": "window", "wall": "front", "at": 0, "width": 1, "height": 1, "sill": 2 },
+                { "type": "window", "wall": "left", "at": "center", "width": 1, "height": 1, "sill": 2 } ],
+  "decoration": [ { "type": "beside_door", "block": "lantern" } ]
+}

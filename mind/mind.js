@@ -272,7 +272,8 @@ export class Mind {
     this.#mode('acting');
     const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
     let result;
-    try { result = await this.body.doSkill(skill, args, timeout); }
+    const sent = skill === 'build' ? { ...args, _build_id: chosenId } : args;
+    try { result = await this.body.doSkill(skill, sent, timeout); }
     catch (e) {
       result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
     }
