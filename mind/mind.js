@@ -139,7 +139,7 @@ export class Mind {
       const res = await this.queue.call('director', {
         messages: problem ? [...messages, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` }] : messages,
         response_format: { type: 'json_schema', json_schema: { name: 'director', strict: true, schema: DIRECTOR_SCHEMA } },
-        max_tokens: 4000, temperature: 0.7,
+        max_tokens: this.#maxTokens('director', 16000), temperature: 0.7,
       }, { event_id: wokeId });
       try {
         const a = parseAnswer(res.text);
@@ -198,7 +198,7 @@ export class Mind {
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
-      max_tokens: 2000, temperature: 0.3,
+      max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
     }, { event_id: this.state.step?.id ?? project.id });
 
     let a;
@@ -303,6 +303,9 @@ export class Mind {
     this.state.updated_at = new Date().toISOString();
     return id;
   }
+
+  /** The token limit for a role, from config/config.json (rule 9). Reasoning counts against it. */
+  #maxTokens(role, fallback) { return this.queue.config?.roles?.[role]?.max_tokens ?? fallback; }
 
   #lastId(kind) { return this.log.recent(1, kind)[0]?.id ?? null; }
 

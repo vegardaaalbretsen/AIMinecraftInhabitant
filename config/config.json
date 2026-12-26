@@ -7,8 +7,8 @@
   },
   "roles": {
     "talker":       { "model": "Qwen/Qwen3.8-27B-FP8-instant",    "priority": 0, "timeout_s": 30 },
-    "planner":      { "model": "zai-org/GLM-5.3-Flash",     "priority": 1, "timeout_s": 60 },
-    "director":     { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 2, "timeout_s": 600 },
+    "planner":      { "model": "zai-org/GLM-5.3-Flash",     "priority": 1, "timeout_s": 60, "max_tokens": 4000 },
+    "director":     { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 2, "timeout_s": 600, "max_tokens": 16000 },
     "night_shift":  { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 3, "timeout_s": 600 },
     "build_critic": { "model": "zai-org/GLM-5.3-Flash",     "priority": 4, "timeout_s": 120 },
     "skill_writer": { "model": "moonshotai/Kimi-K2.6",      "priority": 5, "timeout_s": 600 },
