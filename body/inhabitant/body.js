@@ -23,7 +23,9 @@ export async function startBody({ host, port, name, version, emit }) {
   const { ActionManager } = await import('../src/agent/action_manager.js');
 
   const bot = initBot(name);
-  guardChat(bot, emit);
+  // Mineflayer adds bot.chat when its plugins load on 'inject_allowed', one tick after createBot.
+  // This listener is added after the plugin loader's, so it runs after bot.chat exists.
+  bot.once('inject_allowed', () => guardChat(bot, emit));
   watchAggro(bot);
   installReflexes(bot);
 

@@ -113,6 +113,9 @@ export function applyAntiXray(server, life) {
   const file = paperWorldDefaults(life);
   const text = readFileSync(file, 'utf8');
   const doc = YAML.parseDocument(text);
+  // Compare values, not text: Paper re-saves the file in its own format on every start.
+  const current = doc.toJS()?.anticheat?.['anti-xray'] ?? {};
+  if (Object.entries(server.anti_xray).every(([k, v]) => current[k] === v)) return false;
   for (const [k, v] of Object.entries(server.anti_xray)) doc.setIn(['anticheat', 'anti-xray', k], v);
   const next = doc.toString();
   if (next === text) return false;
@@ -191,9 +194,11 @@ export async function readBack(server, life) {
     row('difficulty (live)', server.properties.difficulty, d.match(/is (\w+)/)?.[1]?.toLowerCase() ?? d);
     const b = await rcon.command('worldborder get');
     row('world border width (live)', server.world_border, b.match(/(\d+)/)?.[1] ?? b);
-    const v = await rcon.command('version');
-    row('version (live)', server.minecraft_version, v.includes(server.minecraft_version) ? server.minecraft_version : v);
   } finally { rcon.close(); }
+  // Paper's /version answers asynchronously, so the version comes from this run's startup log.
+  const startLog = readFileSync(path.join(life.dir, 'logs', 'latest.log'), 'utf8');
+  row('minecraft version (log)', server.minecraft_version, startLog.match(/Starting minecraft server version (\S+)/)?.[1] ?? '?');
+  row('paper build (log)', server.paper_build, startLog.match(/running Paper version [\d.]+-(\d+)-/)?.[1] ?? '?');
   const ax = readAntiXray(life) ?? {};
   for (const [k, v] of Object.entries(server.anti_xray)) row(`anti-xray ${k}`, v, ax[k]);
   const pid = readFileSync(path.join(life.dir, 'server.pid'), 'utf8').trim();
