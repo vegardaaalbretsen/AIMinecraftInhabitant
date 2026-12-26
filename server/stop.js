@@ -1,6 +1,7 @@
 // Stops one server, or all running ones, through RCON so the world is saved first.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, lifeConfig } from '../config/load.js';
 import { rconFor } from './paper.js';
 
@@ -15,7 +16,7 @@ export async function stopServer(config, name) {
   return true;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replaceAll('\\', '/')}`) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const config = loadConfig();
   const names = process.argv[2] ? [process.argv[2]] : Object.keys(config.lives);
   for (const n of names) if (await stopServer(config, n)) console.log(`Stopped server "${n}".`);

@@ -18,7 +18,7 @@ export const KINDS = new Set([
   // the connection
   'connected', 'spawned', 'disconnected', 'kicked', 'server_unreachable',
   // the body
-  'death', 'respawned', 'slept', 'woke', 'phantom_seen', 'mode_interrupted', 'reflex_gave_up',
+  'death', 'respawned', 'slept', 'woke', 'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
   // models
   'models_unavailable', 'models_available',
   // tests and the human
