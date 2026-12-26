@@ -80,7 +80,7 @@ test('success is judged by the game state, not by what the skill returned', asyn
 
 test('a newer action replaces the running one, and stop stops it', async () => {
   const bot = fakeBot(); const actions = fakeActions(bot); const r = createRunner({ bot, actions });
-  await withSkill('t_long', { ...base, run: () => new Promise(() => {}) }, async () => {
+  await withSkill('t_long', { ...base, run: () => new Promise(() => {}), done: () => false }, async () => {
     const first = r.run('t_long');
     await new Promise((res) => setImmediate(res));
     assert.deepEqual(r.current(), { skill: 't_long', args: {} });
@@ -99,9 +99,14 @@ test('dying during a skill is reported as died, and a reflex taking over as inte
     assert.equal((await createRunner({ bot, actions: fakeActions(bot) }).run('t_die')).reason, 'died');
   });
   const bot2 = fakeBot();
-  await withSkill('t_reflex', { ...base, run: async () => { bot2.interrupt_code = true; } }, async () => {
+  await withSkill('t_reflex', { ...base, run: async () => { bot2.interrupt_code = true; }, done: () => false }, async () => {
     const res = await createRunner({ bot: bot2, actions: fakeActions(bot2) }).run('t_reflex');
     assert.equal(res.reason, 'interrupted');
+  });
+  // The game decides: cut off just after the work was done still counts as finished.
+  const bot3 = fakeBot();
+  await withSkill('t_late', { ...base, run: async () => { bot3.interrupt_code = true; }, done: () => true }, async () => {
+    assert.equal((await createRunner({ bot: bot3, actions: fakeActions(bot3) }).run('t_late')).ok, true);
   });
 });
 

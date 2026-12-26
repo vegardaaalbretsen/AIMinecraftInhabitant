@@ -61,13 +61,15 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     const base = { message: String(r.message ?? '').replace(/^Action output:\n/, '').slice(-1500), ...change, details: details && typeof details === 'object' ? details : undefined };
 
     if (me.died) return result(false, { ...base, reason: 'died' });
+    // The game decides (rule 5): a skill stopped, cut off or timed out just after the work was done has finished.
+    let finished = false; let checkError = null;
+    try { finished = !!skill.done(bot, args, before); } catch (e) { checkError = e; }
+    if (finished) return result(true, base);
     if (me.endedBy) return result(false, { ...base, reason: me.endedBy });
     if (r.timedout) return result(false, { ...base, reason: 'timeout' });
     if (r.interrupted) return result(false, { ...base, reason: 'interrupted', details: { ...(base.details ?? {}), by: actions.currentActionLabel || bot.inhabitant?.lastReflex || null } });
     if (!r.success) return result(false, { ...base, reason: 'error' });
-    let finished = false;
-    try { finished = !!skill.done(bot, args, before); } catch (e) { return result(false, { ...base, reason: 'error', message: `finish check threw: ${e.message}` }); }
-    if (finished) return result(true, base);
+    if (checkError) return result(false, { ...base, reason: 'error', message: `finish check threw: ${checkError.message}` });
     return result(false, { ...base, reason: reasonFromMessage(base.message) });
   }
 
