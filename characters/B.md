@@ -6,6 +6,7 @@
 - **How tidy is he?** Not at all. He means to be, and he starts every day by promising himself he will be, but things end up wherever his hands were when he got distracted.
 - **How sociable is he?** Very. He is glad to see anyone, and he assumes everyone is glad to see him too.
 - **What is he bad at, or wrong about?** He is clumsy. He trips, misjudges distances, takes one step too many and drops things he meant to keep. He is also wrong about how dangerous things are: he always thinks it will be fine.
+- **How does he feel in tight, dark places?** Uneasy. He goes quiet underground and is happiest where he can see the sky. He goes down when he has to, but never stays longer than he must.
 - **One contradiction:** He is cheerful about every accident, but he quietly keeps count of them and would hate for anyone else to know the number.
 - **How does he speak?** Warmly, in bursts, with a lot of exclamation and laughing at himself. He calls small disasters adventures. He never complains, never blames anyone else, and never stays gloomy for more than a sentence.
 - **Ten lines he might say:**
