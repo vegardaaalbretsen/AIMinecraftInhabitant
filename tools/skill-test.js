@@ -90,6 +90,7 @@ async function freshCorner() {
   await cmd(`kill ${sel('glow_item_frame')}`);
   await cmd(`kill ${sel('item')}`);
   await cmd(`setblock ${xyz(SIGN)} air`);
+  await cmd(`setblock ${xyz(ANVIL)} anvil`); // anvils wear out with use, as in the game
   for (const k of ANIMAL_KINDS) await cmd(`kill ${sel(k)}`);
   await cmd(`kill ${sel('item')}`); // the drops of the animals just removed
   await cmd(`setblock ${xyz(POST)} oak_fence`);
@@ -332,15 +333,19 @@ try {
       await cmd(`give ${VISITOR} emerald`);
       for (let k = 0; k < 20 && !visitor.inventory.items().some((x) => x.name === 'emerald'); k++) await wait(150);
       if (!visitor.inventory.items().some((x) => x.name === 'emerald')) console.log('  (the visitor never got its emerald)');
-      await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 2} 180 0`); // close by, as a player hands something over
-      await wait(700);
+      await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 2.5} 180 0`); // two blocks off, as a player hands something over (closer, the throw flies past)
+      // throw only once the visitor's own client knows where it stands, or it aims from where it was
+      for (let k = 0; k < 30 && Math.abs(visitor.entity.position.z - (START.z + 2.5)) > 0.1; k++) await wait(100);
+      await wait(300);
       const t0 = Date.now();
       await visitor.lookAt(bot.entity.position.offset(0, 0.2, 0), true);
       await visitor.tossStack(visitor.inventory.items().find((x) => x.name === 'emerald'));
-      await wait(2500);
+      await wait(4000); // a thrown item cannot be picked up for its first 2 seconds
+      // a gift that lands beside it is fetched, as a player would
+      if (!bodyEvents.some((e) => e.kind === 'received' && e.at >= t0)) { r.fetched = (r.fetched ?? 0) + 1; await runner.run('pick_up', { item: 'emerald' }); await wait(500); }
       const got = bodyEvents.find((e) => e.kind === 'received' && e.at >= t0);
       if (got?.details?.from === VISITOR && got.details.item === 'emerald') r.ok++;
-      console.log(`received ${i + 1}/${TRIES}: ${got ? JSON.stringify(got.details) : `no event (Tester sees the visitor: ${!!bot.players[VISITOR]?.entity}; carries ${JSON.stringify(inventory())})`}`);
+      console.log(`received ${i + 1}/${TRIES}: ${got ? JSON.stringify(got.details) : `no event (Tester sees the visitor: ${!!bot.players[VISITOR]?.entity}; carries ${JSON.stringify(inventory())}; visitor has ${visitor.inventory.items().map((x) => x.name)}; item on the ground at ${Object.values(bot.entities).find((e) => e.name === 'item')?.position ?? '-'}; Tester at ${bot.entity.position}, visitor at ${visitor.entity.position})`}`);
     }
     report.skills.received = r;
   }

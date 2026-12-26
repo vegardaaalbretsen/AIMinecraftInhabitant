@@ -4,6 +4,13 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- Current prompt: 02a, built and measured on branch `phase_02a`; next 02b and 02c.
+- Phase 02a: every skill works in at least 9 of 10 tries in the `skills` world, and stopping one halfway loses nothing. See `docs/measurements/2026-12-26-skills.md`. Still open: the human has seen every skill once in the game (watch `npm run test:skills` in spectator mode on `skills`).
+- Added in 02a: rename, write_sign, display, take_down, name_animal, leash, tie, unleash, bring, feed, breed, shear, dye_animal, give, lead, look_in, pick_up; the received and container_seen events; loss_noticed in the mind; signs, frames, name tags, wool and leads in perception. Mob griefing is on, with our plugin keeping creepers from breaking blocks. Name tags have a datapack recipe.
+- `dev` runs Halvor and Toto with all of this since the restart on 26 Dec around 22:15.
+
+### Phase 01 state
+
 - Current prompt: 01, in progress, on branch `phase_01`. Phase 00 is merged; its 24-hour item and the capacity test with two and three lives are still open.
 - Phase 01, built, unit-tested (48 project tests, 89 Mindcraft tests) and run in the game for about 25 minutes on 26 Dec:
   - The whole loop works in the real game. Director: one goal (#6, chosen by the model from Halvor's sheet), projects finished by game checks (#72 `carries 1 wooden_pickaxe`, #103 stone pickaxe). Planner: about 90 actions.

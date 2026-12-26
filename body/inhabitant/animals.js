@@ -148,9 +148,18 @@ export const ANIMALS = {
       if (bot.interrupt_code) return;
       if (!heldByMe(bot, e)) throw new Error(`The lead did not hold the ${e.name}.`);
       const goal = new Vec3(a.x, a.y, a.z);
+      const animalGap = () => (bot.entities[e.id] ? bot.entities[e.id].position.distanceTo(goal) : Infinity);
       await skills.goToPosition(bot, a.x, a.y, a.z, 1);
-      // the animal trails behind on its lead; wait for it to come close before letting go
-      for (let i = 0; i < 20 && !bot.interrupt_code && bot.entities[e.id] && bot.entities[e.id].position.distanceTo(goal) > 3; i++) await wait(250);
+      // The animal trails a few blocks behind on its lead. Walk on past the spot, away from it, so the lead pulls it
+      // onto the spot, as a player does; then wait for it to arrive before letting go.
+      for (let tries = 0; tries < 3 && !bot.interrupt_code && animalGap() > 2.5 && bot.entities[e.id]; tries++) {
+        const from = bot.entities[e.id].position;
+        const dir = goal.minus(from); dir.y = 0;
+        const len = Math.hypot(dir.x, dir.z) || 1;
+        const past = goal.offset((dir.x / len) * 4, 0, (dir.z / len) * 4);
+        await skills.goToPosition(bot, Math.floor(past.x), a.y, Math.floor(past.z), 1);
+        for (let i = 0; i < 16 && !bot.interrupt_code && animalGap() > 2.5; i++) await wait(250);
+      }
       if (bot.interrupt_code || !bot.entities[e.id]) return;
       await bot.activateEntity(bot.entities[e.id]); // let go: the lead drops
       await wait(400);

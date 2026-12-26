@@ -79,3 +79,4 @@ Create these in prompt 00 and keep this list correct.
 | `npm run window -- <life>` | A local web page that shows the goal, reason, project, step, action, needs, health, last events and the model queue |
 | `npm run check:trace -- <life>` | Checks the whole log: every action traces back to a goal, or to safe mode |
 | `npm run deaths -- <life>` | Deaths per real day, with the cause of each |
+| `npm run test:skills` | Tests the skills 10 times each, plus once stopped halfway, in the `skills` world (about 20 min; start `npm run server -- skills` first) |

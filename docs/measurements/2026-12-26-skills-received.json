@@ -1,0 +1,12 @@
+{
+  "started": "2026-12-26T22:02:27.724Z",
+  "tries": 10,
+  "skills": {
+    "received": {
+      "ok": 10,
+      "tries": 10,
+      "fetched": 3
+    }
+  },
+  "finished": "2026-12-26T22:03:29.603Z"
+}

@@ -53,7 +53,29 @@ export function seenPlayer(bot, name) {
   return dist(bot, pe.position) <= 32 && canSeeEntity(bot, head, pe) ? pe : null;
 }
 
+/** Dropped items of a kind it can see, nearest first. */
+function seenDrops(bot, name) {
+  const head = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
+  return Object.values(bot.entities)
+    .filter((e) => e.name === 'item' && e.position && dist(bot, e.position) <= 16 && canSeeEntity(bot, head, e))
+    .filter((e) => { try { return !name || e.getDroppedItem()?.name === name; } catch { return false; } })
+    .sort((x, y) => dist(bot, x.position) - dist(bot, y.position));
+}
+
 export const SOCIAL = {
+  pick_up: {
+    description: 'Walk over to an item lying on the ground that it can see, and pick it up.',
+    args: { item: 'string' },
+    timeout_s: 60, retry_when: ['inventory', 'creatures'],
+    needs: (bot, a) => (seenDrops(bot, a.item).length ? [] : [`a ${a.item} lying on the ground in sight`]),
+    run: async (bot, a) => {
+      const e = seenDrops(bot, a.item)[0];
+      await skills.goToPosition(bot, Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z), 0);
+      for (let i = 0; i < 12 && !bot.interrupt_code && bot.entities[e.id]; i++) await wait(250);
+    },
+    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
+  },
+
   give: {
     description: 'Give items it carries to a player it can see: it walks up and throws them to them.',
     args: { player: 'string', item: 'string', count: 'number?' },
