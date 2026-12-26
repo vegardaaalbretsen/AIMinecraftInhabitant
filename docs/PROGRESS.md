@@ -5,18 +5,21 @@ Update this before you stop, so the next session can continue without asking.
 ## Now
 
 - Current prompt: 00, in progress.
-- What works, checked in the real game on 26 Dec 2026:
-  - `npm run server:settings`: all 21 settings match the appendix. Game port and RCON listen only on 127.0.0.1.
-  - Probe joins `test` and stays healthy. `npm run status` shows day, time, place, health and food.
-  - Body process killed with taskkill: back in the game about 5 s later.
-  - Server stopped for 40 s: one `kicked`, one `server_unreachable`, back in the game about 20 s after the server returned.
-- What does not work, or is not done yet:
-  - The model measurement is invalid. IDUN answered repeats from a cache (see FINDINGS). The tool now sends a different state in every call. It needs a new run of 189 calls, with the human's OK.
-  - The 24-hour test, the five-minute server stop, and the human's own visit have not been done.
-  - Steps 8 (clock) and 9 (capacity) are not written.
-  - The `connected` and `spawned` events have no game time yet, because the bot does not know the time at that moment. Heartbeats do.
-- Running in the background: nothing. The server and the life were stopped with `npm run stop`.
-- Next step: rerun `npm run measure -- --yes` once approved. Then the human starts the 24-hour test in their own terminals. Then write steps 8 and 9.
+- Done, with evidence:
+  - Settings read back from the running server: all match (`npm run server:settings`).
+  - The bot rejoined after its process was killed (about 5 s) and after a 40 s server stop (about 20 s).
+  - Model measurements: 189 calls, all valid, every request different. A recommendation for each role is in `docs/measurements/2026-12-26-models.md`. The Talker now uses `Qwen/Qwen3.8-27B-FP8-instant`.
+  - Clock (`npm run test:clock`, `docs/measurements/2026-12-26-clock.json`):
+    - The night is not skipped: 19.99 ticks/s while asleep.
+    - It wakes by itself at tick 23461.
+    - No phantoms when rested; phantoms 6.6 min into the night after 4.7 days awake. The exact threshold was not tested; Minecraft's rule is 3 days.
+  - Capacity with one life: the server uses 1968 MB and 1.8 % of the processor, the body 151 MB and 0.2 %, the supervisor 41 MB. Only 1.3 GB of 15.7 GB was free, because Chrome, VS Code and Slack use about 5 GB.
+- Not done:
+  - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
+  - The 24-hour test, the five-minute server stop, and the human's visit.
+  - The `connected` and `spawned` events have no game time.
+- Running in the background: nothing.
+- Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. Then the human runs the 24-hour test.
 
 ## Phases
 

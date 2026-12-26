@@ -73,4 +73,6 @@ Create these in prompt 00 and keep this list correct.
 | `npm run life` | Starts a character and keeps it running |
 | `npm run status` | Shows health, current goal, last events and the model queue |
 | `npm run stop` | Saves and stops everything cleanly |
-| `npm run measure` | Measures every model in the configuration |
+| `npm run measure` | Measures every model in the configuration (add `-- --yes` to make the calls) |
+| `npm run test:clock` | Tests nights, waking at dawn and phantoms in the `test` world (about 25 min) |
+| `npm run capacity -- <lives>` | Samples memory and processor load of running lives |
