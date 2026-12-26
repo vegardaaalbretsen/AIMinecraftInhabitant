@@ -147,3 +147,15 @@ test('safe chores: eat when hungry, go home, sleep at night at home, look around
   assert.equal(safeChore(p, null, { lastLook: 0 }).skill, 'look_around');
   assert.equal(safeChore(p, null, { lastLook: Date.now() }), null);
 });
+
+test('a craft that lacks ingredients stays blocked while only the view changes', async () => {
+  const { NoRepeat } = await import('./norepeat.js');
+  const nr = new NoRepeat();
+  const p = { where: { x: 0, y: 64, z: 0, mc_day: 1 }, inventory: { log: 1 }, blocks: { grass_block: {} } };
+  nr.record('craft', { item: 't' }, { ok: false, reason: 'needs_missing', missing: ['ingredients'] }, p);
+  const morePlantsSeen = { ...p, blocks: { grass_block: {}, poppy: {} } };
+  assert.ok(nr.blocked('craft', { item: 't' }, morePlantsSeen), 'seeing a new flower does not unblock a craft');
+  assert.equal(nr.blocked('craft', { item: 't' }, { ...p, inventory: { log: 2 } }), null, 'carrying more does');
+  nr.record('collect', { block: 'x' }, { ok: false, reason: 'not_found' }, p);
+  assert.equal(nr.blocked('collect', { block: 'x' }, morePlantsSeen), null, 'seeing new blocks unblocks a search');
+});

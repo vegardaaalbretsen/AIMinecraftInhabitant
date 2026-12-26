@@ -4,6 +4,9 @@ import { whereIs } from './interface.js';
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 export const SEE_BLOCKS = 24;   // blocks: how far it looks for block types
 export const SEE_ENTITIES = 32; // blocks: how far it notices creatures and players
+export const SEE_FAR = 64;      // blocks: how far it notices kinds of blocks it does not have close by
+// Too common to be worth naming far away; the near scan still reports them.
+const GROUND = new Set(['stone', 'dirt', 'grass_block', 'snow', 'snow_block', 'sand', 'gravel', 'water', 'deepslate', 'short_grass', 'tall_grass', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack', 'sandstone', 'powder_snow', 'ice', 'packed_ice']);
 
 /** @param {any} bot @param {(e:any)=>boolean} isHostile @param {{blocks?:boolean}} [o] blocks:false skips the block scan, which is the slow part */
 export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
@@ -20,6 +23,17 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     const e = blocks[b.name] ?? (blocks[b.name] = { count: 0, nearest: null });
     e.count++;
     if (!e.nearest || d < e.nearest.distance) e.nearest = { x: p.x, y: p.y, z: p.z, distance: d };
+  }
+
+  // Further away, one of each kind it can see that is not close by: a tree line, a cliff, a lake.
+  const far = {};
+  if (scanBlocks) {
+    const farFound = bot.findBlocks({ matching: (b) => !!b && !AIR.has(b.name) && !GROUND.has(b.name) && !blocks[b.name], maxDistance: SEE_FAR, count: 400 });
+    for (const p of farFound) {
+      const b = bot.blockAt(p, false);
+      if (!b || far[b.name]) continue;
+      far[b.name] = { x: p.x, y: p.y, z: p.z, distance: Math.round(p.distanceTo(me.position)) };
+    }
   }
 
   // Creatures, players and dropped items in its line of sight.
@@ -51,7 +65,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     held: bot.heldItem?.name ?? null,
     armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
     inventory, empty_slots: bot.inventory.emptySlotCount(),
-    blocks, entities,
+    blocks, far, entities,
   };
 }
 

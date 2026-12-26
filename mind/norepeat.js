@@ -1,9 +1,12 @@
 // The no-repeat rule: an action that just failed, in the same place, for the same reason, is blocked
-// until something has changed. "Something" is what it carries, where it stands, the Minecraft day, or the kinds of
-// blocks it can see. Creatures are left out: they wander in and out of sight every few seconds.
+// until something has changed. "Something" is what it carries, where it stands and the Minecraft day; for a failure
+// to find or reach something, also the kinds of blocks it can see. Creatures are left out: they wander in and out
+// of sight every few seconds. What it sees is left out for other failures, because that list grows all the time
+// and would unblock every action at once.
 // This rule blocks a repeat; it never picks another action. The Planner does that.
 
-const CELL = 8; // blocks: actions within the same 8x8x8 cell count as the same place
+const CELL = 8;
+const SIGHT_MATTERS = new Set(['not_found', 'unreachable']); // blocks: actions within the same 8x8x8 cell count as the same place
 
 export class NoRepeat {
   constructor() { /** @type {Map<string, {skill:string, args:object, reason:string, sig:string, at:string}>} */ this.failed = new Map(); }
@@ -17,24 +20,23 @@ export class NoRepeat {
     if (result.ok) { this.failed.delete(key); return; }
     // Being stopped, replaced or killed says nothing about the action itself.
     if (['stopped', 'replaced', 'died', 'interrupted'].includes(result.reason)) return;
-    this.failed.set(key, { skill, args, reason: result.reason, missing: result.missing, sig: signature(after), at: new Date().toISOString() });
+    this.failed.set(key, { skill, args, reason: result.reason, missing: result.missing, sig: signature(after, result.reason), at: new Date().toISOString() });
   }
 
   /** The failure that blocks this action now, or null. */
   blocked(skill, args, perception) {
     const e = this.failed.get(actionKey(skill, args, perception));
     if (!e) return null;
-    if (e.sig !== signature(perception)) { this.failed.delete(actionKey(skill, args, perception)); return null; }
+    if (e.sig !== signature(perception, e.reason)) { this.failed.delete(actionKey(skill, args, perception)); return null; }
     return e;
   }
 
   /** Every action still blocked from where it stands now, for the Planner's prompt. */
   list(perception) {
-    const sig = signature(perception);
     const here = cell(perception?.where);
     const out = [];
     for (const [key, e] of this.failed) {
-      if (e.sig !== sig) { this.failed.delete(key); continue; }
+      if (e.sig !== signature(perception, e.reason)) { this.failed.delete(key); continue; }
       if (key.endsWith(`@${here}`)) out.push({ skill: e.skill, args: e.args, reason: e.reason, missing: e.missing });
     }
     return out;
@@ -46,10 +48,11 @@ export function actionKey(skill, args, perception) {
 }
 
 /** What has to change before a failed action may be tried again. */
-export function signature(p) {
+export function signature(p, reason = null) {
   const inv = Object.entries(p?.inventory ?? {}).sort().map(([k, v]) => `${k}=${v}`).join(',');
-  const seen = Object.keys(p?.blocks ?? {}).sort().join(',');
-  return [cell(p?.where), p?.where?.mc_day ?? '?', inv, seen].join('|');
+  const parts = [cell(p?.where), p?.where?.mc_day ?? '?', inv];
+  if (SIGHT_MATTERS.has(reason)) parts.push(Object.keys(p?.blocks ?? {}).sort().join(','));
+  return parts.join('|');
 }
 
 const cell = (w) => (w?.x == null ? '?' : `${Math.floor(w.x / CELL)},${Math.floor(w.y / CELL)},${Math.floor(w.z / CELL)}`);

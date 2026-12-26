@@ -5,7 +5,7 @@
 // Safe-mode actions hang from safe_mode_entered instead, because no model chose them.
 import { writeFileSync, renameSync } from 'node:fs';
 import { needs as computeNeeds } from './needs.js';
-import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+import { checkFinish, cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { NoRepeat } from './norepeat.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
@@ -212,6 +212,7 @@ export class Mind {
     }
     let args;
     try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
+    if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
     if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
       this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
       await this.#pause(this.timing.retryMs);

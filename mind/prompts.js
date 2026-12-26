@@ -31,12 +31,13 @@ export const DIRECTOR_SCHEMA = {
 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['step', 'skill', 'args_json', 'why', 'impossible'],
+  // The reason comes first: models fill the fields in order, and a reason written after the choice came out empty.
+  required: ['why', 'step', 'skill', 'args_json', 'impossible'],
   properties: {
+    why: { type: 'string', minLength: 3 },
     step: { type: 'string' },
     skill: { type: ['string', 'null'] },
     args_json: { type: 'string' },
-    why: { type: 'string' },
     impossible: { type: ['string', 'null'] },
   },
 };
@@ -51,7 +52,7 @@ You choose one goal that ${s.name} holds now, and the reason, in ${s.name}'s own
 
 The game must be able to show when the project is finished. Give one finish test, of one of these kinds:
 ${finishVocabulary()}
-Use exact Minecraft names for items and blocks. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
+Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
 If ${s.name} already holds a goal and still wants it, set keep_goal to true and repeat that goal, and choose its next project. Answer with JSON only.`;
 
@@ -83,7 +84,7 @@ ${formatEvents(s.recent)}`;
 export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
 
-You hold one action at a time. Pick the one that best moves the current project forward from where ${s.name} stands now, or deals with something more pressing first. Use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Coordinates must come from what ${s.name} perceives. A step is a short phrase for the part of the project you are on; keep it the same while it still holds.
+You hold one action at a time. Pick the one that best moves the current project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
@@ -134,6 +135,7 @@ export function formatPerception(p, home) {
     home ? `Home: the bed at ${home.x} ${home.y} ${home.z}.` : 'No home yet.',
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
+    `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `Creatures and players in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
   ].join('\n');
 }

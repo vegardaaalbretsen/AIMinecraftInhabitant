@@ -25,8 +25,11 @@ export function checkFinish(f) {
 /** Only the fields that belong to the kind. */
 export function cleanFinish(f) {
   const k = FINISH_KINDS[f.kind];
-  return Object.fromEntries([['kind', f.kind], ...Object.keys(k.args).map((a) => [a, f[a]])]);
+  return Object.fromEntries([['kind', f.kind], ...Object.keys(k.args).map((a) => [a, typeof f[a] === 'string' ? bareName(f[a]) : f[a]])]);
 }
+
+/** Models often write "minecraft:oak_log"; the game's inventory says "oak_log". */
+export const bareName = (n) => String(n).trim().replace(/^minecraft:/, '');
 
 /**
  * Whether the game shows the project finished.
@@ -35,7 +38,9 @@ export function cleanFinish(f) {
  * @param {{sleptSinceStart?:boolean}} history
  * @returns {{done:boolean, evidence:string}}
  */
-export function evaluateFinish(f, p, { sleptSinceStart = false } = {}) {
+export function evaluateFinish(f0, p, { sleptSinceStart = false } = {}) {
+  // Projects logged before names were cleaned may still say "minecraft:..."
+  const f = { ...f0, item: f0.item && bareName(f0.item), block: f0.block && bareName(f0.block) };
   switch (f.kind) {
     case 'has_item': {
       const n = p.inventory?.[f.item] ?? 0;
