@@ -1,0 +1,140 @@
+// A design is a description of a thing to build, not a list of blocks (prompt 02b). The mind fills it in; the
+// builder only carries it out. There are no defaults for taste: when a description leaves a choice open, the
+// builder does not guess. checkDesign returns the questions to ask the caller instead.
+//
+// Kinds and what they take (lengths in blocks):
+//   building: purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration
+//     footprint: {shape:'rect', width, depth} | {shape:'L', width, depth, cut_width, cut_depth,
+//                cut_corner:'front_left'|'front_right'|'back_left'|'back_right'} | {shape:'circle', diameter}
+//     roof: {shape:'flat'|'gable'|'hip'|'shed'|'none', overhang?, ridge?:'side_to_side'|'front_to_back', battlements?}
+//     materials: walls, floor, foundation, corners?, roof?, roof_ridge?, window?, door?, battlements?
+//     symmetry: 'none' | 'left_right' (openings on the front and back are mirrored, left-wall openings are copied
+//               to the right wall)
+//     openings: [{type:'door'|'window', wall:'front'|'back'|'left'|'right', at:number|'center', width?, height?, sill?, floor?}]
+//     decoration: [{type:'beside_door'|'under_windows'|'path_to_door'|'inside_corners', block, length?}]
+//   path:   points [[x,z]...] (from the start corner), width, material. It follows the ground.
+//   wall:   points, height, material. It stands on the ground.
+//   fence:  points, material (a fence), gate? (a fence gate), gates: [index along the line]
+//   bridge: length, width, deck, railing? (a fence or wall), straight ahead from the start at its height
+//   garden: footprint (rect), border (fence), gate (fence gate), soil, plants: [block] (planted in rows)
+//   room_underground: footprint (rect), height, depth (below the start), materials {floor?, walls?, stairs}
+//
+// Directions are the building's own: the front faces the way given when it is built (args.facing), left and
+// right as seen by someone standing outside looking at that side.
+
+export const KINDS = ['building', 'path', 'wall', 'fence', 'bridge', 'garden', 'room_underground'];
+const ROOFS = ['flat', 'gable', 'hip', 'shed', 'none'];
+const WALLS = ['front', 'back', 'left', 'right'];
+const DECORATIONS = ['beside_door', 'under_windows', 'path_to_door', 'inside_corners'];
+
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+
+/**
+ * What the builder would have to guess. An empty list means the design can be built.
+ * @param {any} d @param {(name:string)=>boolean} [known] whether a block name exists
+ * @returns {string[]}
+ */
+export function checkDesign(d, known = () => true) {
+  const q = [];
+  const need = (cond, question) => { if (!cond) q.push(question); };
+  const block = (name, what) => {
+    if (name == null || name === '') { q.push(`Which block for ${what}?`); return false; }
+    if (!known(name)) { q.push(`"${name}" is not a block; which block for ${what}?`); return false; }
+    return true;
+  };
+  if (!d || typeof d !== 'object') return ['What should be built? The design is empty.'];
+  if (!KINDS.includes(d.kind)) return [`What kind of thing is it: ${KINDS.join(', ')}?`];
+
+  if (d.kind === 'building') {
+    need(typeof d.purpose === 'string' && d.purpose.trim(), 'What is the building for (purpose)?');
+    footprint(d.footprint, q);
+    need(isInt(d.floors, 1, 4), 'How many floors (1 to 4)?');
+    need(isInt(d.wall_height, 2, 6), 'How high are the walls of each floor, in blocks (2 to 6)?');
+    const r = d.roof;
+    if (!r || !ROOFS.includes(r.shape)) q.push(`Which roof: ${ROOFS.join(', ')}?`);
+    else {
+      if (['gable', 'hip', 'shed'].includes(r.shape)) {
+        need(isInt(r.overhang, 0, 2), 'How far does the roof reach past the walls (overhang 0 to 2)?');
+        if (r.shape !== 'hip') need(['side_to_side', 'front_to_back'].includes(r.ridge), 'Does the ridge run side_to_side or front_to_back?');
+        if (d.footprint?.shape === 'circle') q.push('A round building can have a flat roof or none; which?');
+      }
+      if (r.shape === 'flat') need(typeof r.battlements === 'boolean', 'Does the flat roof have battlements (true or false)?');
+    }
+    const m = d.materials ?? {};
+    block(m.walls, 'the walls');
+    block(m.floor, 'the floor');
+    block(m.foundation, 'the foundation under the floor');
+    if (m.corners != null) block(m.corners, 'the corners');
+    if (r && ['gable', 'hip', 'shed'].includes(r.shape)) {
+      if (block(m.roof, 'the roof slopes (a stairs block)') && !/_stairs$/.test(m.roof)) q.push(`The roof slopes need a stairs block; "${m.roof}" is not one. Which?`);
+      block(m.roof_ridge, 'the top of the roof (a full block or a slab)');
+    }
+    if (r?.shape === 'flat') { block(m.roof, 'the flat roof'); if (r.battlements) block(m.battlements, 'the battlements'); }
+    need(['none', 'left_right'].includes(d.symmetry), 'Is it symmetric: none or left_right?');
+    if (!Array.isArray(d.openings)) q.push('Which doors and windows (openings), or none ([])?');
+    else for (const [i, o] of d.openings.entries()) {
+      need(['door', 'window'].includes(o?.type), `Opening ${i + 1}: a door or a window?`);
+      need(WALLS.includes(o?.wall), `Opening ${i + 1}: on which wall (${WALLS.join(', ')})?`);
+      need(o?.at === 'center' || isInt(o?.at, 0, 64), `Opening ${i + 1}: where along the wall (a number of blocks from its left end, or "center")?`);
+      if (o?.type === 'window') {
+        need(isInt(o.width, 1, 9), `Window ${i + 1}: how wide?`);
+        need(isInt(o.height, 1, 5), `Window ${i + 1}: how high?`);
+        need(isInt(o.sill, 1, 4), `Window ${i + 1}: how high above the floor does it start (sill)?`);
+      }
+      if (o?.type === 'door') need(o.width == null || isInt(o.width, 1, 2), `Door ${i + 1}: one or two wide?`);
+    }
+    if (d.openings?.some((o) => o?.type === 'door')) block(m.door, 'the door');
+    if (d.openings?.some((o) => o?.type === 'window')) block(m.window, 'the windows');
+    if (!Array.isArray(d.decoration)) q.push('Which decoration, or none ([])?');
+    else for (const [i, x] of d.decoration.entries()) {
+      need(DECORATIONS.includes(x?.type), `Decoration ${i + 1}: which kind (${DECORATIONS.join(', ')})?`);
+      block(x?.block, `decoration ${i + 1}`);
+      if (x?.type === 'path_to_door') need(isInt(x.length, 1, 16), `Decoration ${i + 1}: how long is the path?`);
+    }
+  } else if (['path', 'wall', 'fence'].includes(d.kind)) {
+    need(Array.isArray(d.points) && d.points.length >= 2 && d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger)), 'Which points does it run through ([[x, z], ...], at least two)?');
+    block(d.material, `the ${d.kind}`);
+    if (d.kind === 'path') need(isInt(d.width, 1, 5), 'How wide is the path?');
+    if (d.kind === 'wall') need(isInt(d.height, 1, 6), 'How high is the wall?');
+    if (d.kind === 'fence') {
+      if (!/_fence$|_wall$/.test(d.material ?? '')) q.push('The fence needs a fence or wall block. Which?');
+      if (!Array.isArray(d.gates)) q.push('Where are the gates (indexes along the line), or none ([])?');
+      else if (d.gates.length) block(d.gate, 'the gates (a fence gate)');
+    }
+  } else if (d.kind === 'bridge') {
+    need(isInt(d.length, 2, 64), 'How long is the bridge?');
+    need(isInt(d.width, 1, 5), 'How wide is the bridge?');
+    block(d.deck, 'the deck');
+    if (d.railing != null) block(d.railing, 'the railing');
+  } else if (d.kind === 'garden') {
+    footprint(d.footprint, q, ['rect']);
+    block(d.border, 'the border (a fence)');
+    block(d.gate, 'the gate (a fence gate)');
+    block(d.soil, 'the soil');
+    if (!Array.isArray(d.plants) || !d.plants.length) q.push('What grows in it (plants: [block, ...])?');
+    else d.plants.forEach((p, i) => block(p, `plant ${i + 1}`));
+  } else if (d.kind === 'room_underground') {
+    footprint(d.footprint, q, ['rect']);
+    need(isInt(d.height, 2, 5), 'How high is the room?');
+    need(isInt(d.depth, 2, 30), 'How deep below the start is its floor?');
+    const m = d.materials ?? {};
+    if (block(m.stairs, 'the stairs down') && !/_stairs$/.test(m.stairs)) q.push(`"${m.stairs}" is not a stairs block. Which?`);
+    if (m.floor != null) block(m.floor, 'the floor');
+    if (m.walls != null) block(m.walls, 'the walls');
+  }
+  return q;
+}
+
+function footprint(f, q, shapes = ['rect', 'L', 'circle']) {
+  if (!f || !shapes.includes(f.shape)) { q.push(`Which footprint shape: ${shapes.join(', ')}?`); return; }
+  if (f.shape === 'rect' || f.shape === 'L') {
+    if (!isInt(f.width, 3, 31)) q.push('How wide is it (3 to 31)?');
+    if (!isInt(f.depth, 3, 31)) q.push('How deep is it, front to back (3 to 31)?');
+  }
+  if (f.shape === 'L') {
+    if (!['front_left', 'front_right', 'back_left', 'back_right'].includes(f.cut_corner)) q.push('Which corner is cut out of the L (front_left, front_right, back_left, back_right)?');
+    if (!isInt(f.cut_width, 1, (f.width ?? 3) - 2)) q.push('How wide is the cut-out part of the L?');
+    if (!isInt(f.cut_depth, 1, (f.depth ?? 3) - 2)) q.push('How deep is the cut-out part of the L?');
+  }
+  if (f.shape === 'circle' && !isInt(f.diameter, 5, 31)) q.push('How wide is the round footprint (diameter 5 to 31)?');
+}
