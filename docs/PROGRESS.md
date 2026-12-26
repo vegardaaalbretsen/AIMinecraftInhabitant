@@ -14,13 +14,16 @@ Update this before you stop, so the next session can continue without asking.
     - It wakes by itself at tick 23461.
     - No phantoms when rested; phantoms 6.6 min into the night after 4.7 days awake. The exact threshold was not tested; Minecraft's rule is 3 days.
   - Capacity with one life: the server uses 1968 MB and 1.8 % of the processor, the body 151 MB and 0.2 %, the supervisor 41 MB. Only 1.3 GB of 15.7 GB was free, because Chrome, VS Code and Slack use about 5 GB.
+  - The human visited Probe in the game, dug it out and spawned a zombie. self_defense fought it off (health 2.7, food 17 afterwards).
+  - Five-minute server stop: the server was down from 17:09:52 to about 17:16:45 UTC (about 7 min). Probe rejoined by itself, with `connected` at 17:16:49 and the same health and food (events #49–#56 in `data/test/life.db`).
 - Not done:
   - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
-  - The 24-hour test (started 16:00 UTC on 26 Dec in the human's own terminals) and the five-minute server stop.
-  - Done since: the human visited Probe in the game.
+  - The 24-hour test, which now runs alongside later phases (see DECISIONS).
+- For phase 01:
   - The `connected` and `spawned` events have no game time.
-- Running in the background: the `test` server and life, in the human's own terminals (24-hour test).
-- Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. Then the human runs the 24-hour test.
+  - Damage and fights are not logged. The zombie fight left no trace in the event log; only `npm run status` showed the low health.
+- Running in the background: the `test` server and life, in the human's own terminals, since 16:00 UTC on 26 Dec.
+- Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. After that, phase 01.
 
 ## Phases
 
