@@ -211,6 +211,18 @@ function building(d, fr, put, air, out) {
     }
   }
 
+  // the way up: a ladder on the inside of the back wall, through each floor above, and onto a flat roof
+  if (d.inner_access?.type === 'ladder') {
+    const topY = r.shape === 'flat' && d.roof_access ? wallTop + 1 : levels[levels.length - 1];
+    const windowCells = new Set(windows.map((w) => k2(w.x, w.z)));
+    const cx = (W - 1) / 2;
+    const spot = [...cells].map(parse)
+      .filter(([x, z]) => !perimeter.has(k2(x, z)) && perimeter.has(k2(x, z + 1)) && !windowCells.has(k2(x, z + 1)) && !doors.some((dr) => Math.abs(dr.x - x) + Math.abs(dr.z - z) <= 1))
+      .sort((a, b) => Math.abs(a[0] - cx) - Math.abs(b[0] - cx) || a[0] - b[0])[0];
+    if (!spot) out.questions.push('There is no place for a ladder on the inside of the back wall (keep one wall cell there without a window). Where should the way up go?');
+    else for (let y = 1; y <= topY; y++) put(spot[0], y, spot[1], 'ladder', y >= wallTop + 1 ? 'the ladder up onto the roof' : 'the ladder between the floors', 'openings', { facing: fr.dir(0, -1) });
+  }
+
   // decoration
   for (const x of d.decoration) {
     if (x.type === 'beside_door') for (const dr of doors) {
@@ -319,7 +331,7 @@ function lineOrGarden(d, fr, out) {
       const edge = x === 0 || z === 0 || x === W - 1 || z === D - 1;
       if (edge) {
         const isGate = x === gate[0] && z === gate[1];
-        col(x, z, { mode: 'on_ground', block: isGate ? d.gate : d.border, height: 1, props: isGate ? { facing: fr.dir(0, 1) } : {}, part: isGate ? 'the garden gate' : 'the garden fence' });
+        col(x, z, { mode: 'on_ground', block: isGate ? d.gate : d.border, height: 1, props: isGate ? { facing: fr.dir(0, 1) } : {}, part: isGate ? 'the garden gate' : 'the garden fence', line: 'border', gate: isGate, fill: d.border });
       } else {
         col(x, z, { mode: 'replace_top', block: d.soil, part: 'the garden soil' });
         if (z % 2 === 1) col(x, z, { mode: 'on_ground', block: d.plants[(x - 1) % d.plants.length], height: 1, part: 'a plant in the garden', after: 'soil' });
@@ -343,12 +355,12 @@ function lineOrGarden(d, fr, out) {
       }
     }
   } else if (d.kind === 'wall') {
-    for (const { c: [x, z] } of cells) col(x, z, { mode: 'on_ground', block: d.material, height: d.height, part: 'the wall' });
+    for (const { c: [x, z] } of cells) col(x, z, { mode: 'on_ground', block: d.material, height: d.height, part: 'the wall', line: 'wall', fill: d.material });
   } else {
     const gates = new Set(d.gates);
     cells.forEach(({ c: [x, z], dir: [dx, dz] }, i) => {
-      if (gates.has(i)) col(x, z, { mode: 'on_ground', block: d.gate, height: 1, props: { facing: fr.dir(-dz, dx) }, part: 'a gate in the fence' });
-      else col(x, z, { mode: 'on_ground', block: d.material, height: 1, part: 'the fence' });
+      if (gates.has(i)) col(x, z, { mode: 'on_ground', block: d.gate, height: 1, props: { facing: fr.dir(-dz, dx) }, part: 'a gate in the fence', line: 'fence', gate: true, fill: d.material });
+      else col(x, z, { mode: 'on_ground', block: d.material, height: 1, part: 'the fence', line: 'fence', fill: d.material });
     });
   }
 }

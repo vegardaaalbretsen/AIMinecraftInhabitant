@@ -42,7 +42,12 @@ export function materialsNeeded(bot, plan) {
     for (let y = f.top; y > f.top - 8; y--) { const b = bot.blockAt(new Vec3(f.x, y, f.z)); if (!b || !isEmpty(b)) break; n++; }
     if (n) add(f.block, n);
   }
-  for (const c of plan.columns) add(c.block, c.height ?? 1);
+  const cp = columnPlan(bot, plan.columns);
+  for (const c of plan.columns) {
+    if (c.mode === 'replace_top') { add(c.block); continue; }
+    const p = cp.get(c);
+    for (const b of p ? p.stack : [c.block]) add(b);
+  }
   return need;
 }
 
@@ -139,15 +144,25 @@ export async function build(bot, a) {
     // 3. the blocks, in the design's order: floor, walls from the bottom up, openings, roof, decoration
     for (const b of plan.blocks) { if (stop()) return stats; if (!b.auto) await placeOne(b); }
     // 4. work that follows the ground
+    const cp = columnPlan(bot, plan.columns);
     for (const c of plan.columns.filter((c) => !c.after).concat(plan.columns.filter((c) => c.after))) {
       if (stop()) return stats;
-      if (columnDone(bot, c)) { stats.already++; continue; }
-      // the ground under what stands on it already: a wall half built is not ground
-      const g = groundAt(bot, c.x, c.z, c.near_y, c.mode === 'on_ground' ? c.block : null);
-      if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
+      if (columnDone(bot, c, cp)) { stats.already++; continue; }
       if (c.mode === 'replace_top') {
+        const g = groundAt(bot, c.x, c.z, c.near_y);
+        if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
         if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z)); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
-      } else for (let h = 1; h <= (c.height ?? 1); h++) await placeOne({ x: c.x, y: g + h, z: c.z, block: c.block, props: c.props ?? {}, part: c.part });
+        continue;
+      }
+      const p = cp.get(c);
+      if (!p) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
+      for (const [i, b] of p.stack.entries()) {
+        const y = p.ground + 1 + i;
+        const cur = bot.blockAt(new Vec3(c.x, y, c.z))?.name;
+        if (cur === b) continue;
+        if (!isEmpty(bot.blockAt(new Vec3(c.x, y, c.z)))) await clear(bot, new Vec3(c.x, y, c.z)); // a gate where a post must go, or the like
+        await placeOne({ x: c.x, y, z: c.z, block: b, props: b === c.block ? (c.props ?? {}) : {}, part: i === p.stack.length - 1 ? c.part : `${c.part}, raised where the ground drops` });
+      }
     }
     // 5. check every block against the design and repair, a few rounds
     for (let round = 1; round <= REPAIR_ROUNDS; round++) {
@@ -202,15 +217,53 @@ export function progress(bot, a) {
   return { right, total: plan.blocks.length };
 }
 
-/** Whether a column of ground-following work (path, wall, fence, garden) is there in the world. */
-export function columnDone(bot, c) {
+/**
+ * What each column of a fence or wall must look like on this ground: on a slope a post reaches as high as its
+ * neighbours' ground plus the height, so nothing can step over where the ground drops. A gate stays at its own
+ * ground, so it can be walked through; the posts beside it rise to it. Returns per column: ground, and the blocks
+ * from the ground up (the fill block, the work itself on top).
+ */
+export function columnPlan(bot, columns) {
+  const ground = new Map();
+  const skipOf = (c) => [c.block, c.fill].filter(Boolean);
+  for (const c of columns) if (c.mode === 'on_ground') ground.set(c, groundBelow(bot, c, skipOf(c)));
+  const out = new Map();
+  for (const c of columns) {
+    if (c.mode !== 'on_ground') continue;
+    const g = ground.get(c);
+    if (g == null) { out.set(c, null); continue; }
+    let top = g + (c.height ?? 1);
+    if (c.line && !c.gate) {
+      for (const n of columns) {
+        if (n === c || n.line !== c.line || n.mode !== 'on_ground' || Math.max(Math.abs(n.x - c.x), Math.abs(n.z - c.z)) !== 1) continue;
+        const gn = ground.get(n);
+        if (gn != null) top = Math.max(top, gn + (c.height ?? 1));
+      }
+    }
+    const stack = [];
+    for (let y = g + 1; y <= top; y++) stack.push(y === top ? c.block : (c.fill ?? c.block));
+    out.set(c, { ground: g, stack });
+  }
+  return out;
+}
+
+/** The ground under a column, below any of the work already standing on it. */
+function groundBelow(bot, c, skip) {
+  for (let y = c.near_y + 8; y >= c.near_y - 8; y--) {
+    const b = bot.blockAt(new Vec3(c.x, y, c.z));
+    if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name) && !skip.includes(b.name)) return y;
+  }
+  return null;
+}
+
+/** Whether a column of ground-following work (path, wall, fence, garden) is there in the world, as columnPlan says. */
+export function columnDone(bot, c, cp = columnPlan(bot, [c])) {
   const at = (y) => bot.blockAt(new Vec3(c.x, y, c.z))?.name;
   if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && at(g) === c.block; }
-  // standing on the ground: exactly `height` blocks of it on the ground
-  const g = groundAt(bot, c.x, c.z, c.near_y, c.block);
-  if (g == null) return false;
-  for (let h = 1; h <= (c.height ?? 1); h++) if (at(g + h) !== c.block) return false;
-  return at(g + (c.height ?? 1) + 1) !== c.block;
+  const p = cp.get(c);
+  if (!p) return false;
+  if (!p.stack.every((b, i) => at(p.ground + 1 + i) === b)) return false;
+  return ![c.block, c.fill].includes(at(p.ground + 1 + p.stack.length)); // nothing of it above the top
 }
 
 /** How many scaffold blocks still stand round the building. */

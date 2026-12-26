@@ -12,6 +12,9 @@
 //               to the right wall)
 //     openings: [{type:'door'|'window', wall:'front'|'back'|'left'|'right', at:number|'center', width?, height?, sill?, floor?}]
 //     decoration: [{type:'beside_door'|'under_windows'|'path_to_door'|'inside_corners', block, length?}]
+//     inner_access: {type:'ladder'} when it has more floors, or roof_access on a flat roof: a ladder on the inside
+//                   of the back wall, through a hole in each floor
+//     roof_access: true|false, for a flat roof
 //   path:   points [[x,z]...] (from the start corner), width, material. It follows the ground.
 //   wall:   points, height, material. It stands on the ground.
 //   fence:  points, material (a fence), gate? (a fence gate), gates: [index along the line]
@@ -83,6 +86,10 @@ export function checkDesign(d, known = () => true) {
       }
       if (o?.type === 'door') need(o.width == null || isInt(o.width, 1, 2), `Door ${i + 1}: one or two wide?`);
     }
+    if (d.floors > 1 || (r?.shape === 'flat' && d.roof_access === true)) {
+      need(d.inner_access?.type === 'ladder', 'How does one get from floor to floor inside? (inner_access: {type: "ladder"}; only ladders for now)');
+    }
+    if (r?.shape === 'flat') need(typeof d.roof_access === 'boolean', 'Can one climb up onto the flat roof (roof_access true or false)?');
     if (d.openings?.some((o) => o?.type === 'door')) block(m.door, 'the door');
     if (d.openings?.some((o) => o?.type === 'window')) block(m.window, 'the windows');
     if (!Array.isArray(d.decoration)) q.push('Which decoration, or none ([])?');

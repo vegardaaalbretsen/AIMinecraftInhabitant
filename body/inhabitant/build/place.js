@@ -39,6 +39,11 @@ function ways(bot, target, want) {
     if (half === 'top' && face.y > 0) continue;   // clicking the top of a block below gives a bottom half
     if (half === 'bottom' && face.y < 0) continue; // clicking the underside of a block above gives a top half
     if (/_door$/.test(want.block) && face.y <= 0) continue; // a door stands on the block below it
+    // a ladder (and anything hung on a wall) faces away from the block it hangs on: click that block's face
+    if (/^ladder$|_wall_torch$|^wall_torch$|_wall_sign$|_wall_banner$/.test(want.block) && p.facing) {
+      const v = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[p.facing];
+      if (face.y !== 0 || face.x !== v[0] || face.z !== v[1]) continue;
+    }
     // the spot clicked on the face, relative to the reference block
     const delta = new Vec3(0.5 + face.x * 0.5, 0.5 + face.y * 0.5, 0.5 + face.z * 0.5);
     if (face.y === 0) delta.y = half === 'top' ? 0.8 : half === 'bottom' ? 0.2 : 0.5;

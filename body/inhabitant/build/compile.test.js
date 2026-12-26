@@ -65,7 +65,14 @@ test('an L-shaped house with a hip roof and a round tower with battlements compi
   const tower = { kind: 'building', purpose: 'a test tower', footprint: { shape: 'circle', diameter: 7 }, floors: 2, wall_height: 4,
     roof: { shape: 'flat', battlements: true }, materials: { walls: 'stone_bricks', floor: 'oak_planks', foundation: 'cobblestone', roof: 'stone_brick_slab', battlements: 'stone_brick_wall', door: 'spruce_door', window: 'glass' },
     symmetry: 'none', openings: [{ type: 'door', wall: 'front', at: 'center' }, { type: 'window', wall: 'left', at: 'center', width: 1, height: 2, sill: 1, floor: 1 }], decoration: [] };
+  // two floors and no way up is a question, not a guess
+  assert.ok(compile({ ...tower, roof_access: false }, at, info).questions.some((q) => /floor to floor/.test(q)));
+  tower.inner_access = { type: 'ladder' }; tower.roof_access = true;
   const pt = compile(tower, at, info);
+  // a ladder from the ground floor through the floor above and the roof, on the back wall, facing in
+  const ladder = pt.blocks.filter((b) => b.block === 'ladder');
+  assert.equal(ladder.length, 2 * (4 + 1));
+  assert.ok(ladder.every((b) => b.props.facing === 'south' && b.x === ladder[0].x && b.z === ladder[0].z));
   assert.deepEqual(pt.questions, []);
   assert.ok(pt.blocks.filter((b) => b.part === 'the battlements').length > 4);
   assert.equal(pt.blocks.filter((b) => b.block === 'glass').length, 2);
