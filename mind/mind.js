@@ -94,7 +94,7 @@ export class Mind {
       this.reflex = null;
       this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
       this.wakeup?.();
-    } else if (kind === 'danger' || kind === 'damaged') {
+    } else if (kind === 'danger' || kind === 'damaged' || kind === 'received') {
       this.wakeup?.(); // the Planner may want to react sooner than its next turn
     }
   }

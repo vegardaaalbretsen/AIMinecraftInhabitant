@@ -10,6 +10,7 @@ import { loadConfig, lifeConfig, ROOT } from '../config/load.js';
 import { rconFor } from '../server/paper.js';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 
 const LIFE = 'skills';
 const config = loadConfig();
@@ -31,10 +32,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 process.chdir(path.join(ROOT, 'body'));
 const { startBody } = await import('../body/inhabitant/body.js');
+const bodyEvents = [];
 const { bot, runner, quit } = await startBody({
   host: config.server.host, port: life.port, name: NAME, version: config.server.minecraft_version,
-  emit: (kind, details) => { if (!quiet || ['death', 'kicked', 'disconnected'].includes(kind)) console.log(`  body: ${kind} ${JSON.stringify(details).slice(0, 200)}`); },
+  emit: (kind, details) => { bodyEvents.push({ kind, details, at: Date.now() }); if (!quiet || ['death', 'kicked', 'disconnected'].includes(kind)) console.log(`  body: ${kind} ${JSON.stringify(details).slice(0, 200)}`); },
 });
+
+// A second player for the skills that need one. A plain bot the harness steers; not a character.
+const req = createRequire(path.join(ROOT, 'body', 'package.json'));
+const mineflayer = req('mineflayer');
+const { pathfinder, Movements, goals } = req('mineflayer-pathfinder');
+const VISITOR = 'Visitor';
+const visitor = mineflayer.createBot({ host: config.server.host, port: life.port, username: VISITOR, auth: 'offline', version: config.server.minecraft_version });
+visitor.loadPlugin(pathfinder);
+await new Promise((r) => visitor.once('spawn', r));
+visitor.pathfinder.setMovements(Object.assign(new Movements(visitor), { canDig: false, allow1by1towers: false, scafoldingBlocks: [] }));
+const visitorStop = () => visitor.pathfinder.setGoal(null);
+const visitorFollow = () => { const t = visitor.players[NAME]?.entity; if (t) visitor.pathfinder.setGoal(new goals.GoalFollow(t, 2), true); };
 
 // ---------------------------------------------------------------- the yard
 const B = { x: 8, y: 150, z: 8 };
@@ -65,6 +79,8 @@ async function buildYard() {
   await cmd('weather clear');
   await cmd(`gamemode survival ${NAME}`);
   await cmd(`effect give ${NAME} resistance infinite 4 true`); // a test bot, so a stray mob does not end the test
+  await cmd(`gamemode survival ${VISITOR}`);
+  await cmd(`effect give ${VISITOR} resistance infinite 4 true`);
 }
 
 async function freshCorner() {
@@ -79,6 +95,9 @@ async function freshCorner() {
   await cmd(`xp set ${NAME} 0 levels`);
   await cmd(`xp set ${NAME} 0 points`);
   await cmd(`tp ${NAME} ${START.x + 0.5} ${START.y} ${START.z + 0.5} 180 0`);
+  visitorStop();
+  await cmd(`clear ${VISITOR}`);
+  await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 3.5} 0 0`);
   await wait(800);
 }
 
@@ -145,6 +164,20 @@ const TESTS = {
     setup: async () => { await cmd(`give ${NAME} red_dye`); await summon('sheep'); },
     args: () => ({ dye: 'red_dye' }),
     stopAfterMs: 300,
+  },
+  give: {
+    setup: async () => { await cmd(`give ${NAME} diamond 2`); await cmd(`tp ${VISITOR} ${FIELD.x + 0.5} ${FIELD.y} ${FIELD.z + 3.5}`); await wait(500); },
+    args: () => ({ player: VISITOR, item: 'diamond', count: 1 }),
+    stopAfterMs: 300,
+  },
+  lead: {
+    // odd tries: the visitor stops for six seconds on the way, so the leader has to wait and look back
+    setup: async (i) => {
+      visitorFollow();
+      if (i % 2) setTimeout(() => { visitorStop(); setTimeout(visitorFollow, 6000); }, 2500);
+    },
+    args: () => ({ player: VISITOR, ...PEN }),
+    stopAfterMs: 2000,
   },
   take_down: {
     setup: async () => { await cmd(`summon item_frame ${xyz(FRAME)} {Facing:3b,Item:{id:"minecraft:diamond",count:1}}`); await wait(500); },
@@ -219,6 +252,36 @@ try {
     console.log(`${name} stopped halfway: ${JSON.stringify(r.interrupted)}`);
     report.skills[name] = r;
   }
+  if (!only.length || only.includes('lead')) {
+    // the one being led walks off and does not come back: the leader must give up, not lead forever
+    await freshCorner();
+    visitorFollow();
+    setTimeout(async () => { visitorStop(); await cmd(`tp ${VISITOR} ${B.x + 15} ${B.y} ${B.z + 30}`); await cmd(`tp ${VISITOR} ${B.x + 300} ${B.y + 20} ${B.z + 300}`); }, 2000);
+    const res = await runner.run('lead', { player: VISITOR, ...PEN });
+    report.lead_wandered_off = { reason: res.reason ?? 'finished', ms: res.ms };
+    console.log(`lead, visitor wanders off: ${res.reason ?? 'finished'} after ${res.ms} ms`);
+    await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 3.5}`);
+  }
+  if (!only.length || only.includes('received')) {
+    // noticing a gift: the visitor throws an emerald to it
+    const r = { ok: 0, tries: TRIES };
+    for (let i = 0; i < TRIES; i++) {
+      await freshCorner();
+      await cmd(`give ${VISITOR} emerald`);
+      for (let k = 0; k < 20 && !visitor.inventory.items().some((x) => x.name === 'emerald'); k++) await wait(150);
+      if (!visitor.inventory.items().some((x) => x.name === 'emerald')) console.log('  (the visitor never got its emerald)');
+      await cmd(`tp ${VISITOR} ${START.x + 0.5} ${START.y} ${START.z + 2} 180 0`); // close by, as a player hands something over
+      await wait(700);
+      const t0 = Date.now();
+      await visitor.lookAt(bot.entity.position.offset(0, 0.2, 0), true);
+      await visitor.tossStack(visitor.inventory.items().find((x) => x.name === 'emerald'));
+      await wait(2500);
+      const got = bodyEvents.find((e) => e.kind === 'received' && e.at >= t0);
+      if (got?.details?.from === VISITOR && got.details.item === 'emerald') r.ok++;
+      console.log(`received ${i + 1}/${TRIES}: ${got ? JSON.stringify(got.details) : `no event (Tester sees the visitor: ${!!bot.players[VISITOR]?.entity}; carries ${JSON.stringify(inventory())})`}`);
+    }
+    report.skills.received = r;
+  }
 } finally {
   report.finished = new Date().toISOString();
   const dir = path.join(ROOT, 'docs', 'measurements');
@@ -226,9 +289,10 @@ try {
   const file = path.join(dir, `${report.started.slice(0, 10)}-skills.json`);
   writeFileSync(file, JSON.stringify(report, null, 2));
   console.log('\nSummary:');
-  for (const [n, r] of Object.entries(report.skills)) console.log(`  ${n}: ${r.ok}/${r.tries.length}; stopped halfway: ${JSON.stringify(r.interrupted)}`);
+  for (const [n, r] of Object.entries(report.skills)) console.log(`  ${n}: ${r.ok}/${r.tries.length ?? r.tries}; stopped halfway: ${JSON.stringify(r.interrupted)}`);
   console.log(`Written to ${file}`);
   rcon.close();
   quit();
+  visitor.quit();
   setTimeout(() => process.exit(0), 1000);
 }

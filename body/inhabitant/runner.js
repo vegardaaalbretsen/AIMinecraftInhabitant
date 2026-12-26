@@ -6,6 +6,7 @@ import { SKILLS, checkArgs, inv } from './skills.js';
 export function reasonFromMessage(msg) {
   const m = String(msg ?? '');
   if (/right tools?|need a .*pickaxe|cannot harvest|can't harvest/i.test(m)) return 'no_tool';
+  if (/wandered off/i.test(m)) return 'wandered_off';
   if (/no path|cannot reach|could not reach|can.t reach|unreachable|took to long|too far|stuck/i.test(m)) return 'unreachable'; // not "Found a path", which says it went
   if (/could not find|no .* nearby|not find|none found|nothing to/i.test(m)) return 'not_found';
   if (/do not have|don't have|not enough|missing/i.test(m)) return 'needs_missing';
@@ -68,7 +69,11 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     if (me.endedBy) return result(false, { ...base, reason: me.endedBy });
     if (r.timedout) return result(false, { ...base, reason: 'timeout' });
     if (r.interrupted) return result(false, { ...base, reason: 'interrupted', details: { ...(base.details ?? {}), by: actions.currentActionLabel || bot.inhabitant?.lastReflex || null } });
-    if (!r.success) return result(false, { ...base, reason: 'error' });
+    if (!r.success) {
+      // a skill that throws may say why in words the reasons know (`wandered off`, `no path`)
+      const why = reasonFromMessage(base.message);
+      return result(false, { ...base, reason: why === 'not_finished' ? 'error' : why });
+    }
     if (checkError) return result(false, { ...base, reason: 'error', message: `finish check threw: ${checkError.message}` });
     return result(false, { ...base, reason: reasonFromMessage(base.message) });
   }
