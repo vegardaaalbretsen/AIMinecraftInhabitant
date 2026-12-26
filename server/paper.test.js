@@ -34,7 +34,7 @@ test('each life gets its own ports and keeps its RCON password', () => {
   assert.equal(v['server-port'], String(life.port));
   assert.equal(v['rcon.password'], 'kept');
   assert.match(wantedProperties(config.server, life, new Map())['rcon.password'], /^[0-9a-f]{48}$/);
-  const ports = Object.values(config.lives).flatMap((l) => [l.port, l.rcon_port]);
+  const ports = Object.values(config.lives).filter((l) => !l.world).flatMap((l) => [l.port, l.rcon_port]);
   assert.equal(new Set(ports).size, ports.length);
 });
 
@@ -57,4 +57,16 @@ test('the EULA is never accepted by the scripts', () => {
   assert.equal(eulaAccepted({ dir }), false);
   assert.match(readFileSync(path.join(dir, 'eula.txt'), 'utf8'), /^eula=false$/m);
   assert.equal(eulaAccepted({ dir }), false);
+});
+
+test('a guest life joins its host world\'s server and keeps its own data', async () => {
+  const { lifeConfig } = await import('../config/load.js');
+  const c = { lives: { home: { port: 1, rcon_port: 2, bot_name: 'H' }, guest: { world: 'home', bot_name: 'G' } } };
+  const g = lifeConfig(c, 'guest');
+  assert.equal(g.port, 1);
+  assert.equal(g.rcon_port, 2);
+  assert.equal(g.guest, true);
+  assert.equal(path.basename(g.dir), 'home');
+  assert.equal(path.basename(g.dataDir), 'guest');
+  assert.throws(() => lifeConfig({ lives: { a: { world: 'b' }, b: { world: 'a' } } }, 'a'));
 });

@@ -28,6 +28,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 26 Dec 2026 | No fixed death limit in phase 2 | A low limit could block the project; compare with phase 1 instead |
 | 26 Dec 2026 | Learning new skills waits until after the demo | The gain is small |
 | 26 Dec 2026 | The human may not veto a goal | Otherwise the audience sees the human's taste |
+| 26 Dec 2026 | Toto (`characters/B.md`, life `toto`) joins Halvor in the `dev` world. A life with `"world": "dev"` uses that life's server and keeps its own data, mind and window (8091); `npm run server`/`stop` for a guest never start or stop the host's server | The human asked for a second character in their world. Each life still has its own model queue, so two lives may make up to 20 parallel calls in theory; in practice each mind makes at most 2 at a time. Phase 06 should move to one shared queue if more lives are added |
 
 ## Open
 
