@@ -1,0 +1,155 @@
+// The Director's and the Planner's prompts.
+//
+// Rule 1: no goal, goal type, example goal or favourite thing may appear here. The prompts describe the situation
+// and the shape of the answer, never what to want. tools/project.test.js scans this file for words that would
+// hint at a goal. If a prompt seems to need an example, it does not: phases 03a and 03b give the character tastes.
+import { FINISH_KINDS } from './finish.js';
+
+const finishVocabulary = () => Object.entries(FINISH_KINDS)
+  .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
+
+/** A JSON schema the model must answer in. Every field is required; unused ones are null. */
+export const DIRECTOR_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['keep_goal', 'goal', 'reason', 'project', 'finish'],
+  properties: {
+    keep_goal: { type: 'boolean' },
+    goal: { type: 'string' },
+    reason: { type: 'string' },
+    project: { type: 'string' },
+    finish: {
+      type: 'object', additionalProperties: false,
+      required: ['kind', 'item', 'block', 'count', 'x', 'y', 'z', 'radius'],
+      properties: {
+        kind: { type: 'string', enum: Object.keys(FINISH_KINDS) },
+        item: { type: ['string', 'null'] }, block: { type: ['string', 'null'] }, count: { type: ['number', 'null'] },
+        x: { type: ['number', 'null'] }, y: { type: ['number', 'null'] }, z: { type: ['number', 'null'] }, radius: { type: ['number', 'null'] },
+      },
+    },
+  },
+};
+
+export const PLANNER_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['step', 'skill', 'args_json', 'why', 'impossible'],
+  properties: {
+    step: { type: 'string' },
+    skill: { type: ['string', 'null'] },
+    args_json: { type: 'string' },
+    why: { type: 'string' },
+    impossible: { type: ['string', 'null'] },
+  },
+};
+
+/**
+ * @param {{name:string, sheet:string, needs:object, perception:object, recent:object[], current:{goal?:object, project?:object}|null, trigger:string, home:object|null}} s
+ */
+export function directorMessages(s) {
+  const system = `You are the part of ${s.name} that decides what ${s.name} wants. ${s.name} lives in a Minecraft survival world as an ordinary player, with no commands and no help.
+
+You choose one goal that ${s.name} holds now, and the reason, in ${s.name}'s own words and from ${s.name}'s own nature. Any goal of any size is allowed. Then choose one project: the next concrete piece of work toward that goal, small enough to finish within one Minecraft day.
+
+The game must be able to show when the project is finished. Give one finish test, of one of these kinds:
+${finishVocabulary()}
+Use exact Minecraft names for items and blocks. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
+
+If ${s.name} already holds a goal and still wants it, set keep_goal to true and repeat that goal, and choose its next project. Answer with JSON only.`;
+
+  const user = `# Who ${s.name} is
+${s.sheet.trim()}
+
+# Why you are asked now
+${s.trigger}
+
+# Current goal and project
+${s.current?.goal ? `Goal: ${s.current.goal.goal}\nReason: ${s.current.goal.reason}` : 'No goal yet.'}
+${s.current?.project ? `Project: ${s.current.project.project}\nFinish test: ${JSON.stringify(s.current.project.finish)}\nState: ${s.current.project.state ?? 'open'}` : 'No project.'}
+
+# How ${s.name} feels (0 is fine, 1 is urgent)
+${formatNeeds(s.needs)}
+
+# What ${s.name} perceives now
+${formatPerception(s.perception, s.home)}
+
+# What happened recently (oldest first)
+${formatEvents(s.recent)}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/**
+ * @param {{name:string, sheet:string, goal:object, project:object, step:string|null, needs:object, perception:object,
+ *          results:object[], blocked:object[], skills:object[], home:object|null}} s
+ */
+export function plannerMessages(s) {
+  const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
+
+You hold one action at a time. Pick the one that best moves the current project forward from where ${s.name} stands now, or deals with something more pressing first. Use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Coordinates must come from what ${s.name} perceives. A step is a short phrase for the part of the project you are on; keep it the same while it still holds.
+
+The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
+
+If the project cannot be done from here, set skill to null, args_json to "{}", and say why in impossible. Otherwise set impossible to null. Answer with JSON only.`;
+
+  const user = `# Who ${s.name} is
+${s.sheet.trim()}
+
+# Goal
+${s.goal.goal}
+Reason: ${s.goal.reason}
+
+# Project
+${s.project.project}
+Finished when: ${JSON.stringify(s.project.finish)}
+Current step: ${s.step ?? 'none yet'}
+
+# How ${s.name} feels (0 is fine, 1 is urgent)
+${formatNeeds(s.needs)}
+
+# What ${s.name} perceives now
+${formatPerception(s.perception, s.home)}
+
+# Last actions and results (oldest first)
+${s.results.length ? s.results.map(formatResult).join('\n') : 'None yet.'}
+
+# Blocked here until something changes
+${s.blocked.length ? s.blocked.map((b) => `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`).join('\n') : 'Nothing.'}
+
+# Skills
+${s.skills.map((k) => `- ${k.name} ${JSON.stringify(k.args)}: ${k.description}`).join('\n')}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+export function formatNeeds(n) {
+  return Object.entries(n ?? {}).map(([k, v]) => `- ${k}: ${v.level} (${v.why})`).join('\n');
+}
+
+export function formatPerception(p, home) {
+  const w = p.where ?? {};
+  const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
+    .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
+  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}`);
+  return [
+    `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${p.is_day ? 'day' : 'night'})${p.raining ? ', raining' : ''}.`,
+    `Health ${p.health}/20, food ${p.food}/20${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}. ${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
+    home ? `Home: the bed at ${home.x} ${home.y} ${home.z}.` : 'No home yet.',
+    `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
+    `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
+    `Creatures and players in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
+  ].join('\n');
+}
+
+export function formatResult(r) {
+  return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''})`}`
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+}
+
+export function formatEvents(events) {
+  if (!events?.length) return 'Nothing yet.';
+  return events.map((e) => `- day ${e.mc_day ?? '?'} ${e.mc_time ?? ''}: ${e.kind} ${summarize(e.details)}`).join('\n');
+}
+const summarize = (d) => { const s = JSON.stringify(d ?? {}); return s.length > 240 ? `${s.slice(0, 240)}...` : s; };
+
+/** Reads a model's JSON answer, with or without a code fence. Throws if it is not JSON. */
+export function parseAnswer(text) {
+  return JSON.parse(String(text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+}

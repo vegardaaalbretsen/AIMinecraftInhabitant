@@ -1,0 +1,149 @@
+// The thin mind against a fake body and a fake model: no Minecraft, no network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventLog } from './log.js';
+import { Mind, safeChore } from './mind.js';
+import { FakeBody } from './fake_body.js';
+import { ModelsUnavailableError } from './queue.js';
+import { traceActions } from '../tools/trace-check.js';
+
+const SKILLS = [
+  { name: 'collect', args: { block: 'string', count: 'number?' }, description: 'test', timeout_s: 5 },
+  { name: 'go_to', args: { x: 'number', y: 'number', z: 'number' }, description: 'test', timeout_s: 5 },
+  { name: 'look_around', args: {}, description: 'test', timeout_s: 5 },
+  { name: 'eat', args: {}, description: 'test', timeout_s: 5 },
+  { name: 'sleep', args: {}, description: 'test', timeout_s: 5 },
+];
+const FAST = { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5 };
+const character = { name: 'Testa', sheet: '- **Name:** Testa\n- **How bold is it?** Middling.' };
+
+/** A fake model queue. director() and planner() return the parsed answer the model would give. */
+function fakeQueue({ director, planner }) {
+  const q = {
+    state: 'available', calls: [],
+    async call(role, req, o) {
+      q.calls.push({ role, req, o });
+      if (q.state === 'unavailable') throw new ModelsUnavailableError();
+      const a = role === 'director' ? director(q) : planner(q);
+      return { text: JSON.stringify(a) };
+    },
+    stats: () => ({ state: q.state }),
+  };
+  return q;
+}
+const goalAnswer = (over = {}) => ({ keep_goal: false, goal: 'g1', reason: 'r1', project: 'p1',
+  finish: { kind: 'has_item', item: 'stuff', block: null, count: 3, x: null, y: null, z: null, radius: null }, ...over });
+const act = (skill, args = {}, step = 'step one') => ({ step, skill, args_json: JSON.stringify(args), why: 'because', impossible: null });
+
+async function until(cond, ms = 3000) {
+  const t0 = Date.now();
+  while (!cond()) { if (Date.now() - t0 > ms) throw new Error('timed out waiting'); await new Promise((r) => setTimeout(r, 5)); }
+}
+const kinds = (log) => log.recent(1000).map((e) => e.kind);
+
+test('the goal and its reason are logged before any action, and every action traces back to the goal', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const body = new FakeBody({ skills: { collect: (a, b) => { b.perception.inventory.stuff = (b.perception.inventory.stuff ?? 0) + 1; return { ok: true }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('collect', { block: 'stuff' }) });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('project_finished'));
+  await mind.stop();
+  const k = kinds(log);
+  assert.ok(k.indexOf('goal_set') < k.indexOf('action_chosen'), 'goal before action');
+  assert.equal(log.recent(1, 'goal_set')[0].details.reason, 'r1');
+  const t = traceActions(log);
+  assert.ok(t.actions >= 3);
+  assert.equal(t.untraced.length, 0);
+  // finished by the game state: three collected
+  assert.match(log.recent(1, 'project_finished')[0].details.evidence, /carries 3 stuff/);
+  // the Director was told about the finished project
+  assert.ok(queue.calls.filter((c) => c.role === 'director').length >= 2);
+});
+
+test('a failed action is blocked in the same place until something changes', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  let tries = 0;
+  const body = new FakeBody({ skills: {
+    collect: () => { tries++; return { ok: false, reason: 'not_found', message: 'Could not find any' }; },
+    look_around: (a, b) => { b.perception.blocks.stuff_ore = { count: 1, nearest: { x: 1, y: 60, z: 1, distance: 3 } }; return { ok: true }; },
+  } });
+  let n = 0;
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => (++n === 3 ? act('look_around') : act('collect', { block: 'stuff' })) });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => n >= 5);
+  await mind.stop();
+  const k = kinds(log);
+  assert.ok(k.includes('action_blocked'), 'the second try in the same state is blocked');
+  // tries: 1 before the block; look_around changes what it sees, so collect may run again once
+  assert.equal(tries, 2);
+  const blocked = log.recent(1, 'action_blocked')[0];
+  assert.equal(blocked.details.failed_because, 'not_found');
+});
+
+test('when the models stop answering it stops, goes home and keeps safe; when they return the Director wakes', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  log.append({ source: 'mind', kind: 'home_set', details: { x: 50, y: 64, z: 50 } });
+  const body = new FakeBody({ skills: { go_to: (a, b) => { Object.assign(b.perception.where, { x: a.x, y: a.y, z: a.z }); return { ok: true }; }, look_around: () => ({ ok: true }) } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  queue.state = 'unavailable';
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('safe_mode_entered') && body.perception.where.x === 50);
+  assert.ok(body.requests.some((r) => r.name === 'stop'), 'it stopped what it was doing');
+  queue.state = 'available';
+  await until(() => kinds(log).includes('goal_set'));
+  await mind.stop();
+  const k = kinds(log);
+  assert.ok(k.indexOf('safe_mode_left') < k.indexOf('goal_set'));
+  const t = traceActions(log);
+  assert.equal(t.untraced.length, 0);
+  assert.ok(t.safeMode >= 1, 'safe-mode actions trace back to safe_mode_entered');
+});
+
+test('after a restart the mind continues the same project without asking the Director', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const body = new FakeBody({ skills: { look_around: () => ({ ok: true }) } });
+  const q1 = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  const m1 = new Mind({ log, queue: q1, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('action_result'));
+  await m1.stop();
+  const q2 = fakeQueue({ director: () => goalAnswer({ goal: 'other' }), planner: () => act('look_around') });
+  const m2 = new Mind({ log, queue: q2, body: body.link, character, skills: SKILLS, timing: { ...FAST, directorGapMs: 60_000 } }).start();
+  await until(() => q2.calls.length >= 2);
+  await m2.stop();
+  assert.ok(kinds(log).includes('mind_restored'));
+  assert.equal(q2.calls[0].role, 'planner');
+  assert.equal(log.recent(1, 'goal_set')[0].details.goal, 'g1');
+});
+
+test('a dying body ends the action as body_gone, and the mind waits for the next body', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const body = new FakeBody({ skills: { look_around: (a, b) => new Promise(() => { setTimeout(() => b.crash(), 10); }) } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('action_result'));
+  assert.equal(log.recent(1, 'action_result')[0].details.reason, 'body_gone');
+  await until(() => mind.state.mode === 'waiting_for_body');
+  await mind.stop();
+});
+
+test('an unusable Director answer is logged and asked again, never acted on', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const body = new FakeBody({ skills: { look_around: () => ({ ok: true }) } });
+  let n = 0;
+  const queue = fakeQueue({ director: () => (++n === 1 ? goalAnswer({ finish: { kind: 'feelings', item: null, block: null, count: null, x: null, y: null, z: null, radius: null } }) : goalAnswer()), planner: () => act('look_around') });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('action_result'));
+  await mind.stop();
+  assert.match(log.recent(1, 'model_answer_invalid')[0].details.problem, /unknown finish kind/);
+  assert.equal(log.recent(10, 'goal_set').length, 1);
+});
+
+test('safe chores: eat when hungry, go home, sleep at night at home, look around now and then', () => {
+  const p = { where: { x: 0, y: 64, z: 0 }, food: 20, inventory: {}, is_day: true };
+  const home = { x: 30, y: 64, z: 0 };
+  assert.equal(safeChore({ ...p, food: 10, inventory: { bread: 2 } }, home).skill, 'eat');
+  assert.equal(safeChore(p, home).skill, 'go_to');
+  assert.equal(safeChore({ ...p, is_day: false }, home, { wentHome: true }).skill, 'sleep');
+  assert.equal(safeChore(p, null, { lastLook: 0 }).skill, 'look_around');
+  assert.equal(safeChore(p, null, { lastLook: Date.now() }), null);
+});

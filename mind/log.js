@@ -19,6 +19,12 @@ export const KINDS = new Set([
   'connected', 'spawned', 'disconnected', 'kicked', 'server_unreachable',
   // the body
   'death', 'respawned', 'slept', 'woke', 'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
+  'damaged', 'danger', 'reflex_started', 'reflex_finished',
+  // the mind (phase 01): each points at the record that caused it
+  'mind_restored', 'mind_error', 'model_answer_invalid',
+  'director_woke', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed',
+  'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set',
+  'safe_mode_entered', 'safe_mode_left',
   // models
   'models_unavailable', 'models_available',
   // tests and the human

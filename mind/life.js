@@ -7,8 +7,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, createWrite
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOT, loadConfig, lifeConfig } from '../config/load.js';
+import { ROOT, loadConfig, lifeConfig, loadEnv } from '../config/load.js';
 import { openLifeLog } from './log.js';
+import { BodyLink } from './body_link.js';
+import { Mind } from './mind.js';
+import { ModelQueue } from './queue.js';
+import { IdunTransport } from './idun.js';
 
 export const STATUS_FILE = 'status.json';
 export const STOP_FILE = 'stop.request';
@@ -28,6 +32,14 @@ export function reachable(host, port, timeoutMs = 3000) {
     s.once('connect', () => done(true));
     s.once('error', () => done(false));
   });
+}
+
+/** Reads a character sheet. The name in prompts is the sheet's name, even when the test bot joins under another. */
+export function loadCharacter(id) {
+  const sheet = readFileSync(path.join(ROOT, 'characters', `${id}.md`), 'utf8');
+  const name = sheet.match(/\*\*Name:\*\*\s*([^\n(]+)/)?.[1]?.trim();
+  if (!name) throw new Error(`characters/${id}.md has no name`);
+  return { id, name, sheet };
 }
 
 /** Delay before the next start: grows with failures in a row, never stops. */
@@ -69,9 +81,21 @@ async function main() {
     return id;
   };
 
-  const startedId = record('supervisor', 'life_started', { pid: process.pid, bot_name: life.bot_name, server: `${config.server.host}:${life.port}` });
+  const startedId = record('supervisor', 'life_started', { pid: process.pid, bot_name: life.bot_name, server: `${config.server.host}:${life.port}`, mind: !!life.mind });
   writeStatus();
   setInterval(writeStatus, 5000).unref();
+
+  // The mind lives here, in the supervisor, so it outlives any one body process. It reaches the body only
+  // through the BodyLink, which is attached while a body is in the game.
+  const link = new BodyLink();
+  let mind = null; let queue = null;
+  if (life.mind) {
+    loadEnv();
+    const key = process.env[config.idun.key_env];
+    if (!key) { console.error(`No ${config.idun.key_env} in .env: the mind cannot reach the models.`); process.exit(1); }
+    queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: key }), log });
+    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), stateFile: file('mind.json') }).start();
+  }
 
   let stopping = false;
   let child = null;
@@ -82,6 +106,7 @@ async function main() {
     stopping = true;
     record('supervisor', 'life_stopping', { why });
     status.state = 'stopping';
+    mind?.stop();
     if (child) child.send({ type: 'command', id: 0, name: 'quit' });
     wake?.();
   };
@@ -117,7 +142,10 @@ async function main() {
     status.body_started_at = new Date(bodyStartedAt).toISOString();
     child.stdout.on('data', (d) => bodyLog.write(d));
     child.stderr.on('data', (d) => bodyLog.write(d));
+    const thisChild = child;
     child.on('message', (m) => {
+      link.receive(m);
+      if (m?.type === 'event' && m.kind === 'spawned') link.attach((msg) => thisChild.send(msg));
       if (m?.type === 'heartbeat') {
         lastWhere = m.where; Object.assign(status, { where: m.where, health: m.health, food: m.food, sleeping: m.sleeping, last_heartbeat: new Date().toISOString() });
       } else if (m?.type === 'event') {
@@ -129,6 +157,7 @@ async function main() {
       }
     });
     const exit = await new Promise((r) => child.once('exit', (code, signal) => r({ code, signal })));
+    link.detach(`the body process exited (code ${exit.code})`);
     const ranMs = Date.now() - bodyStartedAt;
     child = null;
     status.body_pid = null;
@@ -142,6 +171,8 @@ async function main() {
     await sleep(delay);
   }
 
+  await mind?.stop();
+  queue?.close();
   record('supervisor', 'life_stopped', {});
   status.state = 'stopped';
   writeStatus();

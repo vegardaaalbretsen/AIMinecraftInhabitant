@@ -14,6 +14,12 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 26 Dec 2026 | One person builds | The human's answer |
 | 26 Dec 2026 | Java 21 (Eclipse Temurin) installed system-wide with winget | Paper 1.21.11 needs Java 21; the human approved |
 | 26 Dec 2026 | The 24-hour connection test no longer blocks phase 00. It runs alongside later phases, and its box is ticked when a life's log shows 24 hours connected without help | The human's choice. Later phases run long lives anyway, so the test costs no extra time |
+| 26 Dec 2026 | Phase 01 runs Halvor's sheet (`characters/A.md`) in a throwaway world `dev`, as the bot `HalvorDev` | The real Halvor's first world and first day stay untouched until his real life begins. The human approved |
+| 26 Dec 2026 | The mind runs inside the supervisor process; the body stays a child process | The mind outlives any one body, so a body crash does not lose the goal or the action history |
+| 26 Dec 2026 | Fair play is enforced in one place: `bot.findBlocks` only matches blocks the bot can see or has seen | Every Mindcraft block search goes through it, so no skill can find ore through a wall |
+| 26 Dec 2026 | `self_preservation` stays a reflex, including digging in and walling itself in. Each time it acts is logged as `reflex_started` and `reflex_finished`, so the Planner sees it and can choose to dig out | It keeps the bot alive. Whether walling in is a choice that belongs to the Planner is decided in 02c, with the death numbers from phase 01 |
+| 26 Dec 2026 | A project's finish test is one of four checks the game can show: `has_item`, `at_place`, `block_near`, `slept` | Success comes from the game state (rule 5). The kinds name what can be checked, never what to want |
+| 26 Dec 2026 | Safe mode follows fixed rules without a model: eat when hungry, go home, sleep at night at home, look around now and then | Prompt 01 asks for it. Its actions are logged as caused by `safe_mode_entered`, not by a goal |
 | 26 Dec 2026 | Creeper damage is off | One creeper could ruin a week of building |
 | 26 Dec 2026 | Nights are not skipped, and the character is free to stay up | It stays active for most of its life |
 | 26 Dec 2026 | The server accepts connections only from its own computer | Names are not checked in offline mode |

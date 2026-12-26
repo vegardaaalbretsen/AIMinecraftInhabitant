@@ -24,6 +24,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   const { ActionManager } = await import('../src/agent/action_manager.js');
   const { createRunner } = await import('./runner.js');
   const { perceive } = await import('./perceive.js');
+  const { describeSkills } = await import('./skills.js');
 
   const bot = initBot(name);
   onBot(bot);
@@ -118,7 +119,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   bot.emit('idle');
 
   const runner = createRunner({ bot, actions: shim.actions });
-  return { bot, runner, perceive: () => perceive(bot, isHostile), quit: () => { running = false; bot.quit(); } };
+  return { bot, runner, perceive: () => perceive(bot, isHostile), skills: describeSkills, quit: () => { running = false; bot.quit(); } };
 }
 
 /**

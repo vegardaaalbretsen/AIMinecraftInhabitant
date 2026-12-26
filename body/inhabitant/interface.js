@@ -5,6 +5,7 @@
 //                           replaces a running one; the old one then ends with reason 'replaced'.
 //   stop {}                 stops the running skill, if any. Reflexes keep working.
 //   perceive {}             replies with a Perception: only what a player in its place could see.
+//   skills {}               replies with the skills: name, description, argument types, time limit.
 //   quit {}                 leaves the game; the process exits.
 //
 // Body -> mind: events, each {type:'event', kind, details, where}, and every few seconds
@@ -14,7 +15,7 @@
 export const BODY_EVENTS = ['connected', 'spawned', 'disconnected', 'kicked', 'death', 'respawned', 'slept', 'woke',
   'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
   'damaged', 'danger', 'reflex_started', 'reflex_finished'];
-export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'quit'];
+export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'skills', 'quit'];
 
 /**
  * Why a skill did not finish. Always one of these words, never only "failed".

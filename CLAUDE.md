@@ -76,3 +76,6 @@ Create these in prompt 00 and keep this list correct.
 | `npm run measure` | Measures every model in the configuration (add `-- --yes` to make the calls) |
 | `npm run test:clock` | Tests nights, waking at dawn and phantoms in the `test` world (about 25 min) |
 | `npm run capacity -- <lives>` | Samples memory and processor load of running lives |
+| `npm run window -- <life>` | A local web page that shows the goal, reason, project, step, action, needs, health, last events and the model queue |
+| `npm run check:trace -- <life>` | Checks the whole log: every action traces back to a goal, or to safe mode |
+| `npm run deaths -- <life>` | Deaths per real day, with the cause of each |
