@@ -2,8 +2,16 @@
   "name": "ai-minecraft-inhabitant",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.14.0 <23" },
+  "engines": {
+    "node": ">=22.14.0 <23"
+  },
   "scripts": {
-    "test": "node --test \"mind/**/*.test.js\" \"server/**/*.test.js\" \"tools/**/*.test.js\" && npm test --prefix body"
+    "test": "node --test \"mind/**/*.test.js\" \"server/**/*.test.js\" \"tools/**/*.test.js\" && npm test --prefix body",
+    "server": "node server/start.js",
+    "server:settings": "node server/settings.js",
+    "stop": "node server/stop.js"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
   }
 }
