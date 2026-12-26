@@ -31,7 +31,8 @@
     "also_measure_instant_variants": true,
     "rounds_single": 5,
     "rounds_parallel": 2,
-    "parallel": 8
+    "parallel": 8,
+    "max_tokens": 4000
   },
   "server": {
     "minecraft_version": "1.21.11",

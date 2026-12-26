@@ -11,7 +11,8 @@
     "server:settings": "node server/settings.js",
     "life": "node --disable-warning=ExperimentalWarning mind/life.js",
     "status": "node --disable-warning=ExperimentalWarning tools/status.js",
-    "stop": "node --disable-warning=ExperimentalWarning tools/stop.js"
+    "stop": "node --disable-warning=ExperimentalWarning tools/stop.js",
+    "measure": "node --disable-warning=ExperimentalWarning tools/measure.js"
   },
   "dependencies": {
     "yaml": "2.9.1"
