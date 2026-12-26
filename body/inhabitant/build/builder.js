@@ -152,7 +152,10 @@ export async function build(bot, a) {
       if (stop()) return stats;
       const wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b));
       const inWay = plan.air.filter((s) => !isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z))));
-      const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => bot.blockAt(new Vec3(x, y, z))?.name === scaffold);
+      // scaffolding from this run, and any left from an earlier run that was stopped: scaffold-kind blocks above
+      // the ground near the building that the design does not have
+      for (const p of leftovers(bot, plan, a.y, want)) scaffolds.add(p);
+      const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name) && !want.has(`${x},${y},${z}`));
       stats.rounds = round;
       if (!wrong.length && !inWay.length && !extra.length) break;
       for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z)); }
@@ -173,10 +176,31 @@ export async function build(bot, a) {
   return stats;
 }
 
+/** Scaffold-kind blocks standing above the ground within 3 blocks of the building that the design does not have. */
+function leftovers(bot, plan, groundY, want) {
+  if (!plan.blocks.length) return [];
+  const xs = plan.blocks.map((b) => b.x); const zs = plan.blocks.map((b) => b.z);
+  const foundation = new Set(plan.foundation.map((f) => `${f.x},${f.z}`));
+  const out = [];
+  for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x++) for (let z = Math.min(...zs) - 3; z <= Math.max(...zs) + 3; z++) {
+    for (let y = groundY + 1; y <= plan.size.top + 1; y++) {
+      if (want.has(`${x},${y},${z}`)) continue;
+      if (y === groundY && foundation.has(`${x},${z}`)) continue;
+      if (SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name)) out.push(`${x},${y},${z}`);
+    }
+  }
+  return out;
+}
+
 /** How far the world is from the design: the blocks that are not right yet. */
 export function progress(bot, a) {
   const plan = planFor(bot, a);
   if (plan.questions.length) return null;
   const right = plan.blocks.filter((b) => matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
   return { right, total: plan.blocks.length };
+}
+
+/** How many scaffold blocks still stand round the building. */
+export function scaffoldLeft(bot, a, plan = planFor(bot, a)) {
+  return leftovers(bot, plan, a.y, new Map(plan.blocks.map((b) => [key(b), b]))).length;
 }

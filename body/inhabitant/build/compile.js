@@ -235,8 +235,10 @@ function building(d, fr, put, air, out) {
       if (nextToCorner && !doors.some((dr) => Math.abs(dr.x - cx) + Math.abs(dr.z - cz) <= 1 && dr.fy === fy)) put(cx, fy + 1, cz, x.block, 'in a corner inside', 'decoration');
     }
   }
-  // a clear path round it, so it can walk round and in at the door
-  for (const k of dilate(cells, 1)) { if (cells.has(k)) continue; const [x, z] = parse(k); for (let y = 1; y <= 3; y++) air(x, y, z, 'the way round the building'); }
+  // the site is levelled: two blocks round it are cleared as high as the building, so a slope does not bury a wall,
+  // and it can walk round it and in at the door
+  const top = Math.max(wallTop + 2, ...[...cells].map(() => 0)) + (r.shape === 'flat' || r.shape === 'none' ? 0 : Math.ceil(Math.max(W, D) / 2) + 1);
+  for (const k of dilate(cells, 2)) { if (cells.has(k)) continue; const [x, z] = parse(k); for (let y = 1; y <= top; y++) air(x, y, z, 'the cleared ground round the building'); }
   for (const dr of doors) { const [ox, oz] = LOCAL[dr.wall]; for (let y = 1; y <= 2; y++) air(dr.x + ox, dr.fy + y, dr.z + oz, 'in front of the door'); }
 }
 

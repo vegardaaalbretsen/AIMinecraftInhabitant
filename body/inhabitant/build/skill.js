@@ -1,7 +1,7 @@
 // The build skill: carries out a design the caller gives (see design.js). Building again continues where it stopped.
 import Vec3 from 'vec3';
 import { DIRS } from './compile.js';
-import { build, planFor, missingMaterials } from './builder.js';
+import { build, planFor, missingMaterials, scaffoldLeft } from './builder.js';
 import { matches, isEmpty } from './place.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
@@ -27,7 +27,7 @@ export const BUILD_SKILLS = {
     done: (bot, a) => {
       const plan = planFor(bot, a);
       return !plan.questions.length && plan.blocks.every((b) => matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b))
-        && plan.air.every((s) => isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z))));
+        && plan.air.every((s) => isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z)))) && scaffoldLeft(bot, a, plan) === 0;
     },
   },
 };
