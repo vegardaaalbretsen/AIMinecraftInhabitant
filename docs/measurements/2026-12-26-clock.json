@@ -1,0 +1,87 @@
+{
+  "started": "2026-12-26T14:45:19.931Z",
+  "steps": [
+    {
+      "name": "night is not skipped",
+      "ok": true,
+      "ticks_per_second": 19.99,
+      "largest_rate_between_samples": 22.45,
+      "slept_from": 12641,
+      "minutes_asleep": 9
+    },
+    {
+      "name": "gets up at dawn by itself",
+      "ok": true,
+      "woke_at_time_of_day": 23461,
+      "still_sleeping": false
+    },
+    {
+      "name": "no phantoms when rested",
+      "ok": true,
+      "time_since_rest": 1,
+      "minutes_watched": 4,
+      "phantoms": 0
+    },
+    {
+      "name": "phantoms come after more than 3 days awake",
+      "ok": true,
+      "time_since_rest": 112941,
+      "game_days_awake": 4.7,
+      "minutes_until_first": 6.6,
+      "phantoms": 2,
+      "sprint_minutes": 9.3
+    }
+  ],
+  "finished": "2026-12-26T15:07:47.052Z",
+  "events": [
+    {
+      "at": 1798296321176,
+      "kind": "connected",
+      "details": {
+        "username": "ClockProbe"
+      },
+      "timeOfDay": null
+    },
+    {
+      "at": 1798296321193,
+      "kind": "spawned",
+      "details": {
+        "health": 20,
+        "food": 20
+      },
+      "timeOfDay": null
+    },
+    {
+      "at": 1798296330209,
+      "kind": "slept",
+      "details": {},
+      "timeOfDay": 12641
+    },
+    {
+      "at": 1798296871409,
+      "kind": "woke",
+      "details": {
+        "time_of_day": 23461
+      },
+      "timeOfDay": 23461
+    },
+    {
+      "at": 1798297664896,
+      "kind": "phantom_seen",
+      "details": {
+        "id": 1022,
+        "distance": 20
+      },
+      "timeOfDay": 21862
+    },
+    {
+      "at": 1798297664897,
+      "kind": "phantom_seen",
+      "details": {
+        "id": 1023,
+        "distance": 20
+      },
+      "timeOfDay": 21862
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "idun": {
+    "base_url": "https://llm.hpc.ntnu.no/v1",
+    "key_env": "IDUN_API_KEY",
+    "max_parallel": 10,
+    "reserved_for_talker": 1
+  },
+  "roles": {
+    "talker":       { "model": "Qwen/Qwen3.8-27B-FP8-instant",    "priority": 0, "timeout_s": 30 },
+    "planner":      { "model": "zai-org/GLM-5.3-Flash",     "priority": 1, "timeout_s": 60 },
+    "director":     { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 2, "timeout_s": 600 },
+    "night_shift":  { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 3, "timeout_s": 600 },
+    "build_critic": { "model": "zai-org/GLM-5.3-Flash",     "priority": 4, "timeout_s": 120 },
+    "skill_writer": { "model": "moonshotai/Kimi-K2.6",      "priority": 5, "timeout_s": 600 },
+    "embedding":    { "model": "Qwen/Qwen3-Embedding-8B",   "priority": 4, "timeout_s": 30 },
+    "measure":      { "model": null,                        "priority": 5, "timeout_s": 600 }
+  },
+  "queue": {
+    "retry_delays_ms": [2000, 8000, 30000],
+    "unavailable_after_failures": 5,
+    "probe_every_s": 60
+  },
+  "measure": {
+    "candidates": [
+      "Inferact/GLM-5.3-NVFP4",
+      "zai-org/GLM-5.3-Flash",
+      "Qwen/Qwen3.8-27B-FP8",
+      "moonshotai/Kimi-K2.6"
+    ],
+    "embedding_candidates": ["Qwen/Qwen3-Embedding-8B"],
+    "also_measure_instant_variants": true,
+    "rounds_single": 5,
+    "rounds_parallel": 2,
+    "parallel": 8,
+    "max_tokens": 4000
+  },
+  "server": {
+    "minecraft_version": "1.21.11",
+    "paper_build": 133,
+    "paper_sha256": "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1",
+    "paper_url": "https://fill-data.papermc.io/v1/objects/2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1/paper-1.21.11-133.jar",
+    "java": "C:/Program Files/Eclipse Adoptium/jdk-21.0.13.10002-hotspot/bin/java.exe",
+    "memory_mb": 2048,
+    "host": "127.0.0.1",
+    "properties": {
+      "online-mode": "false",
+      "server-ip": "127.0.0.1",
+      "spawn-protection": "0",
+      "allow-flight": "true",
+      "pause-when-empty-seconds": "60",
+      "difficulty": "normal",
+      "enable-query": "false",
+      "enable-rcon": "true",
+      "broadcast-rcon-to-ops": "false"
+    },
+    "gamerules": {
+      "players_sleeping_percentage": "101",
+      "mob_griefing": "false"
+    },
+    "world_border": 6000,
+    "anti_xray": { "enabled": true, "engine-mode": 1, "max-block-height": 320 }
+  },
+  "lives": {
+    "test":  { "port": 25565, "rcon_port": 25575, "bot_name": "Probe" },
+    "test2": { "port": 25566, "rcon_port": 25576, "bot_name": "Probe2" },
+    "test3": { "port": 25567, "rcon_port": 25577, "bot_name": "Probe3" }
+  },
+  "supervisor": {
+    "restart_delays_ms": [2000, 5000, 15000, 30000, 60000],
+    "healthy_after_s": 60
+  }
+}

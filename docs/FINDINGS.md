@@ -19,6 +19,7 @@ Read in its source at commit `a678dd2a9a63a701b5b6de41af6f2fc021310947` (14 Dece
 - `item_collecting`, `torch_placing` and `aggression` also act without being asked. They are defined in `src/agent/modes.js`.
 - Keep `self_preservation`, `unstuck` and `self_defense`, plus `src/agent/reflexes.js`, which runs 20 times a second.
 - `cheat` must stay off. In that mode, skills use `/setblock` and `/tp`.
+- `self_preservation` does more than escape. On 26 December 2026 the test bot dug down and closed the gap over its head when a zombie and a skeleton came close at night ("Walled myself in against the zombie." in `data/test/body.log`). It then stayed underground, because nothing tells it to come out. This changes the world and may be a choice that belongs to the Planner. Decide in phase 01 or 02c.
 
 ### Things that would break the illusion
 
@@ -65,6 +66,7 @@ From NTNU's page, with its model table dated 23 October 2026.
 - 10 parallel requests per key. The number can change with load.
 - Models with a name ending in `-instant` have reasoning turned off. The main table lists none, so ask the API which models exist.
 - NTNU does not store API calls, so this project has to.
+- **IDUN answers an identical request from a cache.** On 26 December 2026 the same request sent five times took 3.0 s (GLM-5.3) or 9.3 s (Kimi-K2.6) the first time, then about 46 ms every time after, with identical token counts. Checked in `data/_measure/life.db`. Speed measurements must send a different request each call, and a replay test that repeats a request may get the old answer instead of a new sample.
 
 ## Minecraft 1.21.11
 

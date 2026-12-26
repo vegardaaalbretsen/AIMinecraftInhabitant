@@ -1,0 +1,118 @@
+// A body that does nothing by itself. It joins, keeps its reflexes and reports what happens to it.
+// It uses Mindcraft's bot setup, reflexes and modes, but not Mindcraft's Agent: no model, no prompts,
+// no hello message, no narration, no /skin command, and no chat unless the mind says something.
+import { setSettings } from '../src/agent/settings.js';
+import { MODES } from './modes.js';
+import { whereIs } from './interface.js';
+
+/**
+ * @param {{host:string, port:number, name:string, version:string, emit:(kind:string, details?:object)=>void}} o
+ * @returns {Promise<{bot:any, quit:()=>void}>} resolves once the bot has spawned
+ */
+export async function startBody({ host, port, name, version, emit }) {
+  setSettings({
+    host, port, auth: 'offline', minecraft_version: version,
+    bot_view_distance: 8, narrate_behavior: false, block_place_delay: 0,
+    allow_insecure_coding: false, init_message: '', blocked_actions: [],
+  });
+  // Imported after the settings are in place: mcdata reads them when it loads.
+  const { initBot } = await import('../src/utils/mcdata.js');
+  const { watchAggro, isHostile } = await import('../src/agent/library/mobs.js');
+  const { installReflexes } = await import('../src/agent/reflexes.js');
+  const { initModes } = await import('../src/agent/modes.js');
+  const { ActionManager } = await import('../src/agent/action_manager.js');
+
+  const bot = initBot(name);
+  // Mineflayer adds bot.chat when its plugins load on 'inject_allowed', one tick after createBot.
+  // This listener is added after the plugin loader's, so it runs after bot.chat exists.
+  bot.once('inject_allowed', () => guardChat(bot, emit));
+  watchAggro(bot);
+  installReflexes(bot);
+
+  // The part of Mindcraft's Agent that the modes and actions need. It never calls a model.
+  const shim = {
+    name, bot, shut_up: true,
+    self_prompter: { isActive: () => false, stopLoop() {}, shouldInterrupt: () => false },
+    prompter: { getInitModes: () => MODES },
+    history: { add() {}, save() {} },
+    isIdle() { return !shim.actions.executing && !shim.actions.waiting; },
+    clearBotLogs() { bot.output = ''; bot.interrupt_code = false; },
+    requestInterrupt() { bot.interrupt_code = true; bot.stopDigging(); bot.collectBlock?.cancelTask(); bot.pathfinder.stop(); bot.pvp?.stop(); },
+    // Mindcraft would prompt its model here. This body only reports it.
+    handleMessage(source, message) { emit('mode_interrupted', { source, message: String(message).slice(0, 2000) }); return Promise.resolve(false); },
+    openChat() { /* never: narration is off and the body does not speak for itself */ },
+    cleanKill(msg) { emit('reflex_gave_up', { message: msg }); setTimeout(() => process.exit(1), 200); },
+  };
+  shim.actions = new ActionManager(shim);
+  initModes(shim);
+
+  const spawned = new Promise((resolve, reject) => {
+    bot.once('spawn', resolve);
+    bot.once('end', (reason) => reject(new Error(`Connection ended before spawn: ${reason}`)));
+    bot.once('kicked', (reason) => reject(new Error(`Kicked before spawn: ${flat(reason)}`)));
+    bot.once('error', reject);
+  });
+
+  bot.once('login', () => emit('connected', { username: bot.username }));
+  bot.on('kicked', (reason) => emit('kicked', { reason: flat(reason) }));
+  bot.on('end', (reason) => emit('disconnected', { reason: String(reason) }));
+  bot.on('death', () => emit('death', {}));
+  bot.on('sleep', () => emit('slept', {}));
+  bot.on('wake', () => emit('woke', { time_of_day: bot.time?.timeOfDay ?? null }));
+  bot.on('messagestr', (message, _pos, json) => {
+    if (json?.translate?.startsWith('death') && message.startsWith(bot.username)) emit('death', { message });
+  });
+  bot.on('entitySpawn', (e) => {
+    if (e?.name === 'phantom' && bot.entity && e.position.distanceTo(bot.entity.position) < 64) emit('phantom_seen', { id: e.id, distance: Math.round(e.position.distanceTo(bot.entity.position)) });
+  });
+
+  await spawned;
+  emit('spawned', { health: bot.health, food: bot.food });
+  bot.on('respawn', () => emit('respawned', {}));
+
+  // As in Mindcraft's Agent: eat when hungry, but not with an enemy close by unless starving.
+  bot.autoEat.options = { priority: 'foodPoints', startAt: 14, bannedFood: ['rotten_flesh', 'spider_eye', 'poisonous_potato', 'pufferfish', 'chicken'] };
+  const eat = bot.autoEat.eat;
+  bot.autoEat.eat = async (...args) => {
+    if (bot.food > 6 && bot.entity) {
+      if (bot.in_combat) return false;
+      for (const id in bot.entities) {
+        const e = bot.entities[id];
+        if (e !== bot.entity && isHostile(e) && e.position.distanceTo(bot.entity.position) < 6) return false;
+      }
+    }
+    return eat(...args);
+  };
+
+  bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
+  bot.on('health', () => { if (bot.health < (bot._prevHealth ?? 20)) { bot.lastDamageTime = Date.now(); bot.lastDamageTaken = (bot._prevHealth ?? 20) - bot.health; } bot._prevHealth = bot.health; });
+  bot.lastDamageTime = 0;
+
+  // Mindcraft's mode loop: one update at a time, every 300 ms.
+  let running = true;
+  (async () => {
+    while (running) {
+      const start = Date.now();
+      try { await bot.modes.update(); } catch (err) { console.error('[body] mode update failed:', err); }
+      await new Promise((r) => setTimeout(r, Math.max(0, 300 - (Date.now() - start))));
+    }
+  })();
+  bot.once('end', () => { running = false; });
+  bot.emit('idle');
+
+  return { bot, quit: () => { running = false; bot.quit(); } };
+}
+
+/** The body never types a slash command (fair play), and says nothing unless the mind asks through say(). */
+function guardChat(bot, emit) {
+  const chat = bot.chat.bind(bot);
+  bot.chat = (text) => {
+    emit('blocked_command', { text: String(text).slice(0, 200), reason: String(text).startsWith('/') ? 'commands are not allowed' : 'only the mind may speak' });
+  };
+  bot.whisper = (user, text) => bot.chat(`/tell ${user} ${text}`);
+  bot.say = (text) => { if (String(text).startsWith('/')) return bot.chat(text); chat(text); };
+}
+
+const flat = (r) => (typeof r === 'string' ? r : JSON.stringify(r)).slice(0, 500);
+
+export { whereIs };

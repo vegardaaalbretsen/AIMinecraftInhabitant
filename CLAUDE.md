@@ -12,7 +12,7 @@ The full design is in `docs/PLAN.md`. This file holds what you need in every ses
 4. Build in small steps. Run the tests and commit after each one.
 5. Read the real source before you use a Mindcraft or Mineflayer function. Never guess a name.
 6. A phase is done when its "Done when" list has passed in the real game. Unit tests alone are not enough. Show the evidence: log lines, numbers or a screenshot.
-7. If a test takes hours, start it in the background, tell the human how to check on it, and stop. Do not report a result you have not seen.
+7. If a test takes hours, do not start it from Claude Code. It must run outside Claude Code, in a terminal the human starts or as a system service. Give the human the exact command to start it and tell them how to check on it, then stop. Do not report a result you have not seen.
 8. If the plan turns out to be wrong, say so, propose a change, and record the outcome in `docs/DECISIONS.md`.
 9. Before you stop, update `docs/PROGRESS.md`: what works, what does not, what to do next.
 
@@ -69,7 +69,10 @@ Create these in prompt 00 and keep this list correct.
 | --- | --- |
 | `npm test` | Unit tests, without network |
 | `npm run server` | Starts the Minecraft server |
+| `npm run server:settings` | Reads every setting back from the running server and compares it with the plan |
 | `npm run life` | Starts a character and keeps it running |
 | `npm run status` | Shows health, current goal, last events and the model queue |
 | `npm run stop` | Saves and stops everything cleanly |
-| `npm run measure` | Measures every model in the configuration |
+| `npm run measure` | Measures every model in the configuration (add `-- --yes` to make the calls) |
+| `npm run test:clock` | Tests nights, waking at dawn and phantoms in the `test` world (about 25 min) |
+| `npm run capacity -- <lives>` | Samples memory and processor load of running lives |

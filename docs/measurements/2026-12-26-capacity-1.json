@@ -1,0 +1,573 @@
+{
+  "summary": {
+    "lives": [
+      "test"
+    ],
+    "minutes": 3,
+    "cores": 16,
+    "total_mem_mb": 15677,
+    "system_cpu_avg_pct": 15,
+    "system_cpu_max_pct": 18.4,
+    "system_free_min_mb": 1292,
+    "our_mem_mb": 2160,
+    "our_cpu_avg_pct": 2
+  },
+  "rows": [
+    {
+      "life": "test",
+      "role": "server (java)",
+      "pid": 16648,
+      "cpu_avg": 1.77,
+      "cpu_max": 2.59,
+      "mem_max_mb": 1968,
+      "always_alive": true
+    },
+    {
+      "life": "test",
+      "role": "supervisor",
+      "pid": 53116,
+      "cpu_avg": 0,
+      "cpu_max": 0.02,
+      "mem_max_mb": 41,
+      "always_alive": true
+    },
+    {
+      "life": "test",
+      "role": "body",
+      "pid": 51852,
+      "cpu_avg": 0.22,
+      "cpu_max": 0.31,
+      "mem_max_mb": 151,
+      "always_alive": true
+    }
+  ],
+  "samples": [
+    {
+      "at": "2026-12-26T15:08:46.368Z",
+      "system_cpu_pct": 15.2,
+      "system_free_mb": 1531,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.93,
+          "mem_mb": 1849
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0.02,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.26,
+          "mem_mb": 151
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:08:56.983Z",
+      "system_cpu_pct": 18.4,
+      "system_free_mb": 1346,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 2.58,
+          "mem_mb": 1906
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.17,
+          "mem_mb": 151
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:09:07.634Z",
+      "system_cpu_pct": 13.7,
+      "system_free_mb": 1404,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.6,
+          "mem_mb": 1907
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0.01,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.2,
+          "mem_mb": 150
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:09:18.274Z",
+      "system_cpu_pct": 17.6,
+      "system_free_mb": 1292,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.84,
+          "mem_mb": 1904
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.22,
+          "mem_mb": 150
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:09:28.929Z",
+      "system_cpu_pct": 16.4,
+      "system_free_mb": 1356,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.72,
+          "mem_mb": 1904
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.18,
+          "mem_mb": 150
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:09:39.581Z",
+      "system_cpu_pct": 17.1,
+      "system_free_mb": 1347,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.5,
+          "mem_mb": 1904
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0.01,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.18,
+          "mem_mb": 149
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:09:50.258Z",
+      "system_cpu_pct": 13.3,
+      "system_free_mb": 1348,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.39,
+          "mem_mb": 1903
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.27,
+          "mem_mb": 150
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:00.906Z",
+      "system_cpu_pct": 13.8,
+      "system_free_mb": 1596,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.56,
+          "mem_mb": 1712
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.3,
+          "mem_mb": 123
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:11.529Z",
+      "system_cpu_pct": 12.3,
+      "system_free_mb": 1665,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.58,
+          "mem_mb": 1655
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.25,
+          "mem_mb": 123
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:22.162Z",
+      "system_cpu_pct": 13.6,
+      "system_free_mb": 1717,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.57,
+          "mem_mb": 1657
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.2,
+          "mem_mb": 122
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:32.809Z",
+      "system_cpu_pct": 14.6,
+      "system_free_mb": 1711,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.5,
+          "mem_mb": 1657
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 41
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.31,
+          "mem_mb": 123
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:43.431Z",
+      "system_cpu_pct": 13.4,
+      "system_free_mb": 1729,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.41,
+          "mem_mb": 1657
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 39
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.2,
+          "mem_mb": 120
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:10:54.071Z",
+      "system_cpu_pct": 16.1,
+      "system_free_mb": 1643,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 2.59,
+          "mem_mb": 1968
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0.01,
+          "mem_mb": 38
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.17,
+          "mem_mb": 103
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:11:04.701Z",
+      "system_cpu_pct": 15.4,
+      "system_free_mb": 1638,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.58,
+          "mem_mb": 1951
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 38
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.18,
+          "mem_mb": 96
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:11:15.358Z",
+      "system_cpu_pct": 14.2,
+      "system_free_mb": 1658,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.37,
+          "mem_mb": 1951
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 38
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.24,
+          "mem_mb": 92
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:11:26.000Z",
+      "system_cpu_pct": 14.5,
+      "system_free_mb": 1673,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 1.97,
+          "mem_mb": 1957
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 38
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.16,
+          "mem_mb": 96
+        }
+      ]
+    },
+    {
+      "at": "2026-12-26T15:11:36.628Z",
+      "system_cpu_pct": 14.8,
+      "system_free_mb": 1714,
+      "procs": [
+        {
+          "life": "test",
+          "role": "server (java)",
+          "pid": 16648,
+          "alive": true,
+          "cpu_pct_of_machine": 2.33,
+          "mem_mb": 1956
+        },
+        {
+          "life": "test",
+          "role": "supervisor",
+          "pid": 53116,
+          "alive": true,
+          "cpu_pct_of_machine": 0,
+          "mem_mb": 35
+        },
+        {
+          "life": "test",
+          "role": "body",
+          "pid": 51852,
+          "alive": true,
+          "cpu_pct_of_machine": 0.21,
+          "mem_mb": 95
+        }
+      ]
+    }
+  ]
+}
