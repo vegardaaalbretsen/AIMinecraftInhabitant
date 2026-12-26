@@ -1,9 +1,11 @@
 // What the character can perceive right now: only what a player standing in its place could see or feel.
 import { whereIs } from './interface.js';
+import { FRAMES, frameItem, customNameOf, isSign, signLines } from './things.js';
 
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 export const SEE_BLOCKS = 24;   // blocks: how far it looks for block types
 export const SEE_ENTITIES = 32; // blocks: how far it notices creatures and players
+export const SEE_READ = 16;    // blocks: how far it can read a sign
 export const SEE_FAR = 64;      // blocks: how far it notices kinds of blocks it does not have close by
 // Too common to be worth naming far away; the near scan still reports them.
 const GROUND = new Set(['stone', 'dirt', 'grass_block', 'snow', 'snow_block', 'sand', 'gravel', 'water', 'deepslate', 'short_grass', 'tall_grass', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack', 'sandstone', 'powder_snow', 'ice', 'packed_ice']);
@@ -16,10 +18,12 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
   // Block types around it. findBlocks only returns blocks it can see or has seen (known.js).
   const blocks = {};
   const found = !scanBlocks ? [] : bot.findBlocks({ matching: (b) => !!b && !AIR.has(b.name), maxDistance: SEE_BLOCKS, count: 6000 });
+  const signs = [];
   for (const p of found) {
     const b = bot.blockAt(p, false);
     if (!b) continue;
     const d = Math.round(p.distanceTo(me.position) * 10) / 10;
+    if (isSign(b) && d <= SEE_READ) signs.push({ x: p.x, y: p.y, z: p.z, distance: d, lines: signLines(b) });
     const e = blocks[b.name] ?? (blocks[b.name] = { count: 0, nearest: null });
     e.count++;
     if (!e.nearest || d < e.nearest.distance) e.nearest = { x: p.x, y: p.y, z: p.z, distance: d };
@@ -43,12 +47,19 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     const d = e.position.distanceTo(me.position);
     if (d > SEE_ENTITIES || !canSeeEntity(bot, head, e)) continue;
     const item = e.name === 'item' ? safe(() => e.getDroppedItem()?.name) : undefined;
-    entities.push({
+    const seen = {
       id: e.id, kind: e.type, name: e.type === 'player' ? e.username : (item ? `item:${item}` : e.name),
       hostile: safe(() => isHostile(e)) ?? false,
       distance: Math.round(d * 10) / 10,
       x: Math.round(e.position.x), y: Math.round(e.position.y), z: Math.round(e.position.z),
-    });
+    };
+    const called = e.type !== 'player' ? safe(() => customNameOf(bot, e)) : null;
+    if (called) seen.called = called; // a name tag over it
+    if (FRAMES.includes(e.name)) {
+      const s = e.position.floored();
+      Object.assign(seen, { x: s.x, y: s.y, z: s.z, holds: safe(() => frameItem(bot, e)) ?? null });
+    }
+    entities.push(seen);
   }
   entities.sort((a, b) => a.distance - b.distance);
 
@@ -65,7 +76,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     held: bot.heldItem?.name ?? null,
     armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
     inventory, empty_slots: bot.inventory.emptySlotCount(),
-    blocks, far, entities,
+    blocks, far, entities, signs: signs.sort((a, b) => a.distance - b.distance),
   };
 }
 
