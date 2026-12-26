@@ -67,5 +67,7 @@ test('the log survives closing and reopening, and kinds hold no goals', () => {
   const b = open(file);
   assert.equal(b.recent(10).length, 1);
   b.close();
-  for (const k of KINDS) assert.doesNotMatch(k, /goal|build|house|sheep|pickaxe|explore/);
+  // A kind may say that a goal was set or kept, never what kind of goal it is.
+  for (const k of KINDS) assert.doesNotMatch(k, /build|house|sheep|pickaxe|explore|farm|mine_|craft_/);
+  assert.deepEqual([...KINDS].filter((k) => /goal/.test(k)).sort(), ['goal_kept', 'goal_set']);
 });

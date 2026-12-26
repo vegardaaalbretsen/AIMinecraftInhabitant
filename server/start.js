@@ -7,6 +7,10 @@ import * as paper from './paper.js';
 const config = loadConfig();
 const life = lifeConfig(config, process.argv[2] || 'test');
 const server = config.server;
+if (life.guest) {
+  console.error(`"${life.name}" lives in the "${life.world}" world. Start that server: npm run server -- ${life.world}`);
+  process.exit(2);
+}
 mkdirSync(life.dir, { recursive: true });
 
 const jar = await paper.ensureJar(server);

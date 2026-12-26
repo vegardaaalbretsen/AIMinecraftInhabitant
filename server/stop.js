@@ -8,6 +8,7 @@ import { rconFor } from './paper.js';
 /** @returns {Promise<boolean>} whether a running server was stopped */
 export async function stopServer(config, name) {
   const life = lifeConfig(config, name);
+  if (life.guest) return false; // the server belongs to the world's own life; stopping a guest leaves it running
   if (!existsSync(path.join(life.dir, 'server.pid'))) return false;
   let rcon;
   try { rcon = await rconFor(config.server, life); } catch { return false; }

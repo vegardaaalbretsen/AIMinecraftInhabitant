@@ -14,7 +14,10 @@
     "stop": "node --disable-warning=ExperimentalWarning tools/stop.js",
     "measure": "node --disable-warning=ExperimentalWarning tools/measure.js",
     "test:clock": "node --disable-warning=ExperimentalWarning tools/clock-test.js",
-    "capacity": "node tools/capacity.js"
+    "capacity": "node tools/capacity.js",
+    "window": "node --disable-warning=ExperimentalWarning tools/window.js",
+    "check:trace": "node --disable-warning=ExperimentalWarning tools/trace-check.js",
+    "deaths": "node --disable-warning=ExperimentalWarning tools/deaths.js"
   },
   "dependencies": {
     "yaml": "2.9.1"

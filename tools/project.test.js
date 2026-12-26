@@ -31,3 +31,14 @@ test('model-written code stays off', async () => {
   const { default: settings } = await import('../body/settings.js');
   assert.equal(settings.allow_insecure_coding, false);
 });
+
+// Rule 1: no goal, example goal or favourite thing in anything a model reads. The examples in docs/PLAN.md are for people.
+// This list holds the plan's examples and the usual "safe" goals; extend it when a new one turns up.
+const GOAL_WORDS = /\b(sheep|pickaxe|swamp|diamond|dragon|house|home ?base|farm|village|castle|barn|cozy|tower|boss|achievement|explore|treasure|survive the night)\b/i;
+test('model prompts name no goal and no favourite thing', () => {
+  for (const f of ['../mind/prompts.js', '../mind/finish.js', '../mind/needs.js', '../mind/mind.js']) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    const m = src.match(GOAL_WORDS);
+    assert.equal(m, null, `${f} contains "${m?.[0]}"`);
+  }
+});

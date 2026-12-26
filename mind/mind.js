@@ -1,0 +1,389 @@
+// The thin mind of phase 01: a Director that sets one goal and one project, a Planner that holds one action at a
+// time, the no-repeat rule, and safe mode. Everything it decides is written to the event log before it acts on it,
+// and each record points at the one that caused it:
+//   director_woke -> goal_set -> project_set -> step_set -> action_chosen -> action_result
+// Safe-mode actions hang from safe_mode_entered instead, because no model chose them.
+import { writeFileSync, renameSync } from 'node:fs';
+import { needs as computeNeeds } from './needs.js';
+import { checkFinish, cleanFinish, evaluateFinish, bareName } from './finish.js';
+import { NoRepeat } from './norepeat.js';
+import { BodyGoneError } from './body_link.js';
+import { ModelsUnavailableError } from './queue.js';
+import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, parseAnswer } from './prompts.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const EAT_BELOW = 14;
+const REFLEX_WAIT_MS = 60_000;
+
+/**
+ * @param {{log:import('./log.js').EventLog, queue:any, body:import('./body_link.js').BodyLink,
+ *          character:{name:string, sheet:string}, skills:object[], stateFile?:string|null,
+ *          timing?:{plannerGapMs?:number, directorGapMs?:number, safeTickMs?:number, retryMs?:number}}} o
+ */
+export class Mind {
+  constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
+    Object.assign(this, { log, queue, body, character, skills, stateFile });
+    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, ...timing };
+    this.norepeat = new NoRepeat(skills);
+    /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
+    this.reflex = null;
+    this.lastReflex = null;
+    this.running = false;
+    this.state = {
+      mode: 'starting', goal: null, project: null, step: null, action: null, last_result: null,
+      needs: null, perception: null, home: null, results: [], safe_since: null, director: null, updated_at: null,
+    };
+    this.wakeDirector = { why: 'it has just been born into this world and holds no goal yet', cause: null };
+    this.lastDirectorAt = 0;
+    this.lastDay = null;
+    this.lastSleptDay = null;
+    this.sleptSinceProject = false;
+    this.wakeup = null;
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  start() {
+    this.restore();
+    this.body.on('event', (kind, details, where) => this.onBodyEvent(kind, details, where));
+    this.body.on('heartbeat', (h) => this.onHeartbeat(h));
+    this.running = true;
+    this.loop = this.#loop().catch((e) => { this.#record('mind_error', { message: String(e?.stack ?? e).slice(0, 2000) }); });
+    return this;
+  }
+
+  /** Stops the loop. A model call may still be running; the loop is not waited for longer than a few seconds. */
+  async stop(waitMs = 5000) {
+    this.running = false;
+    this.wakeup?.();
+    await Promise.race([this.loop, sleep(waitMs)]);
+  }
+
+  /** After a restart, continue the same life: take the newest goal, project and home from the log. */
+  restore() {
+    const last = (kind) => this.log.recent(1, kind)[0] ?? null;
+    const goal = last('goal_set');
+    const project = last('project_set');
+    const ended = [last('project_finished'), last('project_failed')].filter(Boolean).map((e) => e.cause_id);
+    const home = last('home_set');
+    const slept = last('slept');
+    if (home) this.state.home = { x: home.details.x, y: home.details.y, z: home.details.z };
+    if (slept?.mc_day != null) this.lastSleptDay = slept.mc_day;
+    if (goal) this.state.goal = { id: goal.id, goal: goal.details.goal, reason: goal.details.reason };
+    if (project && !ended.includes(project.id) && project.id > (goal?.id ?? 0)) {
+      this.state.project = { id: project.id, project: project.details.project, finish: project.details.finish, state: 'open' };
+      this.wakeDirector = null; // carry on with the project it had
+      this.#record('mind_restored', { goal_id: goal?.id ?? null, project_id: project.id }, project.id);
+    } else if (goal) {
+      this.wakeDirector = { why: 'the mind restarted and the last project had ended', cause: goal.id };
+    }
+    this.#save();
+  }
+
+  // ---------------------------------------------------------------- events
+
+  onBodyEvent(kind, details, where) {
+    if (kind === 'death') {
+      this.#wake(`${this.character.name} died${details?.message ? `: ${details.message}` : ''}`, this.#lastId('death'), true);
+    } else if (kind === 'slept') {
+      this.sleptSinceProject = true;
+      if (where?.mc_day != null) this.lastSleptDay = where.mc_day;
+    } else if (kind === 'reflex_started') {
+      this.reflex = { name: details?.reflex ?? null, since: Date.now() };
+    } else if (kind === 'reflex_finished') {
+      this.reflex = null;
+      this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
+      this.wakeup?.();
+    } else if (kind === 'danger' || kind === 'damaged') {
+      this.wakeup?.(); // the Planner may want to react sooner than its next turn
+    }
+  }
+
+  onHeartbeat(h) {
+    const day = h?.where?.mc_day;
+    if (day == null) return;
+    if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
+    this.lastDay = day;
+  }
+
+  // ---------------------------------------------------------------- the loop
+
+  async #loop() {
+    while (this.running) {
+      try {
+        if (!this.body.attached) { this.#mode('waiting_for_body'); await this.#waitFor('attached', 30_000); continue; }
+        if (!this.skills?.length) { this.skills = await this.body.skills(); this.norepeat.setSkills(this.skills); continue; }
+        if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
+        if (this.state.safe_since) this.#leaveSafeMode();
+        // The Director thinks beside the Planner, as the plan's layers do: a large model may take minutes, and the
+        // body keeps working on the open project meanwhile. Only with no open project does it wait for the Director.
+        if (this.wakeDirector && !this.directing && (this.wakeDirector.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || this.state.project?.state !== 'open')) {
+          const trigger = this.wakeDirector;
+          this.directing = this.#direct().catch((e) => {
+            this.wakeDirector ??= trigger; // ask again later
+            if (!(e instanceof ModelsUnavailableError) && !(e instanceof BodyGoneError)) this.#record('mind_error', { where: 'director', message: String(e?.stack ?? e).slice(0, 2000) });
+          }).finally(() => { this.directing = null; this.state.director_thinking = false; this.#save(); this.wakeup?.(); });
+        }
+        if (this.state.project?.state !== 'open') { this.#mode(this.directing ? 'waiting_for_director' : 'idle'); await this.#pause(this.timing.retryMs); continue; }
+        await this.#planAndAct();
+        await this.#pause(this.timing.plannerGapMs);
+      } catch (e) {
+        if (e instanceof ModelsUnavailableError) continue; // safe mode on the next turn
+        if (e instanceof BodyGoneError) continue;
+        this.#record('mind_error', { message: String(e?.stack ?? e).slice(0, 2000) });
+        await this.#pause(this.timing.retryMs);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- Director
+
+  async #direct() {
+    const trigger = this.wakeDirector;
+    this.wakeDirector = null;
+    this.lastDirectorAt = Date.now();
+    this.state.director_thinking = true;
+    this.#save();
+    const p = await this.#perceive();
+    const wokeId = this.#record('director_woke', { trigger: trigger.why }, trigger.cause);
+    const messages = directorMessages({
+      name: this.character.name, sheet: this.character.sheet, trigger: trigger.why,
+      current: { goal: this.state.goal, project: this.state.project }, needs: this.state.needs, perception: p, home: this.state.home,
+      recent: this.log.recent(40).filter((e) => !['heartbeat'].includes(e.kind)).slice(-30),
+    });
+    let answer = null; let problem = null;
+    for (let attempt = 1; attempt <= 2 && !answer; attempt++) {
+      const res = await this.queue.call('director', {
+        messages: problem ? [...messages, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` }] : messages,
+        response_format: { type: 'json_schema', json_schema: { name: 'director', strict: true, schema: DIRECTOR_SCHEMA } },
+        max_tokens: this.#maxTokens('director', 16000), temperature: 0.7,
+      }, { event_id: wokeId });
+      try {
+        const a = parseAnswer(res.text);
+        problem = checkFinish(a.finish) ?? (!a.goal?.trim() || !a.reason?.trim() || !a.project?.trim() ? 'goal, reason and project must not be empty' : null);
+        if (!problem) answer = a;
+      } catch (e) { problem = `it was not JSON (${e.message})`; }
+      if (problem) this.#record('model_answer_invalid', { role: 'director', problem }, wokeId);
+    }
+    if (!answer) { await sleep(this.timing.retryMs); this.wakeDirector ??= { why: `${trigger.why} (asked again after an unusable answer)`, cause: wokeId }; return; }
+
+    // Record first, act second: the goal and its reason are in the log before the Planner sees them.
+    const kept = answer.keep_goal && this.state.goal && answer.goal.trim() === this.state.goal.goal;
+    let goalId = this.state.goal?.id;
+    let parent;
+    if (!kept) {
+      goalId = parent = this.#record('goal_set', { goal: answer.goal.trim(), reason: answer.reason.trim() }, wokeId);
+      this.state.goal = { id: goalId, goal: answer.goal.trim(), reason: answer.reason.trim() };
+    } else {
+      parent = this.#record('goal_kept', { goal_id: goalId, reason: answer.reason.trim() }, wokeId);
+    }
+    const finish = cleanFinish(answer.finish);
+    const projectId = this.#record('project_set', { project: answer.project.trim(), finish, goal_id: goalId }, parent);
+    this.state.project = { id: projectId, project: answer.project.trim(), finish, state: 'open' };
+    this.state.step = null;
+    this.state.results = [];
+    this.sleptSinceProject = false;
+    this.state.director = { at: new Date().toISOString(), trigger: trigger.why };
+    this.#save();
+  }
+
+  #wake(why, cause, urgent) {
+    if (this.wakeDirector?.urgent && !urgent) return;
+    this.wakeDirector = { why, cause, urgent };
+    this.wakeup?.();
+  }
+
+  // ---------------------------------------------------------------- Planner
+
+  /**
+   * Waits while a reflex has the body, at most REFLEX_WAIT_MS. Choosing during one is wasted: the next action
+   * would only start where the reflex leaves the body, and an action sent now cuts the escape short.
+   */
+  async #reflexDone() {
+    const t0 = Date.now();
+    while (this.running && this.reflex && Date.now() - t0 < REFLEX_WAIT_MS) { this.#mode('reflex'); await sleep(250); }
+  }
+
+  async #planAndAct() {
+    await this.#reflexDone();
+    this.#mode('planner_thinking');
+    const p = await this.#perceive();
+    const project = this.state.project;
+
+    const done = evaluateFinish(project.finish, p, { sleptSinceStart: this.sleptSinceProject });
+    if (done.done) {
+      const id = this.#record('project_finished', { project: project.project, evidence: done.evidence }, project.id);
+      this.state.project = { ...project, state: 'finished' };
+      this.#wake(`the project "${project.project}" is finished: ${done.evidence}`, id, true);
+      return;
+    }
+
+    const blocked = this.norepeat.list(p);
+    const res = await this.queue.call('planner', {
+      messages: plannerMessages({
+        name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, project, step: this.state.step?.text ?? null,
+        needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
+      }),
+      response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
+      max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
+    }, { event_id: this.state.step?.id ?? project.id });
+
+    let a;
+    try { a = parseAnswer(res.text); } catch (e) { this.#record('model_answer_invalid', { role: 'planner', problem: `not JSON: ${e.message}` }, project.id); await this.#pause(this.timing.retryMs); return; }
+
+    if (a.impossible) {
+      const id = this.#record('project_failed', { project: project.project, why: String(a.impossible) }, project.id);
+      this.state.project = { ...project, state: 'failed' };
+      this.#wake(`the Planner found the project "${project.project}" cannot be done: ${a.impossible}`, id, true);
+      return;
+    }
+    let args;
+    try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
+    if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
+    if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
+      this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
+      await this.#pause(this.timing.retryMs);
+      return;
+    }
+
+    const stepText = String(a.step ?? '').trim() || '(no step given)';
+    if (!this.state.step || this.state.step.text !== stepText) {
+      const id = this.#record('step_set', { step: stepText }, project.id);
+      this.state.step = { id, text: stepText };
+    }
+    const chosenId = this.#record('action_chosen', { skill: a.skill, args, why: String(a.why ?? '') }, this.state.step.id);
+    const block = this.norepeat.blocked(a.skill, args, p);
+    if (block) {
+      this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: 'Blocked: it just failed here and nothing has changed.' });
+      return;
+    }
+    await this.#act(a.skill, args, chosenId, p);
+  }
+
+  async #act(skill, args, chosenId, before) {
+    this.state.action = { id: chosenId, skill, args, started_at: new Date().toISOString() };
+    this.#mode('acting');
+    const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
+    let result;
+    try { result = await this.body.doSkill(skill, args, timeout); }
+    catch (e) {
+      result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
+    }
+    if (result.reason === 'interrupted' && result.details?.by && !/^action:/.test(String(result.details.by))) {
+      // Cut off by a reflex: wait for it to end, so the Planner hears what the body did and why.
+      await this.#reflexDone();
+      const reflex = String(result.details.by).replace(/^mode:/, '');
+      if (this.lastReflex?.name === reflex && this.lastReflex.said) result = { ...result, details: { ...result.details, reflex_said: this.lastReflex.said } };
+    }
+    const resultId = this.#record('action_result', compact(result), chosenId);
+    this.state.action = null;
+    this.state.last_result = { ...compact(result), id: resultId };
+    this.state.results.push(compact(result));
+    if (this.state.results.length > 20) this.state.results.shift();
+    if (result.ok && skill === 'sleep' && result.details?.bed) {
+      this.state.home = result.details.bed;
+      this.#record('home_set', { ...result.details.bed, why: 'it slept in this bed' }, resultId);
+    }
+    let after = before;
+    try { after = await this.#perceive(); } catch { /* the body may be gone */ }
+    this.norepeat.record(skill, args, result, before, after);
+    this.#save();
+    if (result.reason === 'body_gone') throw new BodyGoneError();
+    return result;
+  }
+
+  // ---------------------------------------------------------------- safe mode
+
+  async #safeTick() {
+    if (!this.state.safe_since) {
+      this.state.safe_since = new Date().toISOString();
+      this.safeId = this.#record('safe_mode_entered', { why: 'the models stopped answering', home: this.state.home }, this.#lastId('models_unavailable'));
+      this.#mode('safe');
+      try { await this.body.stop(); } catch { /* nothing was running */ }
+      this.safeWentHome = false;
+      this.lastLook = 0;
+    }
+    const p = await this.#perceive();
+    const chore = safeChore(p, this.state.home, { wentHome: this.safeWentHome, lastLook: this.lastLook });
+    if (chore) {
+      const id = this.#record('action_chosen', { skill: chore.skill, args: chore.args, why: chore.why, by: 'safe_mode' }, this.safeId);
+      const r = await this.#act(chore.skill, chore.args, id, p);
+      if (chore.skill === 'go_to') this.safeWentHome = true;
+      if (chore.skill === 'look_around') this.lastLook = Date.now();
+      if (!r.ok && chore.skill === 'go_to') this.safeWentHome = true; // tried; do not walk in circles
+    }
+    await this.#pause(this.timing.safeTickMs);
+  }
+
+  #leaveSafeMode() {
+    this.#record('safe_mode_left', { since: this.state.safe_since }, this.safeId ?? null);
+    this.state.safe_since = null;
+    this.#wake('the models answer again after a time in safe mode', this.safeId ?? null, true);
+  }
+
+  // ---------------------------------------------------------------- helpers
+
+  async #perceive() {
+    const p = await this.body.perceive();
+    this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
+    this.state.needs = computeNeeds(p, { lastSleptDay: this.lastSleptDay });
+    return p;
+  }
+
+  #record(kind, details, cause = null) {
+    const id = this.log.append({ source: 'mind', kind, details, cause_id: cause });
+    this.state.updated_at = new Date().toISOString();
+    return id;
+  }
+
+  /** The token limit for a role, from config/config.json (rule 9). Reasoning counts against it. */
+  #maxTokens(role, fallback) { return this.queue.config?.roles?.[role]?.max_tokens ?? fallback; }
+
+  #lastId(kind) { return this.log.recent(1, kind)[0]?.id ?? null; }
+
+  #mode(m) { if (this.state.mode !== m) { this.state.mode = m; this.#save(); } }
+
+  #save() {
+    if (!this.stateFile) return;
+    const s = { ...this.state, queue: this.queue.stats?.() ?? null, blocked: this.norepeat.list(this.state.perception ?? {}), updated_at: new Date().toISOString() };
+    try { writeFileSync(`${this.stateFile}.tmp`, JSON.stringify(s, null, 2)); renameSync(`${this.stateFile}.tmp`, this.stateFile); } catch { /* the window can wait */ }
+  }
+
+  #pause(ms) {
+    return new Promise((r) => { const t = setTimeout(r, ms); this.wakeup = () => { clearTimeout(t); r(); }; });
+  }
+
+  #waitFor(event, ms) {
+    return new Promise((r) => {
+      const done = () => { clearTimeout(t); this.body.off(event, done); r(); };
+      const t = setTimeout(done, ms);
+      this.body.once(event, done);
+      this.wakeup = done;
+    });
+  }
+}
+
+/**
+ * Safe mode's chores: fixed rules, no model. Stay alive, go home, sleep at night, eat when hungry, look around now and then.
+ * @returns {{skill:string, args:object, why:string}|null}
+ */
+export function safeChore(p, home, { wentHome = false, lastLook = 0, now = Date.now() } = {}) {
+  const foods = Object.keys(p.inventory ?? {}).filter((n) => FOODS.test(n));
+  if ((p.food ?? 20) < EAT_BELOW && foods.length) return { skill: 'eat', args: {}, why: 'hungry, in safe mode' };
+  if (home && !wentHome) {
+    const d = Math.hypot((p.where?.x ?? 0) - home.x, (p.where?.y ?? 0) - home.y, (p.where?.z ?? 0) - home.z);
+    if (d > 4) return { skill: 'go_to', args: { x: home.x, y: home.y, z: home.z, distance: 2 }, why: 'going home, in safe mode' };
+  }
+  if (home && p.is_day === false && !p.sleeping) return { skill: 'sleep', args: {}, why: 'night at home, in safe mode' };
+  if (now - lastLook > 60_000) return { skill: 'look_around', args: {}, why: 'keeping watch, in safe mode' };
+  return null;
+}
+const FOODS = /^(apple|golden_apple|bread|cookie|melon_slice|sweet_berries|glow_berries|carrot|golden_carrot|baked_potato|beetroot|beetroot_soup|mushroom_stew|rabbit_stew|pumpkin_pie|dried_kelp|cooked_(beef|porkchop|chicken|mutton|rabbit|cod|salmon)|beef|porkchop|mutton|rabbit|cod|salmon|potato)$/;
+
+/** A result without the long body log, for the event log and the prompts. */
+function compact(r) {
+  const out = { ...r };
+  if (out.message && out.message.length > 600) out.message = `...${out.message.slice(-600)}`;
+  return out;
+}

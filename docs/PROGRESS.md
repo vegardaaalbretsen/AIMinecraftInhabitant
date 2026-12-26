@@ -4,7 +4,38 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- Current prompt: 00, in progress.
+- Current prompt: 01, in progress, on branch `phase_01`. Phase 00 is merged; its 24-hour item and the capacity test with two and three lives are still open.
+- Phase 01, built, unit-tested (48 project tests, 89 Mindcraft tests) and run in the game for about 25 minutes on 26 Dec:
+  - The whole loop works in the real game. Director: one goal (#6, chosen by the model from Halvor's sheet), projects finished by game checks (#72 `carries 1 wooden_pickaxe`, #103 stone pickaxe). Planner: about 90 actions.
+  - `npm run check:trace -- dev`: 85 of 85 actions trace back to a goal. PASS.
+  - `npm run deaths -- dev`: 0 deaths in 0.4 hours (too short to mean anything).
+  - The mind continued the same goal and project after five restarts (`mind_restored`).
+  - Fixed during the run:
+    - item names with `minecraft:`
+    - no far view and no way to walk toward unseen places
+    - the no-repeat rule unblocked by a growing view
+    - empty `why` (now written first)
+    - the Director using up 4000 tokens on reasoning (now 16000, in config)
+    - the Planner likewise (now 8000)
+    - the body stood still while the Director thought (the Director now runs beside the Planner)
+    - shutdown waited for a model call
+    - a `dig` skill for shaping rooms
+    - exposed blocks within reach count as seen
+- Not yet shown:
+  - 24 hours without help (the human's terminals)
+  - the network-unplug test (disconnect the VPN for 5 minutes; expect `safe_mode_entered`, then `safe_mode_left`)
+  - a real death rate
+  - the human reading the window
+- Fixed after the first hour with Halvor and Toto together in `dev` (26 Dec, about 19:15-19:57):
+  - Halvor tried to dig spots that were already empty about 20 times. The no-repeat rule let each try through because picking up drops changed his inventory. Each skill now says what can change a refusal (`retry_when`); for `dig` that is only where he stands and the day.
+  - About 50 actions were cut off by the `self_preservation` reflex fleeing a creeper. The Planner never heard why and sent him straight back to the same dig six times, until the creeper blew him up (#831). Now the mind waits for the reflex to end, the Planner is told what it said, and the cut-off action is blocked for 90 s wherever he stands.
+- Known weak spots:
+  - After a finished project, the body waits 1–2 minutes for the Director.
+  - `dig` does not pick up what it breaks. Drops get picked up when it walks over them.
+- Next step: the human starts `npm run server -- dev`, `npm run life -- dev` and `npm run window -- dev` in their own terminals and leaves them for 24 hours. Then run `npm run check:trace -- dev` and `npm run deaths -- dev`.
+
+### Phase 00 state
+
 - Done, with evidence:
   - Settings read back from the running server: all match (`npm run server:settings`).
   - The bot rejoined after its process was killed (about 5 s) and after a 40 s server stop (about 20 s).
@@ -19,11 +50,9 @@ Update this before you stop, so the next session can continue without asking.
 - Not done:
   - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
   - The 24-hour test, which now runs alongside later phases (see DECISIONS).
-- For phase 01:
-  - The `connected` and `spawned` events have no game time.
-  - Damage and fights are not logged. The zombie fight left no trace in the event log; only `npm run status` showed the low health.
+- Fixed in phase 01: game time on `connected` and `spawned`, and damage and fights are logged.
 - Running in the background: the `test` server and life, in the human's own terminals, since 16:00 UTC on 26 Dec.
-- Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. After that, phase 01.
+- Capacity, when the human accepts the two EULAs: start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`.
 
 ## Phases
 

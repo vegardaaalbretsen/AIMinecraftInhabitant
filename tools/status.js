@@ -30,7 +30,18 @@ for (const name of names) {
     console.log(`Body:       day ${w.mc_day ?? '?'} ${clock(w.mc_time)} (tick ${w.mc_time ?? '?'}), ${w.dimension ?? '?'} ${w.x ?? '?'} ${w.y ?? '?'} ${w.z ?? '?'}, health ${s.health ?? '?'}, food ${s.food ?? '?'}${s.sleeping ? ', asleep' : ''}`);
     console.log(`Life:       started ${s.started_at}, body started ${s.body_starts} time(s), this body since ${s.body_started_at ?? '-'}`);
   }
-  console.log('Goal:       none (phase 00 has no mind)');
+  const mindFile = path.join(life.dataDir, 'mind.json');
+  if (!life.mind) console.log('Goal:       none (this life has no mind)');
+  else if (!existsSync(mindFile)) console.log('Goal:       the mind has not written its state yet');
+  else {
+    const m = JSON.parse(readFileSync(mindFile, 'utf8'));
+    console.log(`Mind:       ${m.mode}${m.safe_since ? ` (SAFE MODE since ${m.safe_since})` : ''}, updated ${m.updated_at}`);
+    console.log(`Goal:       ${m.goal?.goal ?? 'none yet'}${m.goal ? `
+            because ${m.goal.reason}` : ''}`);
+    console.log(`Project:    ${m.project?.project ?? 'none'}${m.project ? ` [${m.project.state}] finished when ${JSON.stringify(m.project.finish)}` : ''}`);
+    console.log(`Step:       ${m.step?.text ?? '-'}`);
+    console.log(`Action:     ${m.action ? `${m.action.skill} ${JSON.stringify(m.action.args)}` : '-'}; last result: ${m.last_result ? `${m.last_result.skill} ${m.last_result.ok ? 'finished' : m.last_result.reason}` : '-'}`);
+  }
 
   const log = new EventLog(path.join(life.dataDir, 'life.db'), { lifeId: name });
   console.log('Last events:');
