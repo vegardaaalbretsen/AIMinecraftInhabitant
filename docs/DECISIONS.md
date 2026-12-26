@@ -6,6 +6,9 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 26 Dec 2026 | This laptop (Windows 11, Ryzen 7 8845HS, 15 GB) runs the lives for now, over the NTNU VPN | The human's choice; revisit if capacity or the VPN fails |
+| 26 Dec 2026 | One person builds | The human's answer |
+| 26 Dec 2026 | Java 21 (Eclipse Temurin) installed system-wide with winget | Paper 1.21.11 needs Java 21; the human approved |
 | 26 Dec 2026 | Creeper damage is off | One creeper could ruin a week of building |
 | 26 Dec 2026 | Nights are not skipped, and the character is free to stay up | It stays active for most of its life |
 | 26 Dec 2026 | The server accepts connections only from its own computer | Names are not checked in offline mode |
@@ -21,9 +24,7 @@ Ask the human when a phase needs one of these. Do not choose silently.
 
 | Question | Needed for | Default |
 | --- | --- | --- |
-| Which computer stays on all day? | 00 | None |
 | When is the demo? | 05 | None |
-| How many people are building? | 00 | None |
 | What temperament does each character start with? | 01 | None. Copy `characters/TEMPLATE.md` |
 | Which language does it speak? | 04 | The one the player writes in |
 | What does death mean to it? | 01 | It respawns, remembers it and avoids the place for a while |

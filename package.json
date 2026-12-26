@@ -1,0 +1,9 @@
+{
+  "name": "ai-minecraft-inhabitant",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.14.0 <23" },
+  "scripts": {
+    "test": "node --test \"mind/**/*.test.js\" \"server/**/*.test.js\" \"tools/**/*.test.js\" && npm test --prefix body"
+  }
+}

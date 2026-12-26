@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+const exact = /^\d+\.\d+\.\d+$/;
+
+test('every body dependency is pinned to an exact version', () => {
+  const pkg = read('../body/package.json');
+  for (const section of ['dependencies', 'devDependencies']) {
+    for (const [name, version] of Object.entries(pkg[section])) {
+      assert.match(version, exact, `${name}@${version} is not exact`);
+    }
+  }
+});
+
+test('every body patch names the version that is pinned', () => {
+  const pkg = read('../body/package.json');
+  const lock = read('../body/package-lock.json');
+  for (const file of readdirSync(new URL('../body/patches/', import.meta.url))) {
+    const m = file.match(/^(.+)\+(\d+\.\d+\.\d+)\.patch$/);
+    assert.ok(m, `odd patch name ${file}`);
+    const [, name, version] = m;
+    const installed = lock.packages[`node_modules/${name}`]?.version;
+    assert.equal(installed, version, `${file} does not match locked ${name}@${installed}`);
+  }
+  assert.match(pkg.scripts.postinstall, /--error-on-fail/);
+});
+
+test('model-written code stays off', async () => {
+  const { default: settings } = await import('../body/settings.js');
+  assert.equal(settings.allow_insecure_coding, false);
+});
