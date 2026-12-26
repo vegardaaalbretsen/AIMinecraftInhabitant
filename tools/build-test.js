@@ -131,7 +131,9 @@ if (res.ok && !argv.includes('--no-look')) {
   const cz = Math.round(plan.blocks.reduce((n, b) => n + b.z, 0) / plan.blocks.length);
   const span = Math.max(...plan.blocks.map((b) => Math.max(Math.abs(b.x - cx), Math.abs(b.z - cz))));
   for (let round = 1; round <= 3; round++) {
-    const photo = await runner.run('photograph', { x: cx, y: site.y + 2, z: cz, distance: span + 7 });
+    // aimed at mid-height, from far enough that the whole height fits in the picture
+    const height = plan.size.top - site.y;
+    const photo = await runner.run('photograph', { x: cx, y: site.y + Math.round(height / 2), z: cz, distance: Math.max(span + 7, Math.round(height * 1.6) + span) });
     if (!photo.ok) { console.log(`[test] no picture: ${photo.reason} ${String(photo.message).slice(-200)}`); break; }
     const c = await critique(queue, { design, file: photo.details.file, eventId: chosenId });
     critiques.push({ round, file: photo.details.file, ...c });
@@ -140,6 +142,8 @@ if (res.ok && !argv.includes('--no-look')) {
     if (c.acceptable || round === 3) break;
     const again = await runner.run('build', args); // checks every block again and repairs what is off
     console.log(`[test] repair round ${round}: ${again.ok ? 'all right' : again.reason} ${JSON.stringify(again.details ?? {}).slice(0, 200)}`);
+    // the builder repairs blocks; when it finds nothing to repair, what the critic sees is not its to fix: accept
+    if (!again.details?.placed && !again.details?.cleared && !again.details?.repaired) { console.log('[test] nothing to repair; accepted with the critique logged'); break; }
   }
 }
 const after = progress(bot, args);

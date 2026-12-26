@@ -15,7 +15,7 @@ export const CRITIC_SCHEMA = {
 };
 
 export function criticMessages(design, image) {
-  const system = `You look at a picture of something built in Minecraft and compare it with its description. Say in a few words what it looks like, without repeating the description's words for it. Then list what is wrong: holes, missing or broken parts, blocks that do not belong (scaffolding, dirt, leaves, stray blocks), parts that differ from the description, things in the way. Do not judge taste, style or beauty. Say acceptable is true when nothing is broken or missing that the picture shows. Answer with JSON only.`;
+  const system = `You look at a picture of something built in Minecraft and compare it with its description. Say in a few words what it looks like, without repeating the description's words for it. Then list what is wrong: holes, missing or broken parts, blocks that do not belong (scaffolding, dirt, leaves, stray blocks), parts that differ from the description, things in the way. Do not judge taste, style or beauty. A part the picture does not show (behind the building, outside the picture) is not a problem: list only what you can see is wrong. Say acceptable is true when nothing is broken or missing that the picture shows. Answer with JSON only.`;
   const text = `The description:\n${JSON.stringify(design, null, 1)}`;
   return [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.toString('base64')}` } }] }];
 }

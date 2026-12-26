@@ -9,6 +9,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', '..');
 
+/**
+ * Closes the camera without destroying its GL context. Mindcraft's close() destroys the context while three.js
+ * still has buffers to free, and the error that follows ends the whole process. A context left behind costs a
+ * little memory per picture; pictures are rare.
+ */
+function closeCamera(cam) {
+  cam.closed = true;
+  cam.ready = false;
+  clearInterval(cam.tween_timer);
+  try { cam.worldView?.removeListenersFromBot(cam.bot); } catch { /* it never finished starting */ }
+  for (const w of cam.viewer?.world?.workers ?? []) { try { w.terminate(); } catch { /* gone */ } }
+}
+
 export const PHOTO_SKILLS = {
   photograph: {
     description: 'Take a picture of what is at x y z from distance blocks away (default 10), to look at it.',
@@ -57,14 +70,17 @@ export const PHOTO_SKILLS = {
       try {
         await Promise.race([new Promise((r) => cam.once('ready', r)), wait(60_000)]);
         if (!cam.ready) throw new Error(`The camera did not start: ${cam.error?.message ?? 'timed out'}`);
-        await wait(4000); // the chunks are meshed in a worker
+        // the chunks are meshed in a worker: wait until every section is drawn (at most 30 s), then a moment more
+        await wait(1500);
+        await Promise.race([cam.viewer.world.waitForChunksToRender(), wait(30_000)]);
+        await wait(1000);
         await bot.lookAt(target, true);
         const buf = await cam.render();
         const file = path.join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`);
         writeFileSync(file, buf);
         a._file = file;
         return { file, from: bot.entity.position.floored(), looking_at: { x: a.x, y: a.y, z: a.z } };
-      } finally { cam.close(); }
+      } finally { closeCamera(cam); }
     },
     done: (bot, a) => !!a._file,
   },
