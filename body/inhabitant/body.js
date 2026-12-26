@@ -4,12 +4,13 @@
 import { setSettings } from '../src/agent/settings.js';
 import { MODES } from './modes.js';
 import { whereIs } from './interface.js';
+import { installKnown } from './known.js';
 
 /**
- * @param {{host:string, port:number, name:string, version:string, emit:(kind:string, details?:object)=>void}} o
- * @returns {Promise<{bot:any, quit:()=>void}>} resolves once the bot has spawned
+ * @param {{host:string, port:number, name:string, version:string, emit:(kind:string, details?:object)=>void, onBot?:(bot:any)=>void}} o
+ * @returns {Promise<{bot:any, quit:()=>void, runner:any, perceive:()=>object}>} resolves once the bot has spawned
  */
-export async function startBody({ host, port, name, version, emit }) {
+export async function startBody({ host, port, name, version, emit, onBot = () => {} }) {
   setSettings({
     host, port, auth: 'offline', minecraft_version: version,
     bot_view_distance: 8, narrate_behavior: false, block_place_delay: 0,
@@ -21,11 +22,14 @@ export async function startBody({ host, port, name, version, emit }) {
   const { installReflexes } = await import('../src/agent/reflexes.js');
   const { initModes } = await import('../src/agent/modes.js');
   const { ActionManager } = await import('../src/agent/action_manager.js');
+  const { createRunner } = await import('./runner.js');
+  const { perceive } = await import('./perceive.js');
 
   const bot = initBot(name);
-  // Mineflayer adds bot.chat when its plugins load on 'inject_allowed', one tick after createBot.
-  // This listener is added after the plugin loader's, so it runs after bot.chat exists.
-  bot.once('inject_allowed', () => guardChat(bot, emit));
+  onBot(bot);
+  // Mineflayer adds bot.chat and bot.findBlocks when its plugins load on 'inject_allowed', one tick after createBot.
+  // This listener is added after the plugin loader's, so it runs after they exist.
+  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot); });
   watchAggro(bot);
   installReflexes(bot);
 
@@ -44,6 +48,18 @@ export async function startBody({ host, port, name, version, emit }) {
     cleanKill(msg) { emit('reflex_gave_up', { message: msg }); setTimeout(() => process.exit(1), 200); },
   };
   shim.actions = new ActionManager(shim);
+  // Report each reflex that takes over, so the mind knows why its action stopped. idle_staring only turns the head.
+  const runAction = shim.actions.runAction.bind(shim.actions);
+  shim.actions.runAction = async (label, fn, opts) => {
+    const reflex = label.startsWith('mode:') && label !== 'mode:idle_staring' ? label.slice(5) : null;
+    if (!reflex) return runAction(label, fn, opts);
+    const t0 = Date.now();
+    bot.inhabitant = { ...(bot.inhabitant ?? {}), lastReflex: reflex };
+    emit('reflex_started', { reflex, health: bot.health });
+    const r = await runAction(label, fn, opts);
+    emit('reflex_finished', { reflex, ms: Date.now() - t0, health: bot.health, said: bot.modes?.flushBehaviorLog?.()?.slice(-500) ?? '' });
+    return r;
+  };
   initModes(shim);
 
   const spawned = new Promise((resolve, reject) => {
@@ -87,6 +103,7 @@ export async function startBody({ host, port, name, version, emit }) {
   bot.on('idle', () => { bot.clearControlStates(); bot.pathfinder.stop(); bot.modes.unPauseAll(); });
   bot.on('health', () => { if (bot.health < (bot._prevHealth ?? 20)) { bot.lastDamageTime = Date.now(); bot.lastDamageTaken = (bot._prevHealth ?? 20) - bot.health; } bot._prevHealth = bot.health; });
   bot.lastDamageTime = 0;
+  reportDamageAndDanger(bot, emit, isHostile, perceive);
 
   // Mindcraft's mode loop: one update at a time, every 300 ms.
   let running = true;
@@ -100,7 +117,46 @@ export async function startBody({ host, port, name, version, emit }) {
   bot.once('end', () => { running = false; });
   bot.emit('idle');
 
-  return { bot, quit: () => { running = false; bot.quit(); } };
+  const runner = createRunner({ bot, actions: shim.actions });
+  return { bot, runner, perceive: () => perceive(bot, isHostile), quit: () => { running = false; bot.quit(); } };
+}
+
+/**
+ * damaged: health went down; hits within 2 s are summed into one event.
+ * danger: a hostile creature came into sight within 16 blocks; each creature once per minute.
+ */
+function reportDamageAndDanger(bot, emit, isHostile, perceive) {
+  let pending = null;
+  let prev = bot.health;
+  bot.on('health', () => {
+    const lost = prev - bot.health;
+    prev = bot.health;
+    if (!(lost > 0)) return;
+    if (!pending) {
+      pending = { amount: 0 };
+      setTimeout(() => {
+        const near = perceive(bot, isHostile, { blocks: false }).entities.filter((e) => e.distance <= 6 && e.kind !== 'object').slice(0, 3).map((e) => e.name);
+        emit('damaged', { amount: Math.round(pending.amount * 10) / 10, health: Math.round(bot.health * 10) / 10, food: bot.food,
+          near, in_water: !!bot.entity?.isInWater, on_fire: !!bot.entity?.onFire, oxygen: bot.oxygenLevel ?? null });
+        pending = null;
+      }, 2000);
+    }
+    pending.amount += lost;
+  });
+  const told = new Map(); // entity id -> when reported
+  const timer = setInterval(() => {
+    if (!bot.entity) return;
+    let seen;
+    try { seen = perceive(bot, isHostile, { blocks: false }).entities.filter((e) => e.hostile && e.distance <= 16); } catch { return; }
+    const now = Date.now();
+    for (const e of seen) {
+      if (now - (told.get(e.id) ?? 0) < 60_000) continue;
+      told.set(e.id, now);
+      emit('danger', { creature: e.name, distance: e.distance, x: e.x, y: e.y, z: e.z });
+    }
+    for (const [id, t] of told) if (now - t > 300_000) told.delete(id);
+  }, 1000);
+  bot.once('end', () => clearInterval(timer));
 }
 
 /** The body never types a slash command (fair play), and says nothing unless the mind asks through say(). */

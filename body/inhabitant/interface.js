@@ -1,23 +1,55 @@
-// The one small interface between mind and body (rule 10).
+// The one small interface between mind and body (rule 10). Described for people in docs/INTERFACE.md.
 //
-// Body -> mind: events, each {type:'event', kind, details, where}
-//   connected, spawned, disconnected, kicked, death, respawned, slept, woke, phantom_seen,
-//   mode_interrupted, reflex_gave_up, blocked_command
-//   and every few seconds {type:'heartbeat', where, health, food, sleeping}.
-// Mind -> body: commands, each {type:'command', id, name, args}; answered by {type:'result', id, ok, value|error}.
-//   Phase 00 has only: 'quit'. Later phases add skills here, never raw Mineflayer access.
+// Mind -> body: requests, each {type:'request', id, name, args}; answered by {type:'reply', id, ok, value|error}.
+//   do_skill {skill, args}  runs one skill and replies when it ends, with a SkillResult. A newer do_skill
+//                           replaces a running one; the old one then ends with reason 'replaced'.
+//   stop {}                 stops the running skill, if any. Reflexes keep working.
+//   perceive {}             replies with a Perception: only what a player in its place could see.
+//   quit {}                 leaves the game; the process exits.
+//
+// Body -> mind: events, each {type:'event', kind, details, where}, and every few seconds
+//   {type:'heartbeat', where, health, food, sleeping, skill}.
 //
 // `where` is {mc_day, mc_time, dimension, x, y, z}, all from what the bot itself can see.
 export const BODY_EVENTS = ['connected', 'spawned', 'disconnected', 'kicked', 'death', 'respawned', 'slept', 'woke',
-  'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command'];
-export const BODY_COMMANDS = ['quit'];
+  'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
+  'damaged', 'danger', 'reflex_started', 'reflex_finished'];
+export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'quit'];
 
-/** @param {any} bot */
+/**
+ * Why a skill did not finish. Always one of these words, never only "failed".
+ * The message beside it says more, in the body's own words.
+ */
+export const FAIL_REASONS = [
+  'unknown_skill',  // no skill by that name
+  'bad_args',       // the arguments are missing or wrong
+  'needs_missing',  // something the skill needs is not there; `missing` lists it
+  'not_found',      // what it looked for is not anywhere it has seen
+  'unreachable',    // it could not get there
+  'no_tool',        // it lacks a tool that can do it
+  'interrupted',    // a reflex took over (danger, drowning, being stuck)
+  'stopped',        // the mind asked it to stop
+  'replaced',       // the mind sent a newer action
+  'timeout',        // it took longer than the skill allows
+  'died',           // it died while doing it
+  'not_finished',   // it ended, but the game does not show the result
+  'error',          // the code threw; the message has the error
+];
+
+/**
+ * @typedef {{mc_day:number|null, mc_time:number|null, dimension:string|null, x:number|null, y:number|null, z:number|null}} Where
+ * @typedef {{ok:boolean, skill:string, args:object, reason?:string, missing?:string[], message:string,
+ *            gained?:Record<string,number>, lost?:Record<string,number>, ms:number, details?:object}} SkillResult
+ */
+
+/** @param {any} bot @returns {Where} */
 export function whereIs(bot) {
   const p = bot?.entity?.position;
+  const t = bot?.time;
+  const known = t && Number.isFinite(t.timeOfDay) && Number.isFinite(t.day); // null until the server first sends the time
   return {
-    mc_day: bot?.time?.day ?? null,
-    mc_time: bot?.time?.timeOfDay ?? null,
+    mc_day: known ? t.day : null,
+    mc_time: known ? t.timeOfDay : null,
     dimension: bot?.game?.dimension ?? null,
     x: p ? round(p.x) : null, y: p ? round(p.y) : null, z: p ? round(p.z) : null,
   };

@@ -1,0 +1,81 @@
+// What the character can perceive right now: only what a player standing in its place could see or feel.
+import { whereIs } from './interface.js';
+
+const AIR = new Set(['air', 'cave_air', 'void_air']);
+export const SEE_BLOCKS = 24;   // blocks: how far it looks for block types
+export const SEE_ENTITIES = 32; // blocks: how far it notices creatures and players
+
+/** @param {any} bot @param {(e:any)=>boolean} isHostile @param {{blocks?:boolean}} [o] blocks:false skips the block scan, which is the slow part */
+export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
+  const me = bot.entity;
+  const head = me.position.offset(0, me.eyeHeight ?? 1.62, 0);
+
+  // Block types around it. findBlocks only returns blocks it can see or has seen (known.js).
+  const blocks = {};
+  const found = !scanBlocks ? [] : bot.findBlocks({ matching: (b) => !!b && !AIR.has(b.name), maxDistance: SEE_BLOCKS, count: 6000 });
+  for (const p of found) {
+    const b = bot.blockAt(p, false);
+    if (!b) continue;
+    const d = Math.round(p.distanceTo(me.position) * 10) / 10;
+    const e = blocks[b.name] ?? (blocks[b.name] = { count: 0, nearest: null });
+    e.count++;
+    if (!e.nearest || d < e.nearest.distance) e.nearest = { x: p.x, y: p.y, z: p.z, distance: d };
+  }
+
+  // Creatures, players and dropped items in its line of sight.
+  const entities = [];
+  for (const e of Object.values(bot.entities)) {
+    if (e === me || !e.position) continue;
+    const d = e.position.distanceTo(me.position);
+    if (d > SEE_ENTITIES || !canSeeEntity(bot, head, e)) continue;
+    const item = e.name === 'item' ? safe(() => e.getDroppedItem()?.name) : undefined;
+    entities.push({
+      id: e.id, kind: e.type, name: e.type === 'player' ? e.username : (item ? `item:${item}` : e.name),
+      hostile: safe(() => isHostile(e)) ?? false,
+      distance: Math.round(d * 10) / 10,
+      x: Math.round(e.position.x), y: Math.round(e.position.y), z: Math.round(e.position.z),
+    });
+  }
+  entities.sort((a, b) => a.distance - b.distance);
+
+  const inventory = {};
+  for (const it of bot.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
+
+  return {
+    where: whereIs(bot),
+    health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
+    is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, sleeping: !!bot.isSleeping,
+    in_water: !!me.isInWater, on_ground: !!me.onGround,
+    roof: roofAbove(bot), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
+    biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,
+    held: bot.heldItem?.name ?? null,
+    armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
+    inventory, empty_slots: bot.inventory.emptySlotCount(),
+    blocks, entities,
+  };
+}
+
+/** The first solid block over its head, within 16 blocks, or null under open sky. */
+function roofAbove(bot) {
+  const p = bot.entity.position.floored();
+  for (let dy = 2; dy <= 16; dy++) {
+    const b = bot.blockAt(p.offset(0, dy, 0), false);
+    if (b && b.boundingBox === 'block' && !b.transparent) return { block: b.name, height: dy };
+  }
+  return null;
+}
+
+/** Whether nothing solid stands between its eyes and the middle or the head of the entity. */
+export function canSeeEntity(bot, head, e) {
+  const h = e.height ?? 1;
+  for (const target of [e.position.offset(0, h * 0.9, 0), e.position.offset(0, h * 0.5, 0)]) {
+    const dir = target.minus(head);
+    const range = dir.norm();
+    if (range < 1) return true;
+    const hit = safe(() => bot.world.raycast(head, dir.normalize(), range, (b, iter) => !!iter.intersect(b.shapes, b.position)));
+    if (!hit) return true;
+  }
+  return false;
+}
+
+function safe(fn) { try { return fn(); } catch { return undefined; } }
