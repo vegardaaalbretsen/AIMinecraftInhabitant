@@ -67,6 +67,13 @@ function movementsFor(bot, protect, scaffold) {
   return m;
 }
 
+/** On a ladder a player who lets go slides down; holding sneak keeps it where it is, as players do. */
+function holdOnLadder(bot) {
+  const at = bot.blockAt(bot.entity.position.floored());
+  const onLadder = at?.name === 'ladder' || bot.blockAt(bot.entity.position.offset(0, 0.5, 0).floored())?.name === 'ladder';
+  bot.setControlState('sneak', !!onLadder);
+}
+
 /** Walk until the spot is within reach, without standing in it. */
 async function approach(bot, pos, protect, scaffold) {
   const eye = () => bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
@@ -74,15 +81,27 @@ async function approach(bot, pos, protect, scaffold) {
   if (eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH - 0.4 && !inside()) return true;
   bot.pathfinder.setMovements(movementsFor(bot, protect, scaffold));
   const goal = new pf.goals.GoalCompositeAll([new pf.goals.GoalNear(pos.x, pos.y, pos.z, 3), new pf.goals.GoalInvert(new pf.goals.GoalNear(pos.x, pos.y, pos.z, 1))]);
+  bot.setControlState('sneak', false);
   const watch = setInterval(() => { if (bot.interrupt_code) bot.pathfinder.stop(); }, 200);
   try { await bot.pathfinder.goto(goal); } catch { /* checked below */ } finally { clearInterval(watch); }
+  holdOnLadder(bot);
   return eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH && !inside();
 }
 
-async function clear(bot, pos) {
+/**
+ * Breaks one block, the builder's own way: within reach by its own movement (which never breaks the design), with
+ * the best tool it carries, and never more than 15 seconds on it. Mindcraft's breakBlockAt walked its own way and
+ * could not get there from a ladder, and tried for ever.
+ */
+async function clear(bot, pos, protect = new Set(), scaffold = null) {
   const b = bot.blockAt(pos);
-  if (!b || isEmpty(b) || b.name === 'bedrock') return true;
-  await skills.breakBlockAt(bot, pos.x, pos.y, pos.z);
+  if (!b || isEmpty(b) || b.name === 'bedrock' || b.hardness == null || b.hardness < 0) return isEmpty(b);
+  if (!(await approach(bot, pos, protect, scaffold))) return false;
+  if (!bot.canDigBlock(bot.blockAt(pos))) return false; // out of reach after all
+  try { await bot.tool?.equipForBlock?.(b, {}); } catch { /* bare hands */ }
+  try {
+    await Promise.race([bot.dig(bot.blockAt(pos), true), new Promise((_, rej) => setTimeout(() => rej(new Error('too slow')), 15_000))]);
+  } catch { try { bot.stopDigging(); } catch { /* not digging */ } }
   return isEmpty(bot.blockAt(pos));
 }
 
@@ -116,7 +135,7 @@ export async function build(bot, a) {
   const placeOne = async (b, reason = b.part) => {
     const pos = new Vec3(b.x, b.y, b.z);
     if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
-    if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos))) return false; stats.cleared++; }
+    if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold))) return false; stats.cleared++; }
     if (!(await approach(bot, pos, protect, scaffold))) return false;
     placing = true;
     try {
@@ -130,7 +149,7 @@ export async function build(bot, a) {
 
   try {
     // 1. the site: clear what stands where the design has blocks or room
-    for (const s of plan.air) { if (stop()) return stats; const p = new Vec3(s.x, s.y, s.z); if (!isEmpty(bot.blockAt(p))) { if (await clear(bot, p)) stats.cleared++; } }
+    for (const s of plan.air) { if (stop()) return stats; const p = new Vec3(s.x, s.y, s.z); if (!isEmpty(bot.blockAt(p))) { if (await clear(bot, p, protect, scaffold)) stats.cleared++; } }
     // 2. the foundation, from the bottom of each hole up
     for (const f of plan.foundation) {
       if (stop()) return stats;
@@ -151,7 +170,7 @@ export async function build(bot, a) {
       if (c.mode === 'replace_top') {
         const g = groundAt(bot, c.x, c.z, c.near_y);
         if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
-        if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z)); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
+        if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z), protect, scaffold); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
         continue;
       }
       const p = cp.get(c);
@@ -160,7 +179,7 @@ export async function build(bot, a) {
         const y = p.ground + 1 + i;
         const cur = bot.blockAt(new Vec3(c.x, y, c.z))?.name;
         if (cur === b) continue;
-        if (!isEmpty(bot.blockAt(new Vec3(c.x, y, c.z)))) await clear(bot, new Vec3(c.x, y, c.z)); // a gate where a post must go, or the like
+        if (!isEmpty(bot.blockAt(new Vec3(c.x, y, c.z)))) await clear(bot, new Vec3(c.x, y, c.z), protect, scaffold); // a gate where a post must go, or the like
         await placeOne({ x: c.x, y, z: c.z, block: b, props: b === c.block ? (c.props ?? {}) : {}, part: i === p.stack.length - 1 ? c.part : `${c.part}, raised where the ground drops` });
       }
     }
@@ -175,16 +194,17 @@ export async function build(bot, a) {
       const extra = [...scaffolds].map((k) => k.split(',').map(Number)).filter(([x, y, z]) => SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name) && !want.has(`${x},${y},${z}`));
       stats.rounds = round;
       if (!wrong.length && !inWay.length && !extra.length) break;
-      for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z)); }
+      for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z), protect, scaffold); }
       for (const b of wrong) {
         if (stop()) return stats;
-        if (b.auto) { const lower = plan.blocks.find((x) => x.block === b.block && !x.auto && x.x === b.x && x.z === b.z && x.y === b.y - 1); if (lower) { await clear(bot, new Vec3(lower.x, lower.y, lower.z)); if (await placeOne(lower, `${lower.part} (repaired)`)) stats.repaired++; } continue; }
+        if (b.auto) { const lower = plan.blocks.find((x) => x.block === b.block && !x.auto && x.x === b.x && x.z === b.z && x.y === b.y - 1); if (lower) { await clear(bot, new Vec3(lower.x, lower.y, lower.z), protect, scaffold); if (await placeOne(lower, `${lower.part} (repaired)`)) stats.repaired++; } continue; }
         if (await placeOne(b, `${b.part} (repaired)`)) stats.repaired++;
       }
       // scaffolding comes down from the top
-      for (const [x, y, z] of extra.sort((p, q) => q[1] - p[1])) { if (stop()) return stats; if (await clear(bot, new Vec3(x, y, z))) scaffolds.delete(`${x},${y},${z}`); }
+      for (const [x, y, z] of extra.sort((p, q) => q[1] - p[1])) { if (stop()) return stats; if (await clear(bot, new Vec3(x, y, z), protect, scaffold)) scaffolds.delete(`${x},${y},${z}`); }
     }
   } finally {
+    bot.setControlState('sneak', false);
     bot.removeListener('blockPlaced', onPlaced);
     for (const it of designItems) reserved.delete(it);
   }

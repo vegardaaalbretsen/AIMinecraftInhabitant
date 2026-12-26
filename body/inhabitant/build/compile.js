@@ -220,7 +220,11 @@ function building(d, fr, put, air, out) {
       .filter(([x, z]) => !perimeter.has(k2(x, z)) && perimeter.has(k2(x, z + 1)) && !windowCells.has(k2(x, z + 1)) && !doors.some((dr) => Math.abs(dr.x - x) + Math.abs(dr.z - z) <= 1))
       .sort((a, b) => Math.abs(a[0] - cx) - Math.abs(b[0] - cx) || a[0] - b[0])[0];
     if (!spot) out.questions.push('There is no place for a ladder on the inside of the back wall (keep one wall cell there without a window). Where should the way up go?');
-    else for (let y = 1; y <= topY; y++) put(spot[0], y, spot[1], 'ladder', y >= wallTop + 1 ? 'the ladder up onto the roof' : 'the ladder between the floors', 'openings', { facing: fr.dir(0, -1) });
+    else {
+      for (let y = 1; y <= topY; y++) put(spot[0], y, spot[1], 'ladder', y >= wallTop + 1 ? 'the ladder up onto the roof' : 'the ladder between the floors', 'openings', { facing: fr.dir(0, -1) });
+      // a ladder hangs on a full block: at roof height the block behind it is wall, not roof
+      if (topY > wallTop) put(spot[0], topY, spot[1] + 1, m.walls, 'the wall the top of the ladder hangs on', 'walls');
+    }
   }
 
   // decoration
