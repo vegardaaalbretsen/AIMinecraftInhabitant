@@ -1,48 +1,29 @@
 {
-  "started": "2026-12-26T20:48:13.268Z",
+  "started": "2026-12-26T21:10:51.683Z",
   "tries": 2,
   "skills": {
-    "rename": {
+    "dye_wool": {
       "ok": 2,
       "tries": [
         {
           "ok": true,
           "reason": null,
-          "ms": 2168
+          "ms": 114
         },
         {
           "ok": true,
           "reason": null,
-          "ms": 2225
+          "ms": 109
         }
       ],
       "interrupted": {
         "reason": "finished before the stop",
-        "lost": {},
-        "frames": 0,
-        "frame_holds": null,
-        "dropped": 0,
-        "sign_placed": false,
-        "client_agrees": true
-      }
-    },
-    "display": {
-      "ok": 2,
-      "tries": [
-        {
-          "ok": true,
-          "reason": null,
-          "ms": 1994
+        "lost": {
+          "white_wool": 1,
+          "red_dye": 1
         },
-        {
-          "ok": true,
-          "reason": null,
-          "ms": 1958
-        }
-      ],
-      "interrupted": {
-        "reason": "stopped",
-        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
         "frames": 0,
         "frame_holds": null,
         "dropped": 0,
@@ -51,5 +32,5 @@
       }
     }
   },
-  "finished": "2026-12-26T20:48:42.174Z"
+  "finished": "2026-12-26T21:11:04.676Z"
 }

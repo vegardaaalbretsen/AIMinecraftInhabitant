@@ -71,6 +71,33 @@ The mind adds one more, `body_gone`, when the body process ends in the middle of
 | `flee {distance?}` | `avoidEnemies` | No hostile creature is in sight within 12 blocks |
 | `look_around {}` | (ours) | Always. It turns full circle, so it sees what is on every side. |
 
+Added in phase 02a. None is tied to a trait or a mood; the Planner just has more choices.
+
+| Skill | Built on | Finished when |
+| --- | --- | --- |
+| `rename {item, name}` | `bot.openAnvil`, `anvil.rename`. Needs an anvil it has seen and the experience levels | It carries that item with that name |
+| `write_sign {x, y, z, text}` | Places a sign it carries, or opens one standing there, then `bot.updateSign`. Up to 4 lines of 15 characters | The sign there shows that text |
+| `display {item, x, y, z}` | Hangs a frame it carries on the side of the wall block nearest to it (or uses an empty one there), then puts the item in | A frame on that block holds the item |
+| `take_down {x, y, z}` | Hits the frame at that spot, picks the item up | The frame is empty and it carries more |
+| `name_animal {animal, name, called?}` | Uses a name tag that already carries the name (`rename` one first) | An animal of that kind with that name is in sight |
+| `leash`, `unleash {animal, called?}` | Uses a lead on the animal, or on the animal or its post | It holds the lead / nobody does |
+| `tie {x, y, z}` | Uses the fence post while leading animals | Each one it led is tied to a post |
+| `bring {animal, called?, x, y, z}` | Leashes it, walks there, waits for it, lets go | The animal is free within 4 blocks of the spot |
+| `feed {animal, called?, food?}`, `breed {animal, food?}` | Food from the hand; without food named, food that animal eats | It carries less of the food / a new young one is in sight |
+| `shear {called?}`, `dye_animal {dye, called?}` | Shears or a dye on a sheep | It carries more wool / the sheep has that colour |
+| `give {player, item, count?}` | Mindcraft's `giveToPlayer` | It carries fewer, and that player picked them up |
+| `lead {player, x, y, z}` | Walks ahead; stops and looks back when they are more than 6 blocks behind; gives up (`wandered_off`) after 30 s beyond 24 | It is at the spot and they are within 6 blocks |
+| `look_in {x, y, z}` | Opens a chest or barrel it has seen and closes it again | It saw inside |
+
+Dyeing blocks (wool, carpet, glass, terracotta, concrete powder) uses `craft`. The name tag recipe comes from the world's datapack (`server/datapack`), and the body learns it from the same file.
+
+### Events added in phase 02a
+
+- `received {from, item, count}`: it picked up something a player just threw to it.
+- `container_seen {block, x, y, z, when, contents}`: what a chest held when it opened (`when: 'opened'`) and when it closed. The mind compares the last close with the next open, so what it takes itself is not a loss.
+
+The mind logs `loss_noticed {what, …, missing}` (`mind/possessions.js`) when a chest holds less than when it last closed it, a frame it saw holding something is empty, different or gone, or a named animal has not been in sight from its spot for a minute.
+
 ## Fair play: only what it has seen
 
 All block searches in Mindcraft go through `bot.findBlocks`. `body/inhabitant/known.js` wraps it, so a block only matches if the bot can see it now or saw it there before. Air is exempt, because looking for free space reveals nothing.
@@ -90,3 +117,5 @@ All block searches in Mindcraft go through `bot.findBlocks`. `body/inhabitant/kn
 - `held`, `armor`, `inventory`, `empty_slots`
 - `blocks`: each block kind it knows within 24 blocks, with a count and the nearest one
 - `entities`: creatures, players and dropped items in its line of sight within 32 blocks, nearest first, each marked `hostile` or not
+  - with `called` for a name tag, `young`, `wool` (its colour, or `sheared`), `lead` (on its lead, tied to a post), and for item frames what they hold (`holds`)
+- `signs`: the text of signs it can read, within 16 blocks
