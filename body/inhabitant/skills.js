@@ -72,6 +72,24 @@ export const SKILLS = {
       return drops.reduce((s, d) => s + (now[d] ?? 0) - (before[d] ?? 0), 0) >= (a.count ?? 1);
     },
   },
+  dig: {
+    description: 'Break the one block at x y z, with the best tool it carries. For shaping: a stair, a room, a doorway.',
+    args: { x: 'number', y: 'number', z: 'number' },
+    timeout_s: 60,
+    needs: (bot, a) => {
+      const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
+      if (!b) return [`the block at ${a.x} ${a.y} ${a.z} to be loaded`];
+      if (['air', 'cave_air', 'void_air', 'water', 'lava'].includes(b.name)) return [`a block at ${a.x} ${a.y} ${a.z} (it is ${b.name})`];
+      if (!bot.inhabitant?.known?.(b)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
+      if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
+      return [];
+    },
+    run: (bot, a) => skills.breakBlockAt(bot, a.x, a.y, a.z),
+    done: (bot, a) => {
+      const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
+      return !!b && (b.boundingBox === 'empty' || ['air', 'cave_air'].includes(b.name));
+    },
+  },
   craft: {
     description: 'Craft an item from what it carries, at a crafting table if the recipe needs one.',
     args: { item: 'string', count: 'number?' },

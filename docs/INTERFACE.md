@@ -58,6 +58,7 @@ The mind adds one more, `body_gone`, when the body process ends in the middle of
 | --- | --- | --- |
 | `go_to {x, y, z, distance?}` | `goToPosition` | It stands within `distance` of the place |
 | `collect {block, count?}` | `collectBlock` | It carries `count` more of what the block drops |
+| `dig {x, y, z}` | `breakBlockAt` | The spot is empty. Only a block it has seen. |
 | `craft {item, count?}` | `craftRecipe` | It carries more of the item |
 | `smelt {item, count?}` | `smeltItem` | It carries `count` fewer of the input |
 | `place {block, x, y, z}` | `placeBlock` (never cheat mode) | That block is at that spot |
