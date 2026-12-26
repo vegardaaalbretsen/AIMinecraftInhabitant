@@ -14,7 +14,7 @@
 // `where` is {mc_day, mc_time, dimension, x, y, z}, all from what the bot itself can see.
 export const BODY_EVENTS = ['connected', 'spawned', 'disconnected', 'kicked', 'death', 'respawned', 'slept', 'woke',
   'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
-  'damaged', 'danger', 'reflex_started', 'reflex_finished'];
+  'damaged', 'danger', 'reflex_started', 'reflex_finished', 'received', 'container_seen'];
 export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'skills', 'quit'];
 
 /**
@@ -34,6 +34,7 @@ export const FAIL_REASONS = [
   'timeout',        // it took longer than the skill allows
   'died',           // it died while doing it
   'not_finished',   // it ended, but the game does not show the result
+  'wandered_off',   // the player it was leading went away and did not come back
   'error',          // the code threw; the message has the error
 ];
 

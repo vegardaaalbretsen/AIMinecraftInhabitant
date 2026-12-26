@@ -6,7 +6,8 @@ import { SKILLS, checkArgs, inv } from './skills.js';
 export function reasonFromMessage(msg) {
   const m = String(msg ?? '');
   if (/right tools?|need a .*pickaxe|cannot harvest|can't harvest/i.test(m)) return 'no_tool';
-  if (/no path|cannot reach|could not reach|can't reach|unreachable|took to long|too far|stuck|path/i.test(m)) return 'unreachable';
+  if (/wandered off/i.test(m)) return 'wandered_off';
+  if (/no path|cannot reach|could not reach|can.t reach|unreachable|took to long|too far|stuck/i.test(m)) return 'unreachable'; // not "Found a path", which says it went
   if (/could not find|no .* nearby|not find|none found|nothing to/i.test(m)) return 'not_found';
   if (/do not have|don't have|not enough|missing/i.test(m)) return 'needs_missing';
   return 'not_finished';
@@ -61,13 +62,19 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     const base = { message: String(r.message ?? '').replace(/^Action output:\n/, '').slice(-1500), ...change, details: details && typeof details === 'object' ? details : undefined };
 
     if (me.died) return result(false, { ...base, reason: 'died' });
+    // The game decides (rule 5): a skill stopped, cut off or timed out just after the work was done has finished.
+    let finished = false; let checkError = null;
+    try { finished = !!skill.done(bot, args, before); } catch (e) { checkError = e; }
+    if (finished) return result(true, base);
     if (me.endedBy) return result(false, { ...base, reason: me.endedBy });
     if (r.timedout) return result(false, { ...base, reason: 'timeout' });
     if (r.interrupted) return result(false, { ...base, reason: 'interrupted', details: { ...(base.details ?? {}), by: actions.currentActionLabel || bot.inhabitant?.lastReflex || null } });
-    if (!r.success) return result(false, { ...base, reason: 'error' });
-    let finished = false;
-    try { finished = !!skill.done(bot, args, before); } catch (e) { return result(false, { ...base, reason: 'error', message: `finish check threw: ${e.message}` }); }
-    if (finished) return result(true, base);
+    if (!r.success) {
+      // a skill that throws may say why in words the reasons know (`wandered off`, `no path`)
+      const why = reasonFromMessage(base.message);
+      return result(false, { ...base, reason: why === 'not_finished' ? 'error' : why });
+    }
+    if (checkError) return result(false, { ...base, reason: 'error', message: `finish check threw: ${checkError.message}` });
     return result(false, { ...base, reason: reasonFromMessage(base.message) });
   }
 

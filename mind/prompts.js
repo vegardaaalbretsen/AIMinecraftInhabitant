@@ -127,7 +127,8 @@ export function formatPerception(p, home) {
   const w = p.where ?? {};
   const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
     .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
-  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}`);
   return [
     `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${p.is_day ? 'day' : 'night'})${p.raining ? ', raining' : ''}.`,
@@ -136,7 +137,8 @@ export function formatPerception(p, home) {
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
-    `Creatures and players in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
+    `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
+    ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].join('\n');
 }
 

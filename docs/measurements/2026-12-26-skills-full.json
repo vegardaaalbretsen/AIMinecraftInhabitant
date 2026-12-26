@@ -1,0 +1,1172 @@
+{
+  "started": "2026-12-26T21:34:19.990Z",
+  "tries": 10,
+  "skills": {
+    "rename": {
+      "ok": 6,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2488
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2458
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2528
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2423
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2470
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2437
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 2484,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 10, 150, 10.\n"
+        },
+        {
+          "ok": false,
+          "reason": "needs_missing",
+          "missing": [
+            "an anvil it has seen nearby"
+          ],
+          "ms": 80,
+          "message": "Missing: an anvil it has seen nearby."
+        },
+        {
+          "ok": false,
+          "reason": "needs_missing",
+          "missing": [
+            "an anvil it has seen nearby"
+          ],
+          "ms": 68,
+          "message": "Missing: an anvil it has seen nearby."
+        },
+        {
+          "ok": false,
+          "reason": "needs_missing",
+          "missing": [
+            "an anvil it has seen nearby"
+          ],
+          "ms": 81,
+          "message": "Missing: an anvil it has seen nearby."
+        }
+      ],
+      "interrupted": {
+        "reason": "needs_missing",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "write_sign": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1260
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 875
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1378
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 833
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1081
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 769
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1070
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 924
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1126
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 786
+        }
+      ],
+      "interrupted": {
+        "reason": "finished before the stop",
+        "lost": {
+          "oak_sign": 1
+        },
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": true,
+        "client_agrees": true
+      }
+    },
+    "display": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1921
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1928
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1902
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1897
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1947
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1957
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1944
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1912
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1953
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1942
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "name_animal": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1572
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1517
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1452
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1538
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1516
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1525
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1494
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1495
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1528
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1511
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "leash": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1329
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1474
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1461
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1467
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1464
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1523
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1510
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1483
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1468
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1477
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 1,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "tie": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 964
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 976
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 931
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 920
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 926
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 917
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 915
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 903
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 926
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 920
+        }
+      ],
+      "interrupted": {
+        "reason": "finished before the stop",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "unleash": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 930
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 945
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1975
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 925
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1717
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1664
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1632
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1420
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1649
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1709
+        }
+      ],
+      "interrupted": {
+        "reason": "finished before the stop",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "bring": {
+      "ok": 4,
+      "tries": [
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11655,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11745,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 11027
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 11079
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11738,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 11118
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11695,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11153,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 11757
+        },
+        {
+          "ok": false,
+          "reason": "not_finished",
+          "ms": 11647,
+          "message": "Found a path that breaks no blocks.\nYou have reached at 16, 150, 20.\nFound a path that breaks no blocks.\nYou have reached at 30, 150, 20.\nFound a path that breaks no blocks.\nPicked up 1 items.\n"
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 1,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "feed": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 963
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 985
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1044
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 996
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 962
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1015
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 999
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1015
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1004
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1018
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "breed": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4144
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4114
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4092
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4111
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3944
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4094
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3976
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4132
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3977
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4040
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 3,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "shear": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1838
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2509
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2521
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1788
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1815
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1822
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1834
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1814
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2335
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2477
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "dye_animal": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1440
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1480
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1531
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1450
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1459
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1544
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1505
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1495
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1533
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1482
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "give": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4039
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4011
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4006
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4019
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4025
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4014
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3956
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3980
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4017
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 4022
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "lead": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3724
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 8590
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3754
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 9348
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3484
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 8574
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3732
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 9838
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 3721
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 9301
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "dye_wool": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 270
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 112
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 124
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 120
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 116
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 118
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 116
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 111
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 127
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 115
+        }
+      ],
+      "interrupted": {
+        "reason": "finished before the stop",
+        "lost": {
+          "white_wool": 1,
+          "red_dye": 1
+        },
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "dye_glass": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 583
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 594
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 531
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 532
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 533
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 528
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1088
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 891
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 767
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 330
+        }
+      ],
+      "interrupted": {
+        "reason": "finished before the stop",
+        "lost": {
+          "glass": 8,
+          "blue_dye": 1
+        },
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 0,
+        "frame_holds": null,
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "take_down": {
+      "ok": 10,
+      "tries": [
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1865
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2037
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2064
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2106
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1515
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1591
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2130
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1590
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 1560
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "ms": 2055
+        }
+      ],
+      "interrupted": {
+        "reason": "stopped",
+        "lost": {},
+        "on_lead": 0,
+        "fed": 0,
+        "frames": 1,
+        "frame_holds": "diamond",
+        "dropped": 0,
+        "sign_placed": false,
+        "client_agrees": true
+      }
+    },
+    "loss": {
+      "chest": 10,
+      "display": 10,
+      "animal": 10,
+      "look_in": 10,
+      "tries": 10,
+      "notes": []
+    },
+    "received": {
+      "ok": 5,
+      "tries": 10
+    }
+  },
+  "lead_wandered_off": {
+    "reason": "wandered_off",
+    "ms": 32525
+  },
+  "finished": "2026-12-26T21:50:50.455Z"
+}

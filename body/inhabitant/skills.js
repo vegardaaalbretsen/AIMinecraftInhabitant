@@ -14,21 +14,11 @@ import { isHostile } from '../src/agent/library/mobs.js';
 import { perceive } from './perceive.js';
 import Vec3 from 'vec3';
 
-const NIGHT_FROM = 12542; // a player can sleep from this time of day ...
-const NIGHT_TO = 23459;   // ... until this one, or in a thunderstorm
-
-const inv = (bot) => { const c = {}; for (const it of bot.inventory.items()) c[it.name] = (c[it.name] ?? 0) + it.count; return c; };
-const has = (bot, name, n = 1) => (inv(bot)[name] ?? 0) >= n;
-const dist = (bot, p) => bot.entity.position.distanceTo(p);
-const near = (bot, names, range) => {
-  const list = Array.isArray(names) ? names : [names];
-  const pos = bot.findBlocks({ matching: (b) => !!b && list.some((n) => (n.endsWith('*') ? b.name.endsWith(n.slice(0, -1)) : b.name === n)), maxDistance: range, count: 1 });
-  return pos.length ? bot.blockAt(pos[0]) : null;
-};
-const hostilesSeen = (bot, range) => perceive(bot, isHostile, { blocks: false }).entities.filter((e) => e.hostile && e.distance <= range);
-const isNight = (bot) => { const t = bot.time?.timeOfDay ?? 0; return (t >= NIGHT_FROM && t <= NIGHT_TO) || bot.thunderState > 0; };
-const item = (name) => mc.getItemId(name) != null;
-const block = (name) => mc.getBlockId(name) != null;
+import { inv, has, dist, near, hostilesSeen, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
+import { EXPRESSIVE } from './expressive.js';
+import { ANIMALS } from './animals.js';
+import { SOCIAL } from './social.js';
+import { CONTAINER_SKILLS } from './containers.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -230,6 +220,10 @@ export const SKILLS = {
     },
     done: () => true,
   },
+  ...EXPRESSIVE,
+  ...ANIMALS,
+  ...SOCIAL,
+  ...CONTAINER_SKILLS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */

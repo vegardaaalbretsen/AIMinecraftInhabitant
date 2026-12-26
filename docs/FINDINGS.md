@@ -74,3 +74,15 @@ From NTNU's page, with its model table dated 23 October 2026.
 - A sleeping percentage above 100 means that no number of sleepers can skip the night.
 - With `mob_griefing` off, creepers do not destroy blocks, mobs do not pick up items, and villagers do not farm. Sheep still regrow their wool.
 - Paper's anti-xray in mode 1 hides only ore that is fully enclosed. Ore open to a cave stays visible, and ore above the height limit is not hidden.
+
+## Found in phase 02a (26 December 2026, in the `skills` world)
+
+- **Leashes.** Mineflayer reads the leash packet (`attach_entity`) as if the animal rode the holder. In 1.21.11 a lead coming off is sent as holder `0`, not `-1`. `body/inhabitant/animals.js` reads the packet itself.
+- **Recipes with choices.** minecraft-data keeps only the first choice of an ingredient list: red wool reads "red_dye and black_wool", though the game takes any wool. Wool, carpet and beds are fixed in `body/inhabitant/recipes.js`. Other recipes with choices may have the same problem.
+- **Custom recipes.** Mineflayer and Mindcraft only know recipes from minecraft-data. A datapack recipe must also be added there, or the bot can never craft it.
+- **Signs.** The server accepts sign text only while the sign's editor is open for that player: just after placing it, or after a click (`signOpen` event). Then `bot.updateSign` works.
+- **Item frames.** `bot.placeEntity` cannot hang frames ("Unimplemented"). `bot.activateBlock(wall, face)` with a frame in hand does. The frame's item is metadata key `item`.
+- **Windows.** When the bot closes a window itself, Mineflayer emits `windowClose` on the bot, not `close` on the window.
+- **Waiting looks like being stuck.** Mindcraft's `unstuck` reflex fires after 20 s without moving while an action runs. A skill that waits on purpose pauses only that mode while it waits.
+- **Mob griefing.** With it off, sheep cannot eat grass, so their wool never grows back. Paper has no setting for creeper damage alone; our plugin `server/plugin` clears the blocks from creeper explosions.
+- **Datapack format** for 1.21.11 is 94.1 (`version.json` in the server jar); `pack.mcmeta` uses `min_format`/`max_format`.

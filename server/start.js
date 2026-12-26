@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { loadConfig, lifeConfig } from '../config/load.js';
 import * as paper from './paper.js';
+import { ensurePlugin } from './plugin/build.js';
+import { installDatapack } from './datapack.js';
 
 const config = loadConfig();
 const life = lifeConfig(config, process.argv[2] || 'test');
@@ -20,6 +22,9 @@ if (!paper.eulaAccepted(life)) {
   process.exit(2);
 }
 paper.writeProperties(server, life);
+installDatapack(life);
+const plugin = ensurePlugin(server, life);
+if (plugin === 'built') console.log('[setup] Built the InhabitantRules plugin (creepers break no blocks).');
 
 async function runOnce() {
   const { child, ready } = paper.launch(server, life, jar);
@@ -37,8 +42,11 @@ let child = await runOnce();
 // What the human types in this window goes to the server console, like `op <name>`.
 process.stdin.on('data', (d) => { try { child.stdin.write(d); } catch { /* server is restarting */ } });
 // On the first start Paper writes its own config. Set anti-xray, and restart if it changed.
-if (existsSync(paper.paperWorldDefaults(life)) && paper.applyAntiXray(server, life)) {
-  console.log('[setup] Anti-xray settings changed; restarting so Paper loads them.');
+// On the first start Paper also unpacks the libraries the plugin is built against.
+const pluginLate = plugin === 'no_libraries' && ensurePlugin(server, life) === 'built';
+if (pluginLate) console.log('[setup] Built the InhabitantRules plugin (creepers break no blocks).');
+if ((existsSync(paper.paperWorldDefaults(life)) && paper.applyAntiXray(server, life)) || pluginLate) {
+  console.log('[setup] Settings or plugins changed; restarting so Paper loads them.');
   await stopChild(child);
   child = await runOnce();
 }

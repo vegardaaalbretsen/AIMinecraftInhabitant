@@ -4,3 +4,4 @@ worlds/
 data/
 *.log
 server/runtime/
+server/plugin/build/

@@ -23,7 +23,9 @@ test('the configured server only listens on this computer and keeps the plan set
   assert.equal(p['allow-flight'], 'true');
   assert.equal(p['pause-when-empty-seconds'], '60');
   assert.equal(config.server.gamerules.players_sleeping_percentage, '101');
-  assert.equal(config.server.gamerules.mob_griefing, 'false');
+  // Mob griefing stays on (sheep regrow wool); our own plugin keeps creepers from breaking blocks instead.
+  assert.equal(config.server.gamerules.mob_griefing, 'true');
+  assert.match(readFileSync(new URL('./plugin/src/no/cogito/inhabitant/WorldRules.java', import.meta.url), 'utf8'), /instanceof Creeper\) event\.blockList\(\)\.clear\(\)/);
   assert.equal(config.server.anti_xray['engine-mode'], 1);
   assert.ok(config.server.anti_xray['max-block-height'] > 64);
 });
@@ -69,4 +71,14 @@ test('a guest life joins its host world\'s server and keeps its own data', async
   assert.equal(path.basename(g.dir), 'home');
   assert.equal(path.basename(g.dataDir), 'guest');
   assert.throws(() => lifeConfig({ lives: { a: { world: 'b' }, b: { world: 'a' } } }, 'a'));
+});
+
+test('the datapack is valid for 1.21.11 and holds the name tag recipe', async () => {
+  const { DATAPACK, datapackRecipes, installDatapack } = await import('./datapack.js');
+  const meta = JSON.parse(readFileSync(path.join(DATAPACK, 'pack.mcmeta'), 'utf8'));
+  assert.deepEqual(meta.pack.min_format, [94, 1]); // data pack version of 1.21.11 (version.json in the server jar)
+  assert.deepEqual(datapackRecipes().map((r) => r.result.id), ['minecraft:name_tag']);
+  const dir = mkdtempSync(path.join(tmpdir(), 'dp-'));
+  const target = installDatapack({ dir });
+  assert.ok(readFileSync(path.join(target, 'data', 'inhabitant', 'recipe', 'name_tag.json'), 'utf8').includes('name_tag'));
 });
