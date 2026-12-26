@@ -1,0 +1,277 @@
+{
+  "date": "2026-12-26T14:43:02.785Z",
+  "offered": [
+    "Cloudflare/clef-flash",
+    "Inferact/GLM-5.3-NVFP4",
+    "Inferact/GLM-5.3-NVFP4-instant",
+    "NbAiLab/borealis-27b",
+    "NorwAI/NorwAI-Magistral-24B-reasoning",
+    "Qwen/Qwen3-Embedding-8B",
+    "Qwen/Qwen3.8-27B-FP8",
+    "Qwen/Qwen3.8-27B-FP8-instant",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "deepseek-ai/DeepSeek-V4.1-Flash-1214-instant",
+    "intfloat/multilingual-e5-large-instruct",
+    "mistralai/Mistral-Medium-3.5-128B",
+    "mistralai/Mistral-Medium-3.5-128B-instant",
+    "moonshotai/Kimi-K2.6",
+    "moonshotai/Kimi-K2.6-instant",
+    "norallm/normistral-11b-thinking",
+    "openai/gpt-oss-120b",
+    "zai-org/GLM-5.3-Flash",
+    "zai-org/GLM-5.3-Flash-instant",
+    "zai-org/GLM-OCR"
+  ],
+  "config": {
+    "candidates": [
+      "Inferact/GLM-5.3-NVFP4",
+      "zai-org/GLM-5.3-Flash",
+      "Qwen/Qwen3.8-27B-FP8",
+      "moonshotai/Kimi-K2.6"
+    ],
+    "embedding_candidates": [
+      "Qwen/Qwen3-Embedding-8B"
+    ],
+    "also_measure_instant_variants": true,
+    "rounds_single": 5,
+    "rounds_parallel": 2,
+    "parallel": 8,
+    "max_tokens": 4000
+  },
+  "results": [
+    {
+      "model": "Inferact/GLM-5.3-NVFP4",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 116,
+        "answer_median_ms": 2086,
+        "total_median_ms": 3242,
+        "total_p90_ms": 4429,
+        "reasoning_chars_median": 638,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 251,
+        "answer_median_ms": 2533,
+        "total_median_ms": 3540,
+        "total_p90_ms": 4474,
+        "reasoning_chars_median": 602,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "Inferact/GLM-5.3-NVFP4-instant",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 117,
+        "answer_median_ms": 2030,
+        "total_median_ms": 2885,
+        "total_p90_ms": 8311,
+        "reasoning_chars_median": 520,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 262,
+        "answer_median_ms": 2615,
+        "total_median_ms": 3636,
+        "total_p90_ms": 4576,
+        "reasoning_chars_median": 641,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "zai-org/GLM-5.3-Flash",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 96,
+        "answer_median_ms": 7,
+        "total_median_ms": 257,
+        "total_p90_ms": 394,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 303,
+        "answer_median_ms": 62,
+        "total_median_ms": 610,
+        "total_p90_ms": 735,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "zai-org/GLM-5.3-Flash-instant",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 85,
+        "answer_median_ms": 133,
+        "total_median_ms": 376,
+        "total_p90_ms": 423,
+        "reasoning_chars_median": 152,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 254,
+        "answer_median_ms": 232,
+        "total_median_ms": 715,
+        "total_p90_ms": 771,
+        "reasoning_chars_median": 150,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "Qwen/Qwen3.8-27B-FP8",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 119,
+        "answer_median_ms": 840,
+        "total_median_ms": 1226,
+        "total_p90_ms": 1600,
+        "reasoning_chars_median": 488,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 257,
+        "answer_median_ms": 935,
+        "total_median_ms": 1543,
+        "total_p90_ms": 2356,
+        "reasoning_chars_median": 497,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "Qwen/Qwen3.8-27B-FP8-instant",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 112,
+        "answer_median_ms": 0,
+        "total_median_ms": 611,
+        "total_p90_ms": 714,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 300,
+        "answer_median_ms": 0,
+        "total_median_ms": 964,
+        "total_p90_ms": 1137,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "moonshotai/Kimi-K2.6",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 139,
+        "answer_median_ms": 4473,
+        "total_median_ms": 4900,
+        "total_p90_ms": 5780,
+        "reasoning_chars_median": 2207,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 258,
+        "answer_median_ms": 5802,
+        "total_median_ms": 6810,
+        "total_p90_ms": 8703,
+        "reasoning_chars_median": 1758,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "moonshotai/Kimi-K2.6-instant",
+      "kind": "chat",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": 156,
+        "answer_median_ms": 0,
+        "total_median_ms": 588,
+        "total_p90_ms": 815,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": 243,
+        "answer_median_ms": 0,
+        "total_median_ms": 928,
+        "total_p90_ms": 1084,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      }
+    },
+    {
+      "model": "Qwen/Qwen3-Embedding-8B",
+      "kind": "embed",
+      "single": {
+        "calls": 5,
+        "errors": 0,
+        "valid": 5,
+        "first_median_ms": null,
+        "answer_median_ms": null,
+        "total_median_ms": 135,
+        "total_p90_ms": 170,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      },
+      "parallel": {
+        "calls": 16,
+        "errors": 0,
+        "valid": 16,
+        "first_median_ms": null,
+        "answer_median_ms": null,
+        "total_median_ms": 214,
+        "total_p90_ms": 264,
+        "reasoning_chars_median": 0,
+        "errors_seen": []
+      }
+    }
+  ]
+}

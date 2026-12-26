@@ -6,6 +6,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 26 Dec 2026 | Talker uses `Qwen/Qwen3.8-27B-FP8-instant`; the other roles keep the plan's models | Measured: it never reasons and answers in 0.6 s. See `docs/measurements/2026-12-26-models.md` |
 | 26 Dec 2026 | The event log uses Node's built-in `node:sqlite`, with append-only enforced by triggers | No native package to build; Node 22.14 prints an experimental warning, which the scripts hide. Switch to `better-sqlite3` if it breaks |
 | 26 Dec 2026 | Phase 00 tests use throwaway worlds `test`, `test2`, `test3` and bot names `Probe`, `Probe2`, `Probe3` | A character's first world and name are part of its life and must not be used for testing |
 | 26 Dec 2026 | `minecraft-data` is 3.120.0, not the 3.97.0 its patch names | 3.97.0 has no 1.21.11 data, and Mineflayer 4.39.0 needs 3.114.0 or newer. The patch only touches 1.21.6 and applies cleanly |

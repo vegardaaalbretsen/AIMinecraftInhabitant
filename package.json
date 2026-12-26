@@ -12,7 +12,9 @@
     "life": "node --disable-warning=ExperimentalWarning mind/life.js",
     "status": "node --disable-warning=ExperimentalWarning tools/status.js",
     "stop": "node --disable-warning=ExperimentalWarning tools/stop.js",
-    "measure": "node --disable-warning=ExperimentalWarning tools/measure.js"
+    "measure": "node --disable-warning=ExperimentalWarning tools/measure.js",
+    "test:clock": "node --disable-warning=ExperimentalWarning tools/clock-test.js",
+    "capacity": "node tools/capacity.js"
   },
   "dependencies": {
     "yaml": "2.9.1"
