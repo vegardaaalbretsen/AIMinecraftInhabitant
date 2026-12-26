@@ -1,0 +1,6 @@
+.env
+node_modules/
+worlds/
+data/
+*.log
+server/runtime/
