@@ -16,9 +16,10 @@ Update this before you stop, so the next session can continue without asking.
   - Capacity with one life: the server uses 1968 MB and 1.8 % of the processor, the body 151 MB and 0.2 %, the supervisor 41 MB. Only 1.3 GB of 15.7 GB was free, because Chrome, VS Code and Slack use about 5 GB.
 - Not done:
   - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
-  - The 24-hour test, the five-minute server stop, and the human's visit.
+  - The 24-hour test (started 16:00 UTC on 26 Dec in the human's own terminals) and the five-minute server stop.
+  - Done since: the human visited Probe in the game.
   - The `connected` and `spawned` events have no game time.
-- Running in the background: nothing.
+- Running in the background: the `test` server and life, in the human's own terminals (24-hour test).
 - Next step: once the human accepts the two EULAs, start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`. Then the human runs the 24-hour test.
 
 ## Phases
