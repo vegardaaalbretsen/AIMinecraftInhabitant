@@ -5,6 +5,7 @@
 // or place something reveals nothing.
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 const MAX_REMEMBERED = 200_000;
+const REACH = 4.5; // blocks, as far as a survival player can reach
 
 /** @param {any} bot */
 export function installKnown(bot) {
@@ -32,6 +33,9 @@ export function installKnown(bot) {
     const key = `${block.position.x},${block.position.y},${block.position.z}`;
     if (seen.get(key) === block.name) return true;
     if (!bot.entity || !exposed(block)) return false;
+    // Within arm's reach, a player can turn to see any open side of a block. The ray below aims only at the centre.
+    const eye = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
+    if (eye.distanceTo(block.position.offset(0.5, 0.5, 0.5)) <= REACH) { remember(key, block.name); return true; }
     let visible = false;
     try { visible = !!bot.canSeeBlock(block); } catch { visible = false; }
     if (visible) remember(key, block.name);
