@@ -47,12 +47,15 @@ function collectTargets(bot, name) {
   return { types, drops: [...drops] };
 }
 
-/** @type {Record<string, {description:string, args:Record<string,string>, timeout_s:number, needs:Function, run:Function, done:Function}>} */
+// retry_when: what has to change before a refused action (needs_missing) can have a different answer, besides
+// where it stands and the day: 'inventory', 'sight' (block kinds seen), 'creatures' (hostiles seen), 'body'
+// (health and food), 'time' (day or night). The mind's no-repeat rule reads it.
+/** @type {Record<string, {description:string, args:Record<string,string>, timeout_s:number, retry_when:string[], needs:Function, run:Function, done:Function}>} */
 export const SKILLS = {
   go_to: {
     description: 'Walk to a place. distance: how close is close enough.',
     args: { x: 'number', y: 'number', z: 'number', distance: 'number?' },
-    timeout_s: 300,
+    timeout_s: 300, retry_when: [],
     needs: () => [],
     run: (bot, a) => skills.goToPosition(bot, a.x, a.y, a.z, a.distance ?? 2),
     done: (bot, a) => dist(bot, new Vec3(a.x, a.y, a.z)) <= (a.distance ?? 2) + 1.5,
@@ -60,7 +63,7 @@ export const SKILLS = {
   collect: {
     description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop.',
     args: { block: 'string', count: 'number?' },
-    timeout_s: 300,
+    timeout_s: 300, retry_when: ['sight'],
     needs: (bot, a) => {
       if (!block(a.block) && !['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(a.block)) return [`a block called ${a.block}`];
       return near(bot, collectTargets(bot, a.block).types, 64) ? [] : [`a ${a.block} it has seen nearby`];
@@ -75,7 +78,7 @@ export const SKILLS = {
   dig: {
     description: 'Break the one block at x y z, with the best tool it carries. For shaping: a stair, a room, a doorway.',
     args: { x: 'number', y: 'number', z: 'number' },
-    timeout_s: 60,
+    timeout_s: 60, retry_when: [],
     needs: (bot, a) => {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
       if (!b) return [`the block at ${a.x} ${a.y} ${a.z} to be loaded`];
@@ -93,7 +96,7 @@ export const SKILLS = {
   craft: {
     description: 'Craft an item from what it carries, at a crafting table if the recipe needs one.',
     args: { item: 'string', count: 'number?' },
-    timeout_s: 120,
+    timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
       if (!item(a.item) || !mc.getItemCraftingRecipes(a.item)?.length) return [`a recipe for ${a.item}`];
       const id = mc.getItemId(a.item);
@@ -107,7 +110,7 @@ export const SKILLS = {
   smelt: {
     description: 'Smelt or cook an item it carries in a furnace, with fuel it carries.',
     args: { item: 'string', count: 'number?' },
-    timeout_s: 600,
+    timeout_s: 600, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
       if (!mc.isSmeltable(a.item)) miss.push(`${a.item} that can be smelted`);
@@ -122,7 +125,7 @@ export const SKILLS = {
   place: {
     description: 'Place a block it carries at a spot.',
     args: { block: 'string', x: 'number', y: 'number', z: 'number' },
-    timeout_s: 120,
+    timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
       if (!has(bot, a.block)) miss.push(`a ${a.block} in its inventory`);
@@ -140,7 +143,7 @@ export const SKILLS = {
   eat: {
     description: 'Eat something it carries. Without food named, the most filling food.',
     args: { food: 'string?' },
-    timeout_s: 30,
+    timeout_s: 30, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {
       const foods = Object.keys(inv(bot)).filter((n) => bot.registry.foodsByName[n]);
       if (a.food) return foods.includes(a.food) ? [] : [`${a.food} to eat`];
@@ -157,7 +160,7 @@ export const SKILLS = {
   sleep: {
     description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm.',
     args: {},
-    timeout_s: 720,
+    timeout_s: 720, retry_when: ['sight', 'time'],
     needs: (bot) => {
       const miss = [];
       if (!isNight(bot)) miss.push('night or a thunderstorm');
@@ -178,7 +181,7 @@ export const SKILLS = {
   store: {
     description: 'Put items it carries into a chest it has seen. count -1 means all.',
     args: { item: 'string', count: 'number?' },
-    timeout_s: 120,
+    timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
       if (!has(bot, a.item)) miss.push(`${a.item} in its inventory`);
@@ -191,7 +194,7 @@ export const SKILLS = {
   take: {
     description: 'Take items out of a chest it has seen.',
     args: { item: 'string', count: 'number?' },
-    timeout_s: 120,
+    timeout_s: 120, retry_when: ['sight'],
     needs: (bot) => (near(bot, ['chest', 'barrel'], 16) ? [] : ['a chest it has seen nearby']),
     run: (bot, a) => skills.takeFromChest(bot, a.item, a.count ?? -1, near(bot, ['chest', 'barrel'], 16)),
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
@@ -199,7 +202,7 @@ export const SKILLS = {
   defend: {
     description: 'Fight the hostile creatures it can see close by until none are left.',
     args: {},
-    timeout_s: 120,
+    timeout_s: 120, retry_when: ['creatures'],
     needs: (bot) => (hostilesSeen(bot, 9).length ? [] : ['a hostile creature it can see within 9 blocks']),
     run: (bot) => skills.defendSelf(bot, 9),
     done: (bot) => hostilesSeen(bot, 9).length === 0,
@@ -207,7 +210,7 @@ export const SKILLS = {
   flee: {
     description: 'Run away from the hostile creatures it can see.',
     args: { distance: 'number?' },
-    timeout_s: 60,
+    timeout_s: 60, retry_when: ['creatures'],
     needs: (bot) => (hostilesSeen(bot, 24).length ? [] : ['a hostile creature it can see']),
     run: (bot, a) => skills.avoidEnemies(bot, a.distance ?? 16, 45),
     done: (bot) => hostilesSeen(bot, 12).length === 0,
@@ -215,7 +218,7 @@ export const SKILLS = {
   look_around: {
     description: 'Turn around slowly and look, so it sees what is on every side.',
     args: {},
-    timeout_s: 20,
+    timeout_s: 20, retry_when: [],
     needs: () => [],
     run: async (bot) => {
       const yaw0 = bot.entity.yaw;
@@ -243,7 +246,7 @@ export function checkArgs(skill, args) {
 
 /** What the mind is told about the skills: name, description, arguments. Needs are checked by the body. */
 export function describeSkills() {
-  return Object.entries(SKILLS).map(([name, s]) => ({ name, description: s.description, args: s.args, timeout_s: s.timeout_s }));
+  return Object.entries(SKILLS).map(([name, s]) => ({ name, description: s.description, args: s.args, timeout_s: s.timeout_s, retry_when: s.retry_when }));
 }
 
 export { inv, isHostile };

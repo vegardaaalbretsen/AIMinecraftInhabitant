@@ -26,6 +26,9 @@ Update this before you stop, so the next session can continue without asking.
   - the network-unplug test (disconnect the VPN for 5 minutes; expect `safe_mode_entered`, then `safe_mode_left`)
   - a real death rate
   - the human reading the window
+- Fixed after the first hour with Halvor and Toto together in `dev` (26 Dec, about 19:15-19:57):
+  - Halvor tried to dig spots that were already empty about 20 times. The no-repeat rule let each try through because picking up drops changed his inventory. Each skill now says what can change a refusal (`retry_when`); for `dig` that is only where he stands and the day.
+  - About 50 actions were cut off by the `self_preservation` reflex fleeing a creeper. The Planner never heard why and sent him straight back to the same dig six times, until the creeper blew him up (#831). Now the mind waits for the reflex to end, the Planner is told what it said, and the cut-off action is blocked for 90 s wherever he stands.
 - Known weak spots:
   - After a finished project, the body waits 1–2 minutes for the Director.
   - `dig` does not pick up what it breaks. Drops get picked up when it walks over them.

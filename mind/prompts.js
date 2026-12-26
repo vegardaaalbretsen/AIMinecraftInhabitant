@@ -112,7 +112,7 @@ ${formatPerception(s.perception, s.home)}
 ${s.results.length ? s.results.map(formatResult).join('\n') : 'None yet.'}
 
 # Blocked here until something changes
-${s.blocked.length ? s.blocked.map((b) => `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`).join('\n') : 'Nothing.'}
+${s.blocked.length ? s.blocked.map(formatBlocked).join('\n') : 'Nothing.'}
 
 # Skills
 ${s.skills.map((k) => `- ${k.name} ${JSON.stringify(k.args)}: ${k.description}`).join('\n')}`;
@@ -141,8 +141,15 @@ export function formatPerception(p, home) {
 }
 
 export function formatResult(r) {
-  return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''})`}`
+  const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
+    ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
+  return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
     + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+}
+
+export function formatBlocked(b) {
+  if (b.by) return `- ${b.skill} ${JSON.stringify(b.args)}: cut off by the ${b.by} reflex; the danger is still near, so not again for a while, wherever it stands`;
+  return `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`;
 }
 
 export function formatEvents(events) {

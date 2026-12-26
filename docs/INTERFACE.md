@@ -29,7 +29,7 @@ Each event is `{type: 'event', kind, details, where}`. `where` is `{mc_day, mc_t
 | `slept`, `woke`, `phantom_seen` | Sleep and phantoms |
 | `damaged` | It lost health. Hits within 2 seconds are summed. Details: amount, health, food, and what was close by. |
 | `danger` | A hostile creature came into sight within 16 blocks. Each creature is reported at most once a minute. |
-| `reflex_started`, `reflex_finished` | A reflex (`self_preservation`, `self_defense` or `unstuck`) took over. This includes digging in and walling itself in. |
+| `reflex_started`, `reflex_finished` | A reflex (`self_preservation`, `self_defense` or `unstuck`) took over. This includes digging in and walling itself in. `reflex_finished` carries what the reflex said, such as "Nothing to fight a creeper with, getting away!". The mind does not choose while a reflex runs, tells the Planner what the reflex did, and blocks an action a danger reflex cut off for 90 seconds, wherever it stands. |
 | `mode_interrupted`, `reflex_gave_up`, `blocked_command` | As in phase 00 |
 
 ## The skill contract
@@ -40,6 +40,7 @@ Every skill in `body/inhabitant/skills.js` states:
 - **needs**: what must be true before it starts. If anything is missing, it does not start. It ends with `needs_missing` and a list of what is missing.
 - **done**: how the game shows that it finished, read from the game state. Whatever Mindcraft's own function returned does not count.
 - **timeout_s**: how long it may take. After that it is stopped, with the reason `timeout`.
+- **retry_when**: what has to change before a refused action could get a different answer: `inventory`, `sight` (block kinds seen), `creatures`, `body` (health and food) or `time` (day or night). Where it stands and the day always count. The mind's no-repeat rule reads it, so digging a spot that is already empty stays blocked while it picks up drops.
 - **stopping**: the same for every skill. It uses Mindcraft's interrupt, which every Mindcraft skill checks.
 
 A skill result looks like this:

@@ -179,3 +179,54 @@ test('the Planner keeps working while the Director thinks', async () => {
   release();
   await mind.stop();
 });
+
+test('digging a spot that is already empty stays blocked while it picks up drops', async () => {
+  const { NoRepeat } = await import('./norepeat.js');
+  const nr = new NoRepeat([{ name: 'dig', retry_when: [] }, { name: 'craft', retry_when: ['inventory'] }]);
+  const p = { where: { x: 0, y: 64, z: 0, mc_day: 1 }, inventory: { dirt: 1 }, blocks: {} };
+  nr.record('dig', { x: 1, y: 2, z: 3 }, { ok: false, reason: 'needs_missing', missing: ['a block at 1 2 3 (it is air)'] }, p);
+  assert.ok(nr.blocked('dig', { x: 1, y: 2, z: 3 }, { ...p, inventory: { dirt: 5, cobblestone: 2 } }), 'picking up drops changes nothing for an empty spot');
+  assert.equal(nr.blocked('dig', { x: 1, y: 2, z: 3 }, { ...p, where: { ...p.where, mc_day: 2 } }), null, 'a new day does');
+  nr.record('craft', { item: 't' }, { ok: false, reason: 'needs_missing', missing: ['ingredients'] }, p);
+  assert.equal(nr.blocked('craft', { item: 't' }, { ...p, inventory: { dirt: 2 } }), null, 'a craft is unblocked by carrying more');
+});
+
+test('an action cut off by a danger reflex is blocked for a while, wherever it stands', async () => {
+  const { NoRepeat, DANGER_MS } = await import('./norepeat.js');
+  let now = 1000;
+  const nr = new NoRepeat([], () => now);
+  const p = { where: { x: 0, y: 64, z: 0, mc_day: 1 }, inventory: {}, blocks: {} };
+  nr.record('dig', { x: 1, y: 2, z: 3 }, { ok: false, reason: 'interrupted', details: { by: 'self_preservation' } }, p);
+  const far = { ...p, where: { ...p.where, x: 40 }, inventory: { dirt: 3 } };
+  assert.equal(nr.blocked('dig', { x: 1, y: 2, z: 3 }, far)?.by, 'self_preservation', 'running away does not unblock it');
+  assert.equal(nr.list(far).length, 1);
+  nr.record('go_to', { x: 1, y: 2, z: 3 }, { ok: false, reason: 'interrupted', details: { by: 'action:dig' } }, p);
+  assert.equal(nr.blocked('go_to', { x: 1, y: 2, z: 3 }, p), null, 'being replaced by its own next action is not a danger');
+  now += DANGER_MS + 1;
+  assert.equal(nr.blocked('dig', { x: 1, y: 2, z: 3 }, far), null, 'after a while it may try again');
+});
+
+test('the mind waits for a reflex to finish and tells the Planner what it did', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  let finishedAt = 0;
+  const body = new FakeBody({ skills: {
+    collect: (a, b) => {
+      b.event('reflex_started', { reflex: 'self_preservation' });
+      setTimeout(() => { finishedAt = Date.now(); b.event('reflex_finished', { reflex: 'self_preservation', said: 'Nothing to fight a creeper with, getting away!\n' }); }, 300);
+      return { ok: false, reason: 'interrupted', details: { by: 'self_preservation' } };
+    },
+    look_around: () => ({ ok: true }),
+  } });
+  let n = 0;
+  const plannerAt = [];
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: (q) => { plannerAt.push(Date.now()); return ++n === 1 ? act('collect', { block: 'stuff' }) : act('look_around'); } });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => n >= 2);
+  await mind.stop();
+  const r = log.recent(1000, 'action_result').find((e) => e.details.skill === 'collect');
+  assert.equal(r.details.details.reflex_said, 'Nothing to fight a creeper with, getting away!');
+  assert.ok(plannerAt[1] >= finishedAt && finishedAt > 0, 'no new choice while the reflex runs');
+  const prompt = queue.calls.filter((c) => c.role === 'planner')[1].req.messages[1].content;
+  assert.match(prompt, /self_preservation reflex took over and said: "Nothing to fight a creeper with/);
+  assert.match(prompt, /cut off by the self_preservation reflex/);
+});

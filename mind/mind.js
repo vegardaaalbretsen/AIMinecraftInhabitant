@@ -13,6 +13,7 @@ import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, par
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
+const REFLEX_WAIT_MS = 60_000;
 
 /**
  * @param {{log:import('./log.js').EventLog, queue:any, body:import('./body_link.js').BodyLink,
@@ -23,7 +24,10 @@ export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
     this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, ...timing };
-    this.norepeat = new NoRepeat();
+    this.norepeat = new NoRepeat(skills);
+    /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
+    this.reflex = null;
+    this.lastReflex = null;
     this.running = false;
     this.state = {
       mode: 'starting', goal: null, project: null, step: null, action: null, last_result: null,
@@ -84,6 +88,12 @@ export class Mind {
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
       if (where?.mc_day != null) this.lastSleptDay = where.mc_day;
+    } else if (kind === 'reflex_started') {
+      this.reflex = { name: details?.reflex ?? null, since: Date.now() };
+    } else if (kind === 'reflex_finished') {
+      this.reflex = null;
+      this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
+      this.wakeup?.();
     } else if (kind === 'danger' || kind === 'damaged') {
       this.wakeup?.(); // the Planner may want to react sooner than its next turn
     }
@@ -102,7 +112,7 @@ export class Mind {
     while (this.running) {
       try {
         if (!this.body.attached) { this.#mode('waiting_for_body'); await this.#waitFor('attached', 30_000); continue; }
-        if (!this.skills?.length) { this.skills = await this.body.skills(); continue; }
+        if (!this.skills?.length) { this.skills = await this.body.skills(); this.norepeat.setSkills(this.skills); continue; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
         // The Director thinks beside the Planner, as the plan's layers do: a large model may take minutes, and the
@@ -185,7 +195,17 @@ export class Mind {
 
   // ---------------------------------------------------------------- Planner
 
+  /**
+   * Waits while a reflex has the body, at most REFLEX_WAIT_MS. Choosing during one is wasted: the next action
+   * would only start where the reflex leaves the body, and an action sent now cuts the escape short.
+   */
+  async #reflexDone() {
+    const t0 = Date.now();
+    while (this.running && this.reflex && Date.now() - t0 < REFLEX_WAIT_MS) { this.#mode('reflex'); await sleep(250); }
+  }
+
   async #planAndAct() {
+    await this.#reflexDone();
     this.#mode('planner_thinking');
     const p = await this.#perceive();
     const project = this.state.project;
@@ -249,6 +269,12 @@ export class Mind {
     try { result = await this.body.doSkill(skill, args, timeout); }
     catch (e) {
       result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
+    }
+    if (result.reason === 'interrupted' && result.details?.by && !/^action:/.test(String(result.details.by))) {
+      // Cut off by a reflex: wait for it to end, so the Planner hears what the body did and why.
+      await this.#reflexDone();
+      const reflex = String(result.details.by).replace(/^mode:/, '');
+      if (this.lastReflex?.name === reflex && this.lastReflex.said) result = { ...result, details: { ...result.details, reflex_said: this.lastReflex.said } };
     }
     const resultId = this.#record('action_result', compact(result), chosenId);
     this.state.action = null;
