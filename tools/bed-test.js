@@ -23,6 +23,10 @@ try {
     told(s.ok && bot.inventory.items().length === 3, `store all, left with ${bot.inventory.items().map((i) => i.name)}`, s);
     await rcon.command(`summon zombie ${x - 4} ${Y} ${z - 4} {Tags:["bedtest"],PersistenceRequired:1b,equipment:{head:{id:"minecraft:iron_helmet",count:1}}}`); await wait(500);
     const d = await runner.run('defend', {}); told(d.ok, `defend, health ${Math.round(bot.health)}`, d);
+    // a corner with one free side of four, he standing on the spot, and then one with none
+    for (const [dx, dz] of [[-3, 0], [-1, 0], [-2, -1]]) await rcon.command(`setblock ${x + dx} ${Y} ${z + dz} dirt`);
+    await wait(400); const none = await runner.run('place', { block: 'white_bed', x: x - 2, y: Y + 9, z: z }); told(!none.ok, 'no bed in the air', none);
+    await rcon.command(`tp ${NAME} ${x - 1.5} ${Y} ${z + 0.5}`); await wait(500);
     const b = await runner.run('place', { block: 'white_bed', x: x - 2, y: Y, z }); told(b.ok, 'bed placed', b);
     const sleeping = runner.run('sleep', {}); let asleep = false;
     for (let i = 0; i < 40 && !asleep; i++) { asleep = bot.isSleeping; await wait(250); }
