@@ -137,7 +137,7 @@ async function step(bot, d, dy) {
   if (!(await plugLeaks(bot, cells))) return false;
   if (!solid(bot, feet.offset(0, -1, 0))) { // a hole ahead: bridge it, or stop at the edge
     // Only inside the ground. Out in the open, a missing floor means a slope or a cliff, not a hole in a tunnel.
-    if (!underRock(bot, me)) return 'open';
+    if (!underRock(bot, me) || !underRock(bot, feet)) return 'open';
     const plug = PLUG.find((n) => inv(bot)[n]);
     if (!plug || !(await skills.placeBlock(bot, plug, feet.x, feet.y - 1, feet.z, 'side', true))) return false;
   }
