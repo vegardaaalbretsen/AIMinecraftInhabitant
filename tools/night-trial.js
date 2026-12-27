@@ -30,7 +30,7 @@ for (let i = 0; i < Number(days); i++) {
   const day = night.nextDay(today, 24000); if (day == null) break;
   const t = Date.now(); const first = log.db.prepare('SELECT MAX(id) n FROM events').get().n;
   where = { mc_day: day, mc_time: 12000 };
-  try { await night.writeDay(day); } catch (e) { console.log(`day ${day}: ${e.message}`); break; }
+  try { await night.writeDay(day); if (await night.writeChapter()) console.log('CHAPTER', log.db.prepare('SELECT lines FROM chapters ORDER BY id DESC LIMIT 1').get().lines); } catch (e) { console.log(`day ${day}: ${e.message}`); break; }
   const d = log.db.prepare('SELECT * FROM diary ORDER BY id DESC LIMIT 1').get();
   console.log(`\n===== ${character.name}, day ${day}, ${Math.round((Date.now() - t) / 1000)} s\nDIARY\n${JSON.parse(d.lines).map((l) => `  ${l.text}  [${l.event_ids.join(' ')}]`).join('\n')}\nINSIGHTS\n${JSON.parse(d.insights).map((l) => `  ${l.text}  [${l.event_ids.join(' ')}]`).join('\n')}`);
   for (const e of log.recent(200).filter((x) => x.id > first && /reject|taste_changed/.test(x.kind))) console.log(`${e.kind}: ${JSON.stringify(e.details).slice(0, 330)}`);

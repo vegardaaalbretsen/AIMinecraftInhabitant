@@ -39,7 +39,8 @@ export function eventLine(e) {
 }
 
 /** A line without the event ids a model sometimes repeats in the text: they stand beside it already. */
-export const withoutIds = (text) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').replace(/(?:[\s,;]*#\d+)+\s*$/, '').trim();
+export const withoutIds = (text, ids = []) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').replace(/(?:[\s,;]*#\d+)+\s*$/, '')
+  .replace(/\s*[([]([\d\s,;]+)[)\]]\s*$/, (all, list) => (list.match(/\d+/g)?.every((n) => ids.includes(Number(n))) ? '' : all)).trim();
 
 /** Why a line does not hold against the events it names, or null when it does. */
 export function checkLine({ text, event_ids: ids }, shown) {
@@ -105,7 +106,7 @@ export class NightShift {
     const cause = [...shown.keys()].at(-1);
     const answer = await this.#ask(this.#dayMessages(day, shown), DAY_SCHEMA, 'day', cause);
     const reject = (what, l, problem) => this.log.append({ source: 'mind', kind: 'diary_line_rejected', details: { what, day, text: l.text, event_ids: l.event_ids, problem }, cause_id: cause });
-    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).map((l) => ({ ...l, text: withoutIds(l.text) })).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
+    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).map((l) => ({ ...l, text: withoutIds(l.text, l.event_ids) })).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
     const diary = keep('diary', answer.diary); const insights = keep('insight', answer.insights); const episodes = keep('episode', answer.episodes); const self = keep('self', answer.self);
     if (!diary.length) throw new Error(`No line of the diary for day ${day} held`);
     const vectors = await this.embed(episodes.map((e) => e.text));
@@ -181,7 +182,7 @@ Write:
 - taste_changes: only where something that happened gave ${n} a reason to feel differently about one thing in the game. thing is its exact game name, change is from -0.25 to 0.25, event_ids are events with that thing in them. Usually there are none or few.
 - self: up to 5 lines on who ${n} has shown itself to be so far, in the first person, each with events.
 
-Rules: never state something the named events do not show. Do not guess causes, feelings of others or what lay out of sight. Copy numbers and names exactly, as digits; leave a number out rather than round it. An action_result with ok false did not happen. A project_set or goal_set is a plan, not a deed. Answer with JSON only.` },
+Rules: never state something the named events do not show. Do not guess causes, feelings of others or what lay out of sight. Tell it as someone who lived it: the log's own words, such as call, event, needs_missing, skill, reflex or interrupted, are not words of that world. Keep event ids out of the text. Copy numbers and names exactly, as digits; leave a number out rather than round it. An action_result with ok false did not happen. A project_set or goal_set is a plan, not a deed. Answer with JSON only.` },
     { role: 'user', content: `# Who ${n} is\n${this.character.sheet.trim()}
 
 # What it wrote about itself last\n${self?.text ?? 'Nothing yet.'}

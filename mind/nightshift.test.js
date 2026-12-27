@@ -85,7 +85,7 @@ test('a record without a day, long after, does not carry the first entry past th
 });
 
 test('ids repeated in the text are taken out, and an honest sum holds', () => {
-  assert.equal(withoutIds('Found spruce. (#53)'), 'Found spruce.'); assert.equal(withoutIds('Settled it there. #266, #267'), 'Settled it there.'); assert.equal(withoutIds('Two tables (#55, #58 and #60) [#61].'), 'Two tables.');
+  assert.equal(withoutIds('Punched 8 logs. [53, 55]', [53, 55]), 'Punched 8 logs.'); assert.equal(withoutIds('At (1, 2, 3)', [53]), 'At (1, 2, 3)', 'a place stays'); assert.equal(withoutIds('Found spruce. (#53)'), 'Found spruce.'); assert.equal(withoutIds('Settled it there. #266, #267'), 'Settled it there.'); assert.equal(withoutIds('Two tables (#55, #58 and #60) [#61].'), 'Two tables.');
   const shown = new Map([7, 6].map((n, i) => [i, { id: i, kind: 'action_result', mc_day: 3, details: { gained: { raw_copper: n } } }]));
   assert.equal(checkLine({ text: '13 raw copper.', event_ids: [0, 1] }, shown), null);
   assert.match(checkLine({ text: '13 raw copper.', event_ids: [0] }, shown), /number 13/);
