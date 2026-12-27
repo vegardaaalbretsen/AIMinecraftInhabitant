@@ -32,6 +32,8 @@ const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 
 const NOT_TOLD = new Set(['heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
 const STRONG = 0.5; // a first impression this strong is a discovery
 const DISCOVERY_GAP_MS = 300_000;
+const RESTING = new Set(['shelter', 'wait']);
+const DARK = 12600; const MORNING = 23900; // ticks: when it is dark enough for hostile creatures, and light again
 const ANSWERS_DANGER = new Set(['defend', 'flee']);
 
 /**
@@ -161,6 +163,14 @@ export class Mind {
     if (day == null) return;
     if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
     this.lastDay = day;
+    const t = h.where.mc_time; const a = this.state.action;
+    // What it works on may need daylight, and only the Director can turn to something else: asked once a night, when
+    // dark falls or when it closes itself in until morning.
+    if (t != null && t < MORNING && this.nightTold !== day && (t >= DARK || (a?.skill === 'shelter' && a.args?.until_light))) {
+      this.nightTold = day;
+      if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come, and it has closed itself in until morning'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
+    }
+    if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
     if (this.night && this.running && this.queue.state !== 'unavailable') this.night.tick(h.where);
   }
 
@@ -173,15 +183,7 @@ export class Mind {
         if (!this.skills?.length) { this.skills = await this.body.skills(); this.norepeat.setSkills(this.skills); continue; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
-        // The Director thinks beside the Planner, as the plan's layers do: a large model may take minutes, and the
-        // body keeps working on the open project meanwhile. Only with no open project does it wait for the Director.
-        if (this.wakeDirector && !this.directing && (this.wakeDirector.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || this.state.project?.state !== 'open')) {
-          const trigger = this.wakeDirector;
-          this.directing = this.#direct().catch((e) => {
-            this.wakeDirector ??= trigger; // ask again later
-            if (!(e instanceof ModelsUnavailableError) && !(e instanceof BodyGoneError)) this.#record('mind_error', { where: 'director', message: String(e?.stack ?? e).slice(0, 2000) });
-          }).finally(() => { this.directing = null; this.state.director_thinking = false; this.#save(); this.wakeup?.(); });
-        }
+        this.#startDirector();
         if (this.state.project?.state !== 'open' && !this.wakeDirector && !this.directing && nextOpen(this.state.plan) >= 0) { await this.#nextPart(this.state.plan.id); continue; }
         if (this.state.project?.state !== 'open') { this.#mode(this.directing ? 'waiting_for_director' : 'idle'); await this.#pause(this.timing.retryMs); continue; }
         await this.#planAndAct();
@@ -196,6 +198,27 @@ export class Mind {
   }
 
   // ---------------------------------------------------------------- Director
+
+  /**
+   * Starts the Director when something woke it. It thinks beside the Planner, as the plan's layers do: a large model
+   * may take minutes, and the body keeps working on the open project meanwhile. Only with no open project does it wait.
+   */
+  #startDirector() {
+    const trigger = this.wakeDirector;
+    if (!trigger || this.directing || !(trigger.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || this.state.project?.state !== 'open')) return;
+    const before = this.state.project?.id;
+    this.directing = this.#direct().catch((e) => {
+      this.wakeDirector ??= trigger; // ask again later
+      if (!(e instanceof ModelsUnavailableError) && !(e instanceof BodyGoneError)) this.#record('mind_error', { where: 'director', message: String(e?.stack ?? e).slice(0, 2000) });
+    }).finally(() => {
+      this.directing = null; this.state.director_thinking = false; this.#save(); this.wakeup?.();
+      // it sits still, and there is something else to do now: the Planner says whether to go on sitting
+      if (this.#resting() && this.state.project?.state === 'open' && this.state.project.id !== before) { this.alert = { kind: 'project', at: Date.now() }; this.alerted?.(); }
+    });
+  }
+
+  /** Whether it only sits still now. That can last a whole night, so the Director is not kept waiting for the end of it. */
+  #resting() { return !!this.state.action && RESTING.has(this.state.action.skill); }
 
   async #direct() {
     const trigger = this.wakeDirector;

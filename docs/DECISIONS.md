@@ -94,3 +94,4 @@ The human approved both after the gap analysis (`PROGRESS.md`).
 - **The fixed pause between actions is 0.2 s, not 2 s.** One look at the world is taken after an action and used for the next choice, not two.
 - **A look at the world takes 40 to 215 ms, not a second** (`body/inhabitant/scan.js`). The body could not react during it. What may be known is still decided in `known.js`.
 - **Working while closed in is told as a fact, not as advice to do it** (rules 1 and 4). It was not true until `body/inhabitant/inside.js`: to cook, the character dug its way out at night. A table or furnace now goes into the wall and is taken back, and `quarry` starts downward from inside.
+- **Nightfall wakes the Director once a night**, as a new day does, with only how long it stays dark. It is also started while the character sits still (`shelter`, `wait`); before, it had to wait until the action was over, up to 13 minutes. A new project then asks the Planner whether to go on sitting.

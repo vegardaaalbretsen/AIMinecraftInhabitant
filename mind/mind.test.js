@@ -530,3 +530,14 @@ test('actions listed to follow run without asking again, and are dropped when on
   assert.equal(await run({ eat: (a, b) => { b.event('danger', { creature: 'x', distance: 5 }); return { ok: true }; }, look_around: ok }, ['sleep']), 'eat');
   assert.equal(await run({ eat: ok, look_around: ok }, ['nonsense', 'sleep']), 'eat');
 });
+
+test('while it sits out the night, the Director is told once, and a new project ends the sitting', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); const woke = []; let sitting = 0;
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }), shelter: async (a, b) => { sitting++; await until(() => b.requests.some((r) => r.name === 'stop')); return { ok: false, reason: 'interrupted' }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer({ goal: `g${woke.push(1)}`, project: `p${woke.length}` }), planner: () => (woke.length > 1 ? act('eat') : act('shelter', { until_light: true })) });
+  const mind = start({ log, queue, body, timing: { directorGapMs: 0 } }); await until(() => sitting === 1);
+  for (let i = 0; i < 3; i++) mind.onHeartbeat({ where: { mc_day: 1, mc_time: 13000 } });
+  await until(() => log.recent(50, 'action_chosen').some((e) => e.details.skill === 'eat')); mind.onHeartbeat({ where: { mc_day: 1, mc_time: 14000 } });
+  await mind.stop();
+  assert.equal(log.recent(50, 'director_woke').filter((e) => /night has fallen/.test(e.details.trigger)).length, 1); assert.equal(sitting, 1);
+});
