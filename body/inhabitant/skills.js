@@ -157,10 +157,13 @@ export const SKILLS = {
       if (!foods.length) return ['food'];
       return bot.food >= 20 ? ['hunger (it is full)'] : [];
     },
-    run: (bot, a) => {
+    run: async (bot, a) => {
       const name = a.food ?? Object.keys(inv(bot)).filter((n) => bot.registry.foodsByName[n]).sort((x, y) => bot.registry.foodsByName[y].foodPoints - bot.registry.foodsByName[x].foodPoints)[0];
       a._ate = name;
-      return skills.consume(bot, name);
+      const had = inv(bot)[name] ?? 0; const ok = await skills.consume(bot, name);
+      // the server takes the item out of the hand a moment after the last bite
+      for (let i = 0; ok && i < 10 && (inv(bot)[name] ?? 0) >= had; i++) await new Promise((r) => setTimeout(r, 100));
+      return ok;
     },
     done: (bot, a, before) => (inv(bot)[a._ate] ?? 0) < (before[a._ate] ?? 0),
   },
@@ -235,6 +238,8 @@ export const SKILLS = {
       while (Date.now() < until && !bot.interrupt_code) {
         if (bot.health < health) { ended = 'it was hurt'; break; }
         if (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length) { ended = 'a hostile creature came close'; break; }
+        // staring at an enderman's head angers it, and somebody standing still stares at whatever walks into view
+        if (bot.entity.pitch > -0.5 && perceive(bot, () => false, { blocks: false }).entities.some((e) => e.name === 'enderman')) await bot.look(bot.entity.yaw, -0.6, true);
         await new Promise((r) => setTimeout(r, 250));
       }
       waited = !bot.interrupt_code; // a reflex cut it off otherwise
