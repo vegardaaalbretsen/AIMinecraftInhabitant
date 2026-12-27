@@ -95,3 +95,15 @@ The human approved both after the gap analysis (`PROGRESS.md`).
 - **A look at the world takes 40 to 215 ms, not a second** (`body/inhabitant/scan.js`). The body could not react during it. What may be known is still decided in `known.js`.
 - **Working while closed in is told as a fact, not as advice to do it** (rules 1 and 4). It was not true until `body/inhabitant/inside.js`: to cook, the character dug its way out at night. A table or furnace now goes into the wall and is taken back, and `quarry` starts downward from inside.
 - **Nightfall wakes the Director once a night**, as a new day does, with only how long it stays dark. It is also started while the character sits still (`shelter`, `wait`); before, it had to wait until the action was over, up to 13 minutes. A new project then asks the Planner whether to go on sitting.
+
+## Reasons, not "night means shelter" (27 December 2026)
+
+The human saw both shut in by late afternoon, one of them in a cave, the other with a pickaxe and nothing to do. Asking real situations again showed why, one cause at a time:
+
+- **What they were told was wrong or misleading.** "Dark in about 10 minutes" on a morning was read as evening; now the part of the day and the light left are told. Caves were said to be dangerous at night; they are at any hour. That health does not come back below 18 food is now told where health is told.
+- **Facts alone did not help at night:** the only options seen were waiting and going outside. The Planner now writes down three options, with gain and risk, before it chooses, and a closed cell says what can be done in it.
+- **The plan held nothing for the night.** With each plan the Director now chooses `meanwhile`: a second piece of work that needs no daylight, with a finish test the game can show. What it is, is its own choice; the code and the prompts name none. As free text without a test it came back as "sorts his pockets" or "rests".
+- **`shelter` no longer waits until light.** One action that ate the whole night was too easy to choose. It closes in, and the Planner is asked again. `wait` cannot be listed to follow, so each minute of waiting is chosen anew.
+- **They are told how long they sat still** in the last two days, when that is much.
+
+`collect` for logs now fells whole trees (`body/inhabitant/tree.js`), following the trunk as a vein of ore is followed. Before, it took the foot and the top, because the leaves hid the rest: 86 of 136 and 65 of 118 logs asked for.

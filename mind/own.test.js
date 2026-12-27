@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
-import { ownPlaces, describeOwn, describeStakes, losses, wokeAt } from './own.js';
+import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill } from './own.js';
+import { hour, formatPerception } from './prompts.js';
 import { sameGoal, describeGoals, goalsFrom } from './goals.js';
 
 const at = (mc_day, x, z, y = 64) => ({ mc_day, mc_time: 1000, dimension: 'overworld', x, y, z });
@@ -47,4 +48,15 @@ test('the same want in other words is one goal', () => {
   assert.equal(sameGoal('Go back to 241 69 50 and pick up everything that was dropped', open)?.id, 1);
   assert.equal(sameGoal('Something else entirely', open), null);
   assert.match(describeGoals([...open, { id: 3, goal: 'Go to 241 69 50 and pick up what was dropped', reason: 'r' }], null, () => null), /goal 3[^]*nearly the same as goal 1/);
+});
+
+test('it is told how long it sat still, once that is much', () => {
+  const { log, did } = life();
+  did(at(1, 0, 0), 'go_to', {}, { ms: 900_000 }); did(at(1, 0, 0), 'wait', {}, { ms: 60_000 }); assert.equal(satStill(log), null);
+  did(at(1, 0, 0), 'shelter', {}, { ms: 11 * 60_000 }); assert.match(satStill(log), /sat still for 12/);
+  assert.equal(satStill(log, Date.now() + 3_600_000), null);
+});
+test('a morning is not told as an evening, and health that cannot come back is not waited for', () => {
+  assert.match(hour(1500, true), /^morning, 10 of the day's 11 minutes/); assert.match(hour(12000, true), /^evening, 1 /); assert.match(hour(14000, false), /^night/); assert.match(hour(23800, true), /^dawn/);
+  const p = { where: {}, health: 10, food: 16, inventory: {} }; assert.match(formatPerception(p), /too little food for health/); assert.doesNotMatch(formatPerception({ ...p, food: 18 }), /too little/);
 });

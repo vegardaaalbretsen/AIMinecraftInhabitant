@@ -34,10 +34,11 @@ export const nextOpen = (plan) => plan?.parts.findIndex((p) => !p.done) ?? -1;
  */
 export function planFrom(set, later = []) {
   const d = set.details;
-  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
+  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, meanwhile: d.meanwhile ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
   for (const e of later) {
     if (e.details?.plan_id !== plan.id) continue;
     if (e.kind === 'project_finished' || e.kind === 'plan_part_done') { if (plan.parts[e.details.part]) plan.parts[e.details.part].done = { evidence: e.details.evidence }; }
+    if (e.kind === 'plan_kept' && e.details.meanwhile) plan.meanwhile = e.details.meanwhile;
     if (e.kind === 'plan_kept') for (const i of e.details.do_again ?? []) if (plan.parts[i]) plan.parts[i].done = null;
   }
   return plan;
@@ -52,6 +53,13 @@ export function describePlan(plan, current, p, known) {
     return `${i + 1}. ${part.what}\n   ${state}`;
   });
   return lines.join('\n');
+}
+
+/** The work it chose for when the part in hand has to wait, with how far it is. */
+export function describeMeanwhile(m, p, known) {
+  if (!m) return null;
+  const now = evaluateFinish(m.finish, p, known);
+  return `${m.what}\n   ${now.done ? 'DONE' : 'to do'}: ${now.evidence}`;
 }
 
 const list = (o) => Object.entries(o ?? {}).map(([k, v]) => `${v} ${k}`).join(', ');

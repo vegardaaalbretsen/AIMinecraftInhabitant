@@ -96,7 +96,7 @@ Added in phase 02a. None is tied to a trait or a mood; the Planner just has more
 | `prospect {way?, direction?, y?, length?, minutes?}` | Phase 02c (`body/inhabitant/prospect.js`): walks into a cave it can see, else digs stairs down to `y` and a tunnel with side branches. Lights the way, turns back in time | It saw ore it had not seen before, or moved at least 8 blocks. `details` says what it found, why it ended and whether it is back at the entrance |
 | `quarry {count, item?}` | `body/inhabitant/quarry.js`: stairs down into rock, the way in closed behind it, then a hall three wide and three high. Turns away from water and lava | It carries that many more of the item (cobblestone if left out) |
 | `search {what, direction, distance?}` | `body/inhabitant/search.js`: walks one way over land and stops as soon as the creature, block or item is in sight, when night falls, or after 160 blocks | It saw one; `details.told` says where, or what it walked past |
-| `shelter {until_light?}` | `body/inhabitant/shelter.js`: Mindcraft's `digIn` (until now only a reflex could use it), after digging the dirt it lacks. With `until_light` it stays inside until morning | Solid blocks on every side and overhead |
+| `shelter {}` | `body/inhabitant/shelter.js`: Mindcraft's `digIn` (until now only a reflex could use it), after digging the dirt it lacks. | Solid blocks on every side and overhead |
 | `hunt {animal, called?}` | Mindcraft's `attackEntity` on one animal it can see, then picks up the drops. Leaves animals with a name tag alone unless asked by name | That animal died |
 | `look_in {x, y, z}` | Opens a chest or barrel it has seen and closes it again | It saw inside |
 

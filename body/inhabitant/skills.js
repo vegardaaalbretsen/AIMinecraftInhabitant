@@ -26,6 +26,7 @@ import { QUARRY_SKILLS } from './quarry.js';
 import { SEARCH_SKILLS } from './search.js';
 import { SHELTER_SKILLS } from './shelter.js';
 import { withStation } from './inside.js';
+import { fell, isTrunk } from './tree.js';
 import { keepDry, mineDry } from './dry.js';
 import { collectOre, isOreName, oreBlock } from './vein.js';
 
@@ -62,7 +63,7 @@ export const SKILLS = {
     done: (bot, a) => dist(bot, new Vec3(a.x, a.y, a.z)) <= (a.distance ?? 2) + 1.5,
   },
   collect: {
-    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop. For ore: leave count out to take the whole vein, also what shows up behind it; with a count it stops at that many items.',
+    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop. For ore: leave count out to take the whole vein, also what shows up behind it; with a count it stops at that many items. For logs: whole trees, also what the leaves hide, one after another until it has count.',
     args: { block: 'string', count: 'number?' },
     timeout_s: 300, retry_when: ['sight'],
     needs: (bot, a) => {
@@ -74,6 +75,7 @@ export const SKILLS = {
         const name = oreBlock(a.block);
         return (a._vein = await keepDry(bot, () => collectOre(bot, name, collectTargets(bot, name).types, a.count)));
       }
+      if (isTrunk(a.block)) return fell(bot, a.block, a.count ?? 1);
       const go = () => skills.collectBlock(bot, a.block, a.count ?? 1);
       return mineDry(a.block) ? keepDry(bot, go) : go();
     },

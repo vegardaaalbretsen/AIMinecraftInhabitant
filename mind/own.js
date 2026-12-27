@@ -82,6 +82,15 @@ export function wokeAt(log) {
   return log.db.prepare('SELECT x, y, z FROM events WHERE id > ? AND x IS NOT NULL ORDER BY id LIMIT 40').all(r.id).find((e) => !died || flat(e, died) > 8) ?? null;
 }
 
+const TWO_DAYS = 40; // minutes
+/** How much of the last two days it only sat still, or null when that is little. @param {any} log */
+export function satStill(log, now = Date.now()) {
+  const from = new Date(now - TWO_DAYS * 60_000).toISOString();
+  const { ms } = log.db.prepare("SELECT sum(json_extract(details, '$.ms')) ms FROM events WHERE kind = 'action_result' AND real_time > ? AND json_extract(details, '$.skill') IN ('wait', 'shelter')").get(from);
+  const min = Math.min(TWO_DAYS, Math.round((ms ?? 0) / 60_000));
+  return min >= 5 ? `Of the last ${TWO_DAYS} minutes, two whole days, it sat still for ${min}: waiting, or closed in until morning.` : null;
+}
+
 /** What it stands to lose, in words. @param {{p:any, bed:any, places:object[], lost:object[], woke:any}} o */
 export function describeStakes({ p, bed, places, lost: all, woke }) {
   const w = p?.where; const n = sum(p?.inventory); const kinds = Object.keys(p?.inventory ?? {}).length; const main = places[0];

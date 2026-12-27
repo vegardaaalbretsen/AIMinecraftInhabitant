@@ -541,3 +541,13 @@ test('while it sits out the night, the Director is told once, and a new project 
   await mind.stop();
   assert.equal(log.recent(50, 'director_woke').filter((e) => /night has fallen/.test(e.details.trigger)).length, 1); assert.equal(sitting, 1);
 });
+
+test('what it does meanwhile is its own choice: the Planner is told it, and a new one ends sitting still', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let sitting = 0; let n = 0;
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }), shelter: async (a, b) => { sitting++; await until(() => b.requests.some((r) => r.name === 'stop')); return { ok: false, reason: 'interrupted' }; } } });
+  const queue = fakeQueue({ director: () => (n++ ? { ...keepAnswer(), meanwhile: { what: 'hum a tune', finish: fin('has_item', { item: 'song', count: 1 }) } } : goalAnswer()), planner: (q) => (/hum a tune/.test(q.calls.at(-1).req.messages[1].content) ? act('eat') : act('shelter', { until_light: true })) });
+  const mind = start({ log, queue, body, timing: { directorGapMs: 0 } }); await until(() => sitting === 1);
+  mind.onHeartbeat({ where: { mc_day: 1, mc_time: 13000 } });
+  await until(() => log.recent(50, 'action_chosen').some((e) => e.details.skill === 'eat')); await mind.stop();
+  assert.equal(log.recent(50, 'plan_kept').at(-1).details.meanwhile.what, 'hum a tune');
+});
