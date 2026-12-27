@@ -87,4 +87,9 @@ Create these in prompt 00 and keep this list correct.
 | `npm run vision:check` | Checks that the build critic's model can see a picture (one call) |
 | `npm run test:mining -- hidden` | Ore hidden beside its tunnel, in the `mining` world: it must not know of it, and must notice what it passes (start `npm run server -- mining` first) |
 | `npm run test:mining -- find` | Prospects in natural terrain until it has iron and diamonds (25 min at most) |
+| `node tools/plan-test.js [minutes] [x] [z] [log]` | A test person plans and builds a hut from bare hands in `dev` (about 10 to 25 min) |
+| `node tools/hunt-test.js [x] [z] [what:direction,…]` | Tests hunting, closing in and searching in `dev` (about 3 min) |
+| `node tools/shelter-test.js <biome> [x] [z] [spots]` | Tests closing in on several spots of a landscape in `dev` (about 2 min) |
+| `node tools/choose-test.js [times]` | Ten invented situations for both characters (makes model calls) |
+| `node tools/replay.js <life or copy> <character> <other> [decisions] [times] [parallel]` | The replay test, rules in `docs/REPLAY.md` (makes model calls) |
 | `npm run test:skills` | Tests the skills 10 times each, plus once stopped halfway, in the `skills` world (about 20 min; start `npm run server -- skills` first) |

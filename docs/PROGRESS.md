@@ -137,3 +137,19 @@ Add one entry per session: date, what changed, evidence, open problems.
 - Fixed: the chat guard was installed before `bot.chat` existed; the version check used Paper's slow `/version`; the anti-xray setting caused a restart on every start.
 - The first measurement (189 calls) was invalid because of IDUN's response cache. Its report was removed; the raw calls stay in `data/_measure/life.db`.
 
+## Phase 03, evening of 27 December 2026
+
+**Live in both lives:** 03a since 18:10, 03b since 18:25, `hunt` and `search` since 18:59, `shelter` since 19:13 (from dusk to morning since 19:22), local time. Each restart begins the 24-hour run again.
+
+**Works:** the plan layer (Planter built a whole hut, 97 of 97 blocks, in 600 s without a break). Hunting (chicken, sheep, rabbit), searching (stops at what it sees) and closing in (11 of 12 spots in snowy forest), each tested in the game. Why they were missing is in `FINDINGS.md`.
+
+**Replay test, small run (5 and 3 decisions, 10 times, 612 s of calls, 0 failed): UNCLEAR.**
+
+| | Taste removed | Other sheet |
+| --- | --- | --- |
+| Halvor | 0 points (-26 to 26) | 0 points (-26 to 24) |
+| Toto | -3 points (-20 to 10) | -13 points (-37 to 0) |
+
+So there is no sign yet that tastes or sheets cause these choices. Six of the eight were `goal_kept`, and most of the rest came right after a death: what it was doing decides those. The numbers do not show whether a free choice, with no goal running, would differ. The invented situations of `choose-test` suggest it, but nobody has counted that by the rule.
+
+**Not done in phase 03:** 24 hours of running; 30 questions and a week of diary read by the human; five goals picked by the human; 30 judgements checked by hand; a clear replay result, or a changed Director input and a new run.
