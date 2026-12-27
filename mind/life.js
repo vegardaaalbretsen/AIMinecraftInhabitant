@@ -14,6 +14,9 @@ import { Mind } from './mind.js';
 import { ModelQueue } from './queue.js';
 import { IdunTransport } from './idun.js';
 import { temperOf } from './impressions.js';
+import { drivesOf } from './feelings.js';
+
+const temperament = (t) => ({ ...temperOf(t), drives: drivesOf(t?.drives) });
 
 export const STATUS_FILE = 'status.json';
 export const STOP_FILE = 'stop.request';
@@ -42,7 +45,7 @@ export function loadCharacter(id) {
   if (!name) throw new Error(`characters/${id}.md has no name`);
   // Read from the sheet once by tools/temper.js and kept beside it, so every copy of a character feels the same.
   const file = path.join(ROOT, 'characters', `${id}.temper.json`);
-  return { id, name, sheet, temper: temperOf(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
+  return { id, name, sheet, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
 }
 
 /** Delay before the next start: grows with failures in a row, never stops. */

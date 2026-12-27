@@ -1,0 +1,81 @@
+// What moves it from day to day besides its body: drives that rise with time and fall with events, and a mood that
+// events push and time fades. Code works both out of the event log each time, so nothing about them can be lost, and no
+// model decides how it feels. They say how it is, never what to do about it (rule 1).
+import { needs, EDIBLE } from './needs.js';
+import { inWords } from './impressions.js';
+
+const DAY = 24000;
+const HALF_LIFE = 8000; // ticks after which half of a push on the mood is left: a third of a day
+export const DRIVES = ['supplies', 'curiosity', 'pride', 'company'];
+const between = (v, a, b) => Math.min(b, Math.max(a, v));
+const two = (v) => Math.round(v * 100) / 100 || 0;
+
+/** How strongly a character feels each drive, from its temperament file. Anything missing or odd is ordinary. */
+export function drivesOf(t) {
+  return Object.fromEntries(DRIVES.map((k) => [k, Number.isFinite(t?.[k]) ? between(t[k], 0.3, 1.7) : 1]));
+}
+
+const when = (e) => e.mc_day * DAY + (e.mc_time ?? 0);
+
+/** What an event does to the mood, or null. `felt` is how strongly it feels anything, `company` how much people matter to it. */
+function push(e, felt, company) {
+  const d = e.details ?? {};
+  const v = {
+    death: () => (d.message ? [-0.6, `it died (${d.message})`] : null), // the body reports a death twice; this one has the cause
+    damaged: () => [-0.03 * Math.min(8, d.amount ?? 1), `it was hurt${d.by ? ` by a ${d.by}` : ''}`],
+    loss_noticed: () => [-0.3, 'something of its own was gone'],
+    project_failed: () => [-0.2, 'something it tried could not be done'],
+    project_stalled: () => [-0.15, 'nothing came of its work for a while'],
+    project_finished: () => [0.25, 'it finished a piece of work'],
+    goal_finished: () => [0.6, `it reached a goal: ${d.goal}`],
+    received: () => [0.3, `${d.from ?? 'someone'} gave it ${d.item ?? 'something'}`],
+    person_met: () => [0.15 * company, `it saw ${d.name}`],
+    slept: () => [0.15, 'it slept'],
+    first_impressions: () => { const s = [...(d.felt ?? [])].sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull))[0]; return s && Math.abs(s.pull) >= 0.3 ? [0.25 * s.pull, `it came across ${inWords(s.thing)} for the first time`] : null; },
+  }[e.kind]?.();
+  return v && [v[0] * felt, v[1]];
+}
+const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions'];
+
+/** @returns {{level:number, word:string, why:string[]}} from -1 (as low as it gets) to 1 */
+export function mood(log, where, { intensity = 1, drives = {} } = {}) {
+  if (where?.mc_day == null) return { level: 0, word: 'even', why: [] };
+  const now = where.mc_day * DAY + (where.mc_time ?? 0);
+  const rows = log.db.prepare(`SELECT kind, details, mc_day, mc_time FROM events WHERE mc_day IS NOT NULL AND kind IN (${PUSHES.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 300`).all(...PUSHES);
+  const by = new Map();
+  for (const r of rows) {
+    const age = Math.max(0, now - when(r));
+    if (age > 3 * DAY) continue;
+    const p = push({ ...r, details: JSON.parse(r.details) }, intensity, drives.company ?? 1);
+    if (p) by.set(p[1], (by.get(p[1]) ?? 0) + p[0] * 0.5 ** (age / HALF_LIFE));
+  }
+  const level = two(Math.tanh([...by.values()].reduce((s, v) => s + v, 0)));
+  const why = [...by].filter(([, v]) => Math.abs(v) >= 0.05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k]) => k);
+  return { level, word: word(level), why };
+}
+const word = (v) => (v <= -0.6 ? 'very low' : v <= -0.2 ? 'low' : v < 0.2 ? 'even' : v < 0.6 ? 'good' : 'very good');
+
+/**
+ * The body's needs and the character's own drives, each from 0 (fine) to 1 (urgent).
+ * @param {{log?:any, lastSleptDay?:number|null, drives?:object, stored?:object}} o stored: what lies in its chests
+ */
+export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {} } = {}) {
+  const out = needs(p, { lastSleptDay });
+  if (!log || p?.where?.mc_day == null) return out;
+  const now = p.where.mc_day * DAY + (p.where.mc_time ?? 0);
+  const since = (kinds) => {
+    const e = log.db.prepare(`SELECT mc_day, mc_time FROM events WHERE mc_day IS NOT NULL AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1`).get(...kinds)
+      ?? log.db.prepare('SELECT mc_day, mc_time FROM events WHERE mc_day IS NOT NULL ORDER BY id LIMIT 1').get();
+    return e ? Math.max(0, now - when(e)) / DAY : 0;
+  };
+  const add = (k, raw, why) => { out[k] = { level: two(between(raw * (drives[k] ?? 1), 0, 1)), why }; };
+  const all = { ...stored }; for (const [k, n] of Object.entries(p.inventory ?? {})) all[k] = (all[k] ?? 0) + n;
+  const food = Object.entries(all).filter(([k]) => EDIBLE.test(k)).reduce((s, [, n]) => s + n, 0);
+  const kinds = Object.keys(all).length;
+  add('supplies', 1 - 0.5 * Math.min(1, food / 16) - 0.5 * Math.min(1, kinds / 16), `owns ${food} food and ${kinds} kinds of things, counting its chests`);
+  const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);
+  const fresh = since(['first_impressions']); add('curiosity', fresh / 2, `${ago(fresh)} since it last came across anything new`);
+  const done = since(['project_finished', 'goal_finished']); add('pride', done / 2, `${ago(done)} since it last finished a piece of work`);
+  const met = since(['person_met', 'received']); add('company', met / 3, `${ago(met)} since it last saw anyone`);
+  return out;
+}

@@ -19,6 +19,12 @@ export function thingNamed(name) {
   return null;
 }
 
+/** A thing as one would say it: `clear` alone could be anything. */
+export function inWords(t) {
+  const [c, n] = String(t).split(':'); const name = (n ?? c).replace(/_/g, ' ');
+  return c === 'weather' ? (n === 'clear' ? 'clear weather' : name) : c === 'landscape' ? `the ${name} (a kind of landscape)` : name;
+}
+
 /** Two numbers from 0 to 1 that depend only on the seed and the name. */
 function draw(seed, name) {
   const h = createHash('sha256').update(`${seed}|${name}`).digest();

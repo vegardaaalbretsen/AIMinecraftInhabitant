@@ -29,6 +29,8 @@ export const KINDS = new Set([
   'safe_mode_entered', 'safe_mode_left',
   // memory (phase 03a)
   'first_impressions', 'person_met', 'taste_changed', 'taste_change_rejected', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written',
+  // choosing (phase 03b): choice_input is the exact input of a decision, so it can be replayed
+  'choice_input', 'goal_resumed', 'goal_finished', 'goal_dropped', 'willingness_set',
   // models
   'models_unavailable', 'models_available',
   // tests and the human

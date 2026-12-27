@@ -70,6 +70,13 @@ export class Possessions {
     return n;
   }
 
+  /** Everything in the chests it has filled itself, as it last saw them. */
+  allStored() {
+    const all = {};
+    for (const c of this.chests.values()) if (c.mine) for (const [k, n] of Object.entries(c.contents ?? {})) all[k] = (all[k] ?? 0) + n;
+    return all;
+  }
+
   /** What it perceives now. Returns the losses to log. */
   perceived(p) {
     const me = p?.where;

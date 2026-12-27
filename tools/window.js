@@ -55,6 +55,8 @@ td.k{white-space:nowrap;font-weight:600} code{font-size:12px;word-break:break-wo
 <h1 id="title">Mind window</h1><div class="muted" id="sub">loading…</div>
 <div class="grid">
  <div class="card"><h2>Goal</h2><div class="big" id="goal">–</div><div class="why" id="reason"></div></div>
+ <div class="card"><h2>Other open goals</h2><div id="others"></div></div>
+ <div class="card"><h2>Mood</h2><div id="mood"></div></div>
  <div class="card"><h2>Plan</h2><ol id="plan" style="margin:0;padding-left:1.4em"></ol></div>
  <div class="card"><h2>Project</h2><div class="big" id="project">–</div><div class="why" id="finish"></div><div class="why" id="step"></div></div>
  <div class="card"><h2>Action</h2><div class="big" id="action">–</div><div class="why" id="last"></div></div>
@@ -73,6 +75,7 @@ async function tick(){
   $('sub').innerHTML='mode <span class="pill">'+esc(m.mode||'no mind')+'</span> · body '+esc(st.state||'?')+(m.safe_since?' · <b class="bad">SAFE MODE since '+esc(m.safe_since)+'</b>':'')+' · updated '+esc(m.updated_at||'never');
   $('goal').textContent=m.goal?.goal||'none yet'; $('reason').textContent=m.goal?.reason?('because: '+m.goal.reason):'';
   $('project').textContent=m.project?.project||'none'; $('finish').textContent=m.project?('finished when: '+JSON.stringify(m.project.finish)+' · '+(m.project.state||'open')):'';
+  $('others').textContent=(m.goals||[]).filter(g=>g.id!==m.goal?.id).map(g=>g.goal).join(' | ')||'none'; $('mood').textContent=m.mood?m.mood.word+(m.mood.why.length?' ('+m.mood.why.join('; ')+')':''):'';
   $('plan').innerHTML=(m.plan?.parts||[]).map((p,i)=>'<li>'+(p.done?'<span class="ok">done</span> ':i===m.project?.part&&m.project?.state==='open'?'<b>now</b> ':'')+esc(p.what)+(p.done?' <span class="muted">'+esc(p.done.evidence)+'</span>':'')+'</li>').join('')||'none yet';
   $('step').textContent=m.step?('step: '+m.step.text):'';
   $('action').textContent=m.action?(m.action.skill+' '+JSON.stringify(m.action.args)):'(none running)';

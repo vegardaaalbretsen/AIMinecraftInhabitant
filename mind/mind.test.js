@@ -5,6 +5,7 @@ import { EventLog } from './log.js';
 import { Mind, safeChore } from './mind.js';
 import { FakeBody } from './fake_body.js';
 import { ModelsUnavailableError } from './queue.js';
+import { choiceMessages } from './prompts.js';
 import { traceActions } from '../tools/trace-check.js';
 
 const SKILLS = [
@@ -24,7 +25,11 @@ function fakeQueue({ director, planner }) {
     async call(role, req, o) {
       q.calls.push({ role, req, o });
       if (q.state === 'unavailable') throw new ModelsUnavailableError();
+      // a test's director() gives both halves of a decision at once: what it wants, and the plan for it
+      const half = req.response_format?.json_schema?.name;
+      if (half === 'plan' && q.whole) { const a = q.whole; q.whole = null; return { text: JSON.stringify(a) }; }
       const a = role === 'director' ? director(q) : planner(q);
+      if (half === 'choice') q.whole = a;
       return { text: JSON.stringify(a) };
     },
     stats: () => ({ state: q.state }),
@@ -169,13 +174,13 @@ test('the Planner keeps working while the Director thinks', async () => {
   const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') });
   const call = queue.call.bind(queue);
   queue.call = async (role, req, o) => {
-    if (role === 'director' && ++directorCalls === 2) await new Promise((r) => { release = r; }); // the daily review takes long
+    if (role === 'director' && ++directorCalls === 3) await new Promise((r) => { release = r; }); // the daily review takes long
     return call(role, req, o);
   };
   const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: { ...FAST, directorGapMs: 0 } }).start();
   await until(() => kinds(log).includes('action_result'));
   mind.onHeartbeat({ where: { mc_day: 1 } }); mind.onHeartbeat({ where: { mc_day: 2 } }); // a new day wakes the Director
-  await until(() => directorCalls === 2);
+  await until(() => directorCalls === 3);
   const before = log.recent(1000, 'action_result').length;
   await until(() => log.recent(1000, 'action_result').length >= before + 3);
   release();
@@ -310,7 +315,7 @@ test('when nothing comes of a project the Director is told, with the facts, and 
   await mind.stop();
   const s = log.recent(50, 'project_stalled').at(-1);
   assert.match(s.details.tries.join(), /eat/);
-  const asked = queue.calls.filter((c) => c.role === 'director')[1].req.messages[1].content;
+  const asked = queue.calls.filter((c) => c.role === 'director')[2].req.messages[1].content;
   assert.match(asked, /nothing has come of the project "p1"/);
   assert.equal(log.recent(50, 'project_failed').length, 0, 'the code gives up nothing by itself');
 });
@@ -350,7 +355,7 @@ test('a finish test that is already met is asked again once', async () => {
   await until(() => kinds(log).includes('action_result'));
   await mind.stop();
   assert.equal(asked, 2);
-  assert.match(queue.calls.filter((c) => c.role === 'director')[1].req.messages.at(-1).content, /already met/);
+  assert.match(queue.calls.filter((c) => c.role === 'director')[2].req.messages.at(-1).content, /already met/);
   assert.equal(log.recent(9, 'project_set').at(-1).details.finish.count, 20);
   assert.equal(log.recent(9, 'project_finished').length, 0);
 });
@@ -415,8 +420,8 @@ test('a design is completed, measured and settled before the plan counts; the Pl
   await until(() => log.recent(9, 'project_finished').length === 1);
   await mind.stop();
   const d = queue.calls.filter((c) => c.role === 'director');
-  assert.match(d[1].req.messages.at(-1).content, /How large \(size\)[^]*FORMAT/);
-  assert.match(d[2].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
+  assert.match(d[2].req.messages.at(-1).content, /How large \(size\)[^]*FORMAT/);
+  assert.match(d[3].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
   assert.equal(log.recent(9, 'plan_set').at(-1).details.design.design.size, 1);
   assert.deepEqual({ ...sent, _build_id: 0 }, { design: { kind: 'k', size: 1 }, x: 1, y: 64, z: 2, facing: 'south', _build_id: 0 });
   assert.equal(log.recent(9, 'project_finished').at(-1).details.evidence, 'all 40 blocks of the design stand');
@@ -438,7 +443,7 @@ test('a part that asks for something the game does not have is asked again, with
   const mind = start({ log, queue, body });
   await until(() => log.recent(9, 'project_set').length === 1);
   await mind.stop();
-  assert.match(queue.calls[1].req.messages.at(-1).content, /nothing called "dye".*red_dye, blue_dye/);
+  assert.match(queue.calls[2].req.messages.at(-1).content, /nothing called "dye".*red_dye, blue_dye/);
   assert.equal(mind.state.project.finish.item, 'red_dye');
 });
 
@@ -456,4 +461,54 @@ test('after a death far away a new plan keeps the design and what stands of it',
   assert.equal(n, 3, 'it is not asked to measure from afar');
   assert.deepEqual(mind.state.plan.design, { design: { kind: 'k' }, x: 1, y: 64, z: 2, facing: 'south' });
   assert.match(queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content, /30 of its 40 blocks stand/);
+});
+
+test('several goals: one is put aside with its plan and taken up again where it stopped, also after a restart', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; let first = null;
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
+  const two = planOf(['a', fin('has_item', { item: 'aa', count: 1 })], ['b', fin('has_item', { item: 'bb', count: 1 })]);
+  const answers = [
+    () => goalAnswer({ goal: 'one', lasts: 'weeks', gives_up: 'time', plan: two, wants: [{ goal: 'some day', reason: 'r', gives_up: 'x', lasts: 'whim' }], willing: 0.4, willing_why: 'busy' }),
+    () => { first = log.recent(9, 'goal_set')[0].id; return goalAnswer({ goal: 'two', lasts: 'whim', old_goal: 'later', old_goal_why: 'tired of it', plan: planOf(['c', fin('has_item', { item: 'cc', count: 1 })]) }); },
+    () => goalAnswer({ keep_goal: false, goal_id: first, old_goal: 'finished', keep_plan: true, plan: [] }),
+    () => goalAnswer({ keep_goal: false, goal_id: first, goal: 'one', old_goal: 'dropped', old_goal_why: 'silly', keep_plan: true, plan: [] }),
+  ];
+  const queue = fakeQueue({ director: () => (answers[n++] ?? (() => keepAnswer()))(), planner: () => act('eat') });
+  const mind = start({ log, queue, body });
+  await until(() => log.recent(9, 'project_set').length === 1);
+  body.perception.inventory.aa = 1;
+  await until(() => log.recent(9, 'plan_part_done').length + log.recent(9, 'project_finished').length === 1);
+  body.event('death', { message: 'x' }); await until(() => mind.state.goal?.goal === 'two');
+  body.event('death', { message: 'y' }); await until(() => mind.state.goal?.goal === 'one');
+  await until(() => mind.state.project?.project === 'b' && mind.state.project.state === 'open');
+  await mind.stop();
+  assert.match(log.recent(9, 'model_answer_invalid')[0].details.problem, /not finished/, 'the game shows when a goal is reached, not the model');
+  assert.deepEqual(log.recent(1, 'goal_dropped')[0].details.why, 'silly');
+  assert.deepEqual(mind.state.goals.map((g) => g.goal).sort(), ['one', 'some day']);
+  assert.equal(mind.state.plan.parts[0].done != null, true, 'what was done of it still is');
+  assert.equal(traceActions(log).untraced.length, 0);
+  const again = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }); again.restore();
+  assert.equal(again.state.goal.goal, 'one'); assert.equal(again.state.goal.gives_up, 'time');
+  assert.equal(again.state.goals.length, 2); assert.equal(again.state.willing.willing, 0.4);
+  assert.equal(again.state.plan.parts[0].done != null, true); assert.equal(again.state.project.project, 'b');
+});
+
+test('the exact input of a decision is saved before it, and gives the same request again', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') });
+  const mind = start({ log, queue, body }); await until(() => kinds(log).includes('goal_set')); await mind.stop();
+  const e = log.recent(9, 'choice_input')[0];
+  assert.ok(e.id < log.recent(9, 'goal_set')[0].id);
+  assert.deepEqual(choiceMessages(e.details), queue.calls[0].req.messages.slice(0, 2));
+  assert.ok(!queue.calls.some((c) => /choice_input/.test(c.req.messages[1].content)));
+});
+
+test('mending the same building over and over is not progress: the Director is told', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const survey = () => ({ questions: [], loaded: true, total: 40, right: 40, parts: {}, needs: {}, clear: 0, built: true });
+  const body = new FakeBody({ survey, skills: { build: () => ({ ok: true, details: { placed: 1 } }) } });
+  const design = { design_json: '{"kind":"k"}', x: 1, y: 64, z: 2, facing: 'south' };
+  const queue = fakeQueue({ director: () => goalAnswer({ design, plan: planOf(['get well', fin('health_at_least', { count: 30 })], ['put it up', fin('built')]) }), planner: () => act('build') });
+  const mind = start({ log, queue, body, timing: { ...FAST, stallMs: 60 } });
+  await until(() => kinds(log).includes('project_stalled')); await mind.stop();
 });

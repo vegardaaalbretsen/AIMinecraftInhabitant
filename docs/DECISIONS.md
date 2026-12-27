@@ -60,6 +60,9 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | What it put in chests counts as owned, as it last saw it; a chest that is gone counts for nothing | The human's example: 300 cobblestone in a chest, then off for wood |
 | 27 Dec 2026 | `build` begins with part of the materials and goes on later; `quarry` gets stone from inside the ground | Placed blocks survive a death, carried ones do not. 101 cobblestone took about 100 s, against about 8 min with `collect`, which also led into lava |
 | 27 Dec 2026 | The Director keeps `reasoning_effort: low` for plans too | `medium` took 5 to 7 minutes on two real situations, and one never ended; `low` took 10 to 150 s with sound plans |
+| 27 Dec 2026 | A decision has two halves, asked apart: first what it wants, told only who it is, how it feels, what it remembers and what is around it; then the plan. | Asked together, 14 of 20 choices in ten invented situations were a small house. The prompt spoke at length of how to describe a building. Asked apart, 2 of 20 were. It weighs three to five wants before it chooses, and they are logged |
+| 27 Dec 2026 | Needs and mood are worked out from the log by code each time, and how strongly a character feels each comes from its sheet (`characters/<id>.temper.json`, written once by `tools/temper.js`) | Nothing about them can be lost, and no model decides how it feels |
+| 27 Dec 2026 | Several goals are open at once, each with its own plan, which is kept while another goal is worked on. A goal counts as finished only when every part of its plan is | Success comes from the game, not from a model's opinion |
 
 ## Open
 
