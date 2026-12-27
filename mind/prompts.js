@@ -169,7 +169,7 @@ export function formatResult(r) {
   const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
     ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
   return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
-    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
 }
 
 export function formatBlocked(b) {

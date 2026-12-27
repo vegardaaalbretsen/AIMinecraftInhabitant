@@ -23,6 +23,7 @@ import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { keepDry, mineDry } from './dry.js';
+import { collectOre, isOreName } from './vein.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -55,15 +56,23 @@ export const SKILLS = {
     done: (bot, a) => dist(bot, new Vec3(a.x, a.y, a.z)) <= (a.distance ?? 2) + 1.5,
   },
   collect: {
-    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop.',
+    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop. For ore: leave count out to take the whole vein, also what shows up behind it; with a count it stops at that many items.',
     args: { block: 'string', count: 'number?' },
     timeout_s: 300, retry_when: ['sight'],
     needs: (bot, a) => {
       if (!block(a.block) && !['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(a.block)) return [`a block called ${a.block}`];
       return near(bot, collectTargets(bot, a.block).types, 64) ? [] : [`a ${a.block} it has seen nearby`];
     },
-    run: (bot, a) => { const go = () => skills.collectBlock(bot, a.block, a.count ?? 1); return mineDry(a.block) ? keepDry(bot, go) : go(); },
+    run: async (bot, a) => {
+      if (isOreName(a.block)) {
+        const name = a.block.replace(/^deepslate_/, ''); // one vein can run through both kinds of rock
+        return (a._vein = await keepDry(bot, () => collectOre(bot, name, collectTargets(bot, name).types, a.count)));
+      }
+      const go = () => skills.collectBlock(bot, a.block, a.count ?? 1);
+      return mineDry(a.block) ? keepDry(bot, go) : go();
+    },
     done: (bot, a, before) => {
+      if (a._vein && !a.count && a._vein.left_of_vein > 0) return false;
       const { drops } = collectTargets(bot, a.block);
       const now = inv(bot);
       return drops.reduce((s, d) => s + (now[d] ?? 0) - (before[d] ?? 0), 0) >= (a.count ?? 1);

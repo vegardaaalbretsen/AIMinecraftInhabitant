@@ -107,9 +107,13 @@ try {
       const known = {};
       for (const q of bot.findBlocks({ matching: (b) => /iron_ore|diamond_ore/.test(b?.name ?? ''), maxDistance: 32, count: 64 })) { const n = bot.blockAt(q, false)?.name; if (n) known[n] = (known[n] ?? 0) + 1; }
       const trip = { y, ok: r.ok, reason: r.reason, seconds: Math.round(r.ms / 1000), ...r.details, at: [p.x, p.y, p.z], health: bot.health, collected: {} };
-      for (const [name, count] of Object.entries(known)) {
-        const c = await runner.run('collect', { block: name.replace('deepslate_', '').replace('_ore', ''), count });
-        trip.collected[name] = { gained: c.gained, reason: c.reason }; console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''}`);
+      for (const name of new Set(Object.keys(known).map((n) => n.replace('deepslate_', '').replace('_ore', '')))) {
+        for (let vein = 1; vein <= 6; vein++) { // vein by vein, as long as it knows of one and gets it
+          const c = await runner.run('collect', { block: name });
+          (trip.collected[name] ??= []).push({ gained: c.gained, reason: c.reason, ...c.details });
+          console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''} mined ${c.details?.mined}, left of the vein ${c.details?.left_of_vein}`);
+          if (!c.ok) break;
+        }
       }
       report.trips.push(trip);
       if (r.reason === 'needs_missing') { await runner.run('eat', {}); await wait(10_000); } // hurt or hungry: rest, as the Planner would
