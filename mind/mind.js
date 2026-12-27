@@ -225,7 +225,11 @@ export class Mind {
           }
         }
         if (!problem && !told) answer = a.keep_plan ? a : settled;
-      } catch (e) { if (e instanceof BodyGoneError) throw e; problem = `it was not usable (${e.message})`; }
+      } catch (e) {
+        // a fault in the body is not a fault in the answer: saying so would make it drop a sound plan
+        if (!(e instanceof SyntaxError) && !(e instanceof TypeError)) throw e;
+        problem = `it was not usable (${e.message})`;
+      }
       if (problem) this.#record('model_answer_invalid', { role: 'director', problem: problem.slice(0, 1500) }, wokeId);
       if (!answer) messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: told ?? `Your last answer was not usable: ${problem}. Answer again.` });
     }

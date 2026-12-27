@@ -7,7 +7,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as skills from '../../src/agent/library/skills.js';
-import { compile } from './compile.js';
+import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
 import { blockInfo } from './info.js';
 import { placeOriented, matches, isEmpty, itemFor, REACH } from './place.js';
@@ -79,7 +79,7 @@ export function isBuilt(bot, a, plan = planFor(bot, a)) {
  * same things a builder finds by pacing out the site and counting; it changes nothing.
  */
 export function survey(bot, a) {
-  if (!OPPOSITE[a.facing]) return { questions: ['Which way does the front face (facing: north, south, east or west)?'] };
+  if (!DIRS[a.facing]) return { questions: ['Which way does the front face (facing: north, south, east or west)?'] };
   if (![a.x, a.y, a.z].every(Number.isInteger)) return { questions: ['Where is its front-left corner (x, y, z, whole numbers)?'] };
   const plan = planFor(bot, a);
   if (plan.questions.length) return { questions: plan.questions, format: DESIGN_FORMAT };
