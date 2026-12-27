@@ -46,6 +46,9 @@ export function eventLine(e) {
 export const withoutIds = (text, ids = []) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').replace(/(?:[\s,;]*#\d+)+\s*$/, '')
   .replace(/\s*[([]([\d\s,;]+)[)\]]\s*$/, (all, list) => (list.match(/\d+/g)?.every((n) => ids.includes(Number(n))) ? '' : all)).trim();
 
+/** The events a line names. A model sometimes writes them into the text and leaves their own field empty. */
+export const idsOf = (l) => (l.event_ids?.length ? l.event_ids : [...String(l.text ?? '').matchAll(/#(\d+)/g)].map((m) => Number(m[1])));
+
 /** Why a line does not hold against the events it names, or null when it does. */
 export function checkLine({ text, event_ids: ids }, shown) {
   if (!String(text ?? '').trim()) return 'it is empty';
@@ -110,7 +113,7 @@ export class NightShift {
     const cause = [...shown.keys()].at(-1);
     const answer = await this.#ask(this.#dayMessages(day, shown), DAY_SCHEMA, 'day', cause);
     const reject = (what, l, problem) => this.log.append({ source: 'mind', kind: 'diary_line_rejected', details: { what, day, text: l.text, event_ids: l.event_ids, problem }, cause_id: cause });
-    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).map((l) => ({ ...l, text: withoutIds(l.text, l.event_ids) })).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
+    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).map((l) => { const event_ids = idsOf(l); return { ...l, event_ids, text: withoutIds(l.text, event_ids) }; }).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
     const diary = keep('diary', answer.diary); const insights = keep('insight', answer.insights); const episodes = keep('episode', answer.episodes); const self = keep('self', answer.self);
     if (!diary.length) throw new Error(`No line of the diary for day ${day} held`);
     const vectors = await this.embed(episodes.map((e) => e.text));
@@ -189,7 +192,7 @@ Write:
 Rules: never state something the named events do not show. Do not guess causes, feelings of others or what lay out of sight. Tell it as someone who lived it: the log's own words, such as call, event, needs_missing, skill, reflex or interrupted, are not words of that world. Keep event ids out of the text. Copy numbers and names exactly, as digits; leave a number out rather than round it. An action_result with ok false did not happen. A project_set or goal_set is a plan, not a deed. Answer with JSON only.` },
     { role: 'user', content: `# Who ${n} is\n${this.character.sheet.trim()}
 
-# What it wrote about itself last\n${self?.text ?? 'Nothing yet.'}
+# What it wrote about itself last\n${self?.text.replace(/ \[#[^\]]*\]/g, '') ?? 'Nothing yet.'}
 
 # Its last diary entry\n${last ? `Day ${last.mc_day}: ${JSON.parse(last.lines).map((l) => l.text).join(' ')}` : 'This is the first.'}
 

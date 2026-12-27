@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
 import { Memory } from './memory.js';
 import { catchUp, metBefore } from './remember.js';
-import { NightShift, checkLine, withoutIds } from './nightshift.js';
+import { NightShift, checkLine, idsOf, withoutIds } from './nightshift.js';
 
 function life() {
   let where = { mc_day: 1, mc_time: 500, dimension: 'overworld', x: 10, y: 64, z: 20 };
@@ -118,4 +118,13 @@ test('a life older than its memory has met what it held and what hurt it, not wh
   body('action_result', { ok: true, skill: 'collect', args: { block: 'diamond_ore' }, gained: { dirt: 2 } });
   body('damaged', { by: 'spider', amount: 2 }); body('damaged', { by: null, amount: 1 });
   assert.deepEqual(metBefore(log).sort(), ['block:dirt', 'creature:spider']);
+});
+
+test('events named in the text count when their own field is empty, and are checked all the same', async () => {
+  const { memory, night, asked, body, go, says } = life(); const id = body('home_set', { x: 1, y: 2, z: 3 });
+  assert.deepEqual(idsOf({ text: 'I dug. [#4 #5]', event_ids: [] }), [4, 5]);
+  says({ ...empty, diary: [{ text: `Home. [#${id}]`, event_ids: [] }, { text: 'Not so. [#999]', event_ids: [] }], self: [{ text: 'I live here.', event_ids: [id] }] });
+  go({ mc_day: 2 }); const next = body('home_set', { x: 1, y: 2, z: 3 }); await night.writeDay(1);
+  assert.deepEqual(JSON.parse(memory.db.prepare('SELECT lines FROM diary').get().lines), [{ text: 'Home.', event_ids: [id] }]);
+  says({ ...empty, diary: [{ text: 'Again.', event_ids: [next] }] }); await night.writeDay(2); assert.doesNotMatch(asked.at(-1).req.messages[1].content.split('# Its last diary')[0], /\[#/);
 });
