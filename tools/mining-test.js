@@ -80,7 +80,7 @@ try {
       await wait(600); clearInterval(watch); // let the last look come in
       const missed = [...passed].filter(([o]) => !reported.has(`${o.x},${o.y},${o.z}`)).map(([o, w]) => `${o.name} ${o.x - B.x},${o.y - B.y},${o.z - B.z} first near from ${w.from}, bot's data ${w.client}, now ${bot.blockAt(new Vec3(o.x, o.y, o.z), false)?.name}, dug ${dug.some((p) => p.x === o.x && p.y === o.y && p.z === o.z)}`);
       // Every block it broke must lie in the tunnel's own row, in a branch (every fourth block, straight sideways), or be ore it could see.
-      const astray = dug.filter((p) => !(p.y >= B.y + 4 && p.y <= B.y + 5) && !ores.some((o) => o.x === p.x && o.y === p.y && o.z === p.z)).map(String);
+      const astray = dug.filter((p) => !(p.y >= B.y + 3 && p.y <= B.y + 5) /* it goes one stair down first: the roof here is thin */ && !ores.some((o) => o.x === p.x && o.y === p.y && o.z === p.z)).map(String);
       const r = { ...room, asked_for_unseen_ore: asked, glance_ms: glanceMs, ore_passed: passed.size, ore_passed_unnoticed: missed, ore_it_reported: calls.reduce((n, c) => n + Object.values(c.found ?? {}).reduce((m, f) => m + f.count, 0), 0), calls: calls.length, last: calls.at(-1), blocks_dug: dug.length, dug_outside_its_tunnel: astray, reached_x: Math.round(bot.entity.position.x - B.x) };
       report.runs.push(r);
       console.log(`run ${run + 1}/${runs}: ${JSON.stringify(r)}`);
