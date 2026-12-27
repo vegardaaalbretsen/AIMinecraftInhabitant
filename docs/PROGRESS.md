@@ -4,6 +4,11 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- 03b (Director, needs and mood), branch `phase_03b`:
+  - Done: needs, mood, several goals, choosing apart from planning, willingness for small favours, waking on a strong first impression, the exact input of every choice (`choice_input`).
+  - Tested without the game: `node tools/choose-test.js 3` gives 60 choices in ten invented situations (2 min). Halvor and Toto differ clearly. The prompt asks for 20 times each, read together with the human: not done.
+  - Open: 24 hours in the game; five goals picked by the human; the human telling the two apart.
+- 03c (replay tests): `tools/replay.js`, rules in `docs/REPLAY.md`. The first small run (five decisions) needs decisions made with 03b.
 - Plan layer (27 Dec, asked for by the human, branch `fix_stuck`): goal -> plan -> project -> step -> action. See `docs/DECISIONS.md`.
   - In the game, test person Planter (`tools/plan-test.js`, real models, `dev` world): from bare hands to a whole 5x5 cobblestone hut, 97 of 97 blocks, about 20 min of play. **Not one unbroken run**: it was stopped twice (once for low memory, once by the test's own time limit) and carried on from its log, and it died once to a skeleton. Two earlier tries did not finish (the best had 70 of 97 blocks). So: shown once, not shown to be reliable.
   - `quarry`: about 101 cobblestone in 98 to 130 s at four sites, unhurt. It refuses where it finds no firm, dry ground near.
