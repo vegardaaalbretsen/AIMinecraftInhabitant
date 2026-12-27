@@ -445,7 +445,7 @@ export class Mind {
     // mending what stood already is no progress: more of the design has to stand than ever before
     const right = this.survey?.right ?? 0; const more = right > this.progress.right; if (more) this.progress.right = right;
     if (news.length || (skill === 'build' && this.state.plan?.design ? more : result.ok && !CHANGES_NOTHING.has(skill))) { this.progress.at = Date.now(); return; }
-    if (skill === 'wait' && result.ok) { this.progress.at += result.ms ?? 0; return; }
+    if ((skill === 'wait' || skill === 'shelter') && result.ok) { this.progress.at += result.ms ?? 0; return; }
     const project = this.state.project;
     if (project?.state !== 'open' || this.directing || this.state.safe_since || Date.now() - this.progress.at < this.timing.stallMs) return;
     const minutes = Math.round((Date.now() - this.progress.at) / 60_000);
