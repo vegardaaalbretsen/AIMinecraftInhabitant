@@ -8,6 +8,7 @@
 const NEAR = 6;            // blocks: close enough to see whether a frame or an animal is still there
 const ANIMAL_GONE_MS = 60_000; // an animal not in sight from its spot for this long is missing, not just behind it
 
+const NO_CHEST = 'no chest there';
 const key = (p) => `${p.x},${p.y},${p.z}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -29,7 +30,8 @@ export class Possessions {
   /** Restores the memory from the log: the last chest contents, frames and animals seen. */
   restore(events) {
     for (const e of events) {
-      if (e.kind === 'container_seen' && e.details?.when === 'closed') this.chests.set(key(e.details), { ...e.details, at: e.real_time });
+      if (e.kind === 'container_seen') this.#seen({ mc_day: e.mc_day, ...e.details }, e.real_time);
+      else if (e.kind === 'loss_noticed' && e.details?.now === NO_CHEST) this.chests.delete(key(e.details));
     }
   }
 
@@ -38,13 +40,34 @@ export class Possessions {
    * and 'closed', so only the difference between the last close and the next open counts.
    */
   container(d) {
-    const k = key(d);
-    const last = this.chests.get(k);
-    if (d.when === 'closed') { this.chests.set(k, { ...d, at: this.now() }); return null; }
-    if (!last) return null;
+    const last = this.chests.get(key(d));
+    this.#seen(d, this.now());
+    if (d.when === 'closed' || !last) return null;
     const gone = fewer(last.contents, d.contents);
     if (!Object.keys(gone).length) return null;
     return { what: 'chest', block: d.block, x: d.x, y: d.y, z: d.z, missing: gone, was: last.contents, now: d.contents };
+  }
+
+  /** Remembers a chest as it was at this moment. One it has put something into itself counts as its own store. */
+  #seen(d, at) {
+    const k = key(d); const last = this.chests.get(k);
+    const added = d.when === 'closed' && last?.when === 'opened' && Object.keys(fewer(d.contents, last.contents)).length > 0;
+    this.chests.set(k, { ...d, at, mine: !!last?.mine || added });
+  }
+
+  /** It went to a chest it remembers and there is none. Returns the loss to log, or null. */
+  chestGone(at) {
+    const last = this.chests.get(key(at));
+    if (!last) return null;
+    this.chests.delete(key(at));
+    return { what: 'chest', block: last.block, x: last.x, y: last.y, z: last.z, missing: last.contents, was: last.contents, now: NO_CHEST };
+  }
+
+  /** How many of an item lie in the chests it has filled itself, as it last saw them. */
+  stored(item) {
+    let n = 0;
+    for (const c of this.chests.values()) if (c.mine) n += c.contents?.[item] ?? 0;
+    return n;
   }
 
   /** What it perceives now. Returns the losses to log. */

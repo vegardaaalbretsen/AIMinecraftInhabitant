@@ -92,10 +92,10 @@ export class NightShift {
     return this.working;
   }
 
-  /** The oldest day not written yet, or null. Today counts from dusk on. */
+  /** The first day not written yet, in the order it was lived, or null. Today counts from dusk on. */
   nextDay(today, time) {
     const upto = this.db.prepare('SELECT MAX(to_event) n, MAX(mc_day) d FROM diary').get();
-    const day = this.db.prepare(`SELECT MIN(mc_day) d FROM events WHERE id > ? AND mc_day > ? AND kind IN (${[...LIVED].map(() => '?').join(',')})`).get(upto.n ?? 0, upto.d ?? -1, ...LIVED)?.d;
+    const day = this.db.prepare(`SELECT mc_day d FROM events WHERE id > ? AND mc_day > ? AND kind IN (${[...LIVED].map(() => '?').join(',')}) ORDER BY id LIMIT 1`).get(upto.n ?? 0, upto.d ?? -1, ...LIVED)?.d;
     return day == null || day > today || (day === today && time < DUSK) ? null : day;
   }
 
@@ -103,7 +103,7 @@ export class NightShift {
     const from = (this.db.prepare('SELECT MAX(to_event) n FROM diary').get().n ?? 0) + 1;
     // up to the first event of a later day: records without a day, such as a restart, must not carry it past that
     const later = this.db.prepare('SELECT MIN(id) n FROM events WHERE id >= ? AND mc_day > ?').get(from, day).n ?? Number.MAX_SAFE_INTEGER;
-    const events = this.db.prepare('SELECT id FROM events WHERE id >= ? AND id < ? ORDER BY id').all(from, later).map((r) => this.log.get(r.id));
+    const events = this.db.prepare('SELECT id FROM events WHERE id >= ? AND id < ? ORDER BY id').all(from, later).map((r) => this.memory.event(r.id));
     const shown = new Map(events.filter((e) => e.mc_day != null && SHOWN.has(e.kind) && !NOT_LIVED.has(e.details?.reason)).map((e) => [e.id, e]));
     const to = events.at(-1).id;
     const cause = [...shown.keys()].at(-1);

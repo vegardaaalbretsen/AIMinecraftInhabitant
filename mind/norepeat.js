@@ -53,6 +53,8 @@ export class NoRepeat {
     }
     // Being stopped, replaced or killed says nothing about the action itself.
     if (['stopped', 'replaced', 'died', 'body_gone'].includes(result.reason)) return;
+    // Work that got somewhere and ran out of time is not a failure to repeat: it goes on where it stopped.
+    if ((result.details?.placed > 0 && !result.details.out_of) || result.details?.got > 0) return;
     const parts = this.#parts(skill, result.reason);
     this.failed.set(key, { skill, args, reason: result.reason, missing: result.missing, parts, sig: signature(after, parts), at: new Date().toISOString() });
   }

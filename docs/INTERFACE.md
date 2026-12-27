@@ -14,6 +14,8 @@ Each request is `{type: 'request', id, name, args}`. The body answers with `{typ
 | `stop` | none | Stops the running skill. The reflexes keep working. |
 | `perceive` | none | What a player in its place could see right now (see below). |
 | `skills` | none | Each skill's name, description, argument types and time limit. |
+| `survey` | `{design, x, y, z, facing}` | Holds a design against its site and changes nothing: what is unclear in it, how many blocks stand, what it still takes, what is in the way. `loaded: false` when the site is too far away to see. |
+| `unknown_names` | `{items, blocks}` | Which of these names the game does not have, each with names that come close. |
 | `quit` | none | Leaves the game. The process exits. |
 
 The mind's link is attached only while a body is in the game: from the body's `spawned` event until its process exits. A request while no body is attached fails at once with `BodyGoneError`.
@@ -92,6 +94,7 @@ Added in phase 02a. None is tied to a trait or a mood; the Planner just has more
 | `build {design, x, y, z, facing}` | Phase 02b builder (`body/inhabitant/build/`): compiles the design, clears and levels the site, lays the foundation, places every block the way it faces, with scaffolding, then checks and repairs. Reports `block_placed` for each block. Run again to carry on | Every block of the design is in place, the spots that must be empty are, and no scaffolding is left |
 | `photograph {x, y, z, distance?}` | Mindcraft's camera, from a dry open spot | The picture is saved in `data/<life>/photos` |
 | `prospect {way?, direction?, y?, length?, minutes?}` | Phase 02c (`body/inhabitant/prospect.js`): walks into a cave it can see, else digs stairs down to `y` and a tunnel with side branches. Lights the way, turns back in time | It saw ore it had not seen before, or moved at least 8 blocks. `details` says what it found, why it ended and whether it is back at the entrance |
+| `quarry {count, item?}` | `body/inhabitant/quarry.js`: stairs down into rock, the way in closed behind it, then a hall three wide and three high. Turns away from water and lava | It carries that many more of the item (cobblestone if left out) |
 | `look_in {x, y, z}` | Opens a chest or barrel it has seen and closes it again | It saw inside |
 
 Dyeing blocks (wool, carpet, glass, terracotta, concrete powder) uses `craft`. The name tag recipe comes from the world's datapack (`server/datapack`), and the body learns it from the same file.

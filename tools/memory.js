@@ -2,11 +2,12 @@
 // behind it. Reads only. npm run memory -- <life>, or the path of a copy instead of a life. Add a last word "print" to
 // only write the page and name it.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig, lifeConfig, ROOT } from '../config/load.js';
 import { eventLine } from '../mind/nightshift.js';
+import { loadCharacter } from '../mind/life.js';
 
 const [which, how] = process.argv.slice(2);
 if (!which) { console.log('npm run memory -- <life>'); process.exit(1); }
@@ -33,10 +34,16 @@ const tastes = felt.length ? `<table><tr><th>Thing</th><th>Now</th><th>At first<
 const facts = all('SELECT * FROM facts ORDER BY id DESC LIMIT 400').map((f) => line(`${f.about}: ${f.subject}, ${f.key} = ${f.value} (${f.how}, day ${f.mc_day})`, [f.event_id])).join('');
 const refused = all("SELECT details FROM events WHERE kind IN ('diary_line_rejected', 'taste_change_rejected') ORDER BY id DESC").map((e) => JSON.parse(e.details)).map((d) => line(`${d.text ?? `${d.thing} ${d.change}: ${d.why}`} (left out: ${d.problem})`, d.event_ids ?? [])).join('');
 
+const life = loadConfig().lives[which];
+const temper = life?.character && loadCharacter(life.character).temper;
+const file2 = life?.character && path.join(ROOT, 'characters', `${life.character}.temper.json`);
+const whys = file2 && existsSync(file2) ? JSON.parse(readFileSync(file2, 'utf8')) : {};
+const temperament = temper ? `<p><b>How strongly it feels: ${temper.intensity}</b> (0.5 muted, 1 ordinary, 1.5 strong). ${esc(whys.intensity_why ?? '')}</p><p><b>How readily it takes to new things: ${temper.warmth}</b> (-1 wary, 0 neutral, 1 open). ${esc(whys.warmth_why ?? '')}</p>` : '';
+
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Memory of ${esc(path.basename(which))}</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:52rem;margin:2rem auto;padding:0 1rem}summary{cursor:pointer;padding:.2rem 0}li{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:.2rem .6rem .2rem 0;border-bottom:1px solid #8884}pre{white-space:pre-wrap;font:inherit}nav a{margin-right:1rem}</style>
 <h1>Memory of ${esc(path.basename(which))}</h1><p>Click a line to see the events in the log behind it. Tastes run from -1 (put off) to 1 (drawn to).</p>
-${section('Diary, newest day first', diary)}${section('Chapters', chapters)}${section('Who it is', self && `<pre>${esc(self.text)}</pre>`)}${section('Tastes', tastes)}${section('Left out by the check', refused)}${section('Exact facts, newest first', facts)}</html>`;
+${temperament && section('Temperament', temperament)}${section('Diary, newest day first', diary)}${section('Chapters', chapters)}${section('Who it is', self && `<pre>${esc(self.text)}</pre>`)}${section('Tastes', tastes)}${section('Left out by the check', refused)}${section('Exact facts, newest first', facts)}</html>`;
 const dir = path.join(ROOT, 'data', 'pages'); mkdirSync(dir, { recursive: true });
 const out = path.join(dir, `${path.basename(which).replace(/\W+/g, '_')}.html`); writeFileSync(out, html);
 console.log(out);

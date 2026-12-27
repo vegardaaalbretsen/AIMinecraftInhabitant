@@ -4,8 +4,13 @@
 
 export const FINISH_KINDS = {
   has_item: { args: { item: 'string', count: 'number' }, says: 'it carries at least <count> of <item>' },
+  owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together' },
+  materials_ready: { args: {}, says: 'it has, carried and in its chests together, everything the design still takes; what stands already counts (only with a design)' },
+  built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
-  block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it can see a <block> within <radius> blocks of x y z' },
+  block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'one single <block> is in sight within <radius> blocks of x y z. It shows one block and nothing more, so it cannot show that a larger work is done' },
+  health_at_least: { args: { count: 'number' }, says: 'its health is at least <count> of 20' },
+  food_at_least: { args: { count: 'number' }, says: 'its food is at least <count> of 20' },
   slept: { args: {}, says: 'it has slept in a bed since the project began' },
 };
 
@@ -35,16 +40,30 @@ export const bareName = (n) => String(n).trim().replace(/^minecraft:/, '');
  * Whether the game shows the project finished.
  * @param {object} f a finish test
  * @param {object} p the current Perception
- * @param {{sleptSinceStart?:boolean}} history
+ * @param {{sleptSinceStart?:boolean, owned?:(item:string)=>{carried:number, stored:number}, survey?:any}} history
+ *   owned: what it carries and has in chests as it last saw them; survey: its design held against the world
  * @returns {{done:boolean, evidence:string}}
  */
-export function evaluateFinish(f0, p, { sleptSinceStart = false } = {}) {
+export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, survey = null } = {}) {
   // Projects logged before names were cleaned may still say "minecraft:..."
   const f = { ...f0, item: f0.item && bareName(f0.item), block: f0.block && bareName(f0.block) };
   switch (f.kind) {
     case 'has_item': {
       const n = p.inventory?.[f.item] ?? 0;
-      return { done: n >= f.count, evidence: `carries ${n} ${f.item}` };
+      return { done: n >= f.count, evidence: `carries ${n} of ${f.count} ${f.item}` };
+    }
+    case 'owns_item': {
+      const o = owned?.(f.item) ?? { carried: p.inventory?.[f.item] ?? 0, stored: 0 };
+      return { done: o.carried + o.stored >= f.count, evidence: `has ${o.carried + o.stored} of ${f.count} ${f.item} (carries ${o.carried}, ${o.stored} in chests)` };
+    }
+    case 'materials_ready': {
+      if (!survey?.loaded) return { done: false, evidence: 'the design has not been measured from here' };
+      const lacks = Object.entries(survey.needs).map(([k, n]) => { const o = owned?.(k) ?? { carried: 0, stored: 0 }; return [k, n - o.carried - o.stored]; }).filter(([, n]) => n > 0);
+      return { done: !lacks.length, evidence: lacks.length ? `still lacks ${lacks.map(([k, n]) => `${n} ${k}`).join(', ')}` : 'has everything the design still takes' };
+    }
+    case 'built': {
+      if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };
+      return { done: !!survey.built, evidence: survey.built ? `all ${survey.total} blocks of the design stand` : `${survey.right} of ${survey.total} blocks of the design stand` };
     }
     case 'at_place': {
       const d = distance(p.where, f);
@@ -58,6 +77,8 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false } = {}) {
       const d = distance(b.nearest, f);
       return { done: d <= f.radius, evidence: `nearest ${f.block} it sees is ${d.toFixed(1)} blocks from the place` };
     }
+    case 'health_at_least': return { done: (p.health ?? 0) >= f.count, evidence: `health ${p.health} of ${f.count}` };
+    case 'food_at_least': return { done: (p.food ?? 0) >= f.count, evidence: `food ${p.food} of ${f.count}` };
     case 'slept':
       return { done: sleptSinceStart, evidence: sleptSinceStart ? 'slept since the project began' : 'has not slept since the project began' };
     default:

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
 import { Memory } from './memory.js';
-import { catchUp } from './remember.js';
+import { catchUp, metBefore } from './remember.js';
 import { NightShift, checkLine, withoutIds } from './nightshift.js';
 
 function life() {
@@ -96,4 +96,26 @@ test('what was asked for is no evidence, what came of it is', () => {
   const shown = new Map([[1, { id: 1, kind: 'action_result', mc_day: 5, details: { ok: true, skill: 'craft', args: { item: 'spruce_planks', count: 9 }, gained: { spruce_planks: 36 } } }]]);
   assert.equal(checkLine({ text: 'I made 36 planks.', event_ids: [1] }, shown), null);
   assert.match(checkLine({ text: 'I made 9 planks.', event_ids: [1] }, shown), /number 9/);
+});
+
+test('a clock set back to day 0 neither stops the diary nor shows in it', async () => {
+  const { memory, night, asked, body, go, says } = life();
+  says((req) => { const id = Number(req.messages[1].content.split('# The log')[1].match(/#(\d+)/)[1]); return { ...empty, diary: [{ text: 'A day.', event_ids: [id] }], episodes: [{ text: 'It ate.', importance: 0.5, event_ids: [id] }] }; });
+  body('home_set', { x: 1, y: 2, z: 3 });
+  go({ mc_day: 2, mc_time: 900 }); body('home_set', { x: 1, y: 2, z: 3 });
+  go({ mc_day: 0, mc_time: 1000 }); const back = body('death', { message: 'fell' });
+  go({ mc_day: 3, mc_time: 500 });
+  assert.equal(night.nextDay(3, 500), 1);
+  await night.writeDay(1); assert.equal(night.nextDay(3, 500), 2);
+  await night.writeDay(2); assert.equal(night.nextDay(3, 500), null);
+  const seen = asked.filter((a) => a.role === 'night_shift').at(-1).req.messages[1].content;
+  assert.match(seen, new RegExp(`#${back} day 2 time 1000`)); assert.doesNotMatch(seen, /day 0/);
+  catchUp(memory); assert.match(memory.facts('place').find((f) => f.key === 'death').subject, /day 2/);
+});
+
+test('a life older than its memory has met what it held and what hurt it, not what it only asked for', () => {
+  const { log, body } = life();
+  body('action_result', { ok: true, skill: 'collect', args: { block: 'diamond_ore' }, gained: { dirt: 2 } });
+  body('damaged', { by: 'spider', amount: 2 }); body('damaged', { by: null, amount: 1 });
+  assert.deepEqual(metBefore(log).sort(), ['block:dirt', 'creature:spider']);
 });

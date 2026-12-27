@@ -78,7 +78,7 @@ export function compile(given, at, info = null) {
     if (s.has('axis') && !p.axis) p.axis = 'y';
     if (s.has('type') && /_slab$/.test(block) && !p.type) p.type = 'bottom';
     const w = fr.world(lx, ly, lz);
-    const entry = { ...w, block, props: p, part, phase: PHASE[phase], ...(auto ? { auto: true } : {}) };
+    const entry = { ...w, block, props: p, part, phase: PHASE[phase], group: phase, ...(auto ? { auto: true } : {}) };
     if (taken.has(key)) out.blocks[taken.get(key)] = entry; else { taken.set(key, out.blocks.length); out.blocks.push(entry); }
   };
   const air = (lx, ly, lz, part) => out.air.push({ ...fr.world(lx, ly, lz), part, _l: `${lx},${ly},${lz}` });

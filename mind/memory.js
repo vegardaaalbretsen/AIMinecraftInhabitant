@@ -44,6 +44,12 @@ export class Memory {
     this.known = new Set(this.db.prepare('SELECT thing FROM impressions').all().map((r) => r.thing));
   }
 
+  /** An event with the day it was in this life. Someone can set the clock back to day 0; the life goes on from the day it had. */
+  event(id) {
+    const e = this.log.get(id);
+    return e?.mc_day == null ? e : { ...e, mc_day: this.db.prepare('SELECT MAX(mc_day) d FROM events WHERE id <= ?').get(id).d };
+  }
+
   // ---------------------------------------------------------------- first impressions and tastes
 
   /** Things it has just come across. New ones get their impression, saved at once. Returns the new ones. */
@@ -114,7 +120,7 @@ export class Memory {
 
   /** Learns or confirms one fact. The same value again only moves the date it was last confirmed. */
   learn({ about, subject, key, value, how = 'seen', event_id }) {
-    const v = JSON.stringify(value); const e = this.log.get(event_id);
+    const v = JSON.stringify(value); const e = this.event(event_id);
     if (!e) throw new Error(`A fact needs an event that exists, not ${event_id}`);
     const last = this.db.prepare('SELECT id, value, how FROM facts WHERE about = ? AND subject = ? AND key = ? ORDER BY id DESC LIMIT 1').get(about, subject, key);
     if (last?.value === v && (last.how === how || how !== 'seen')) { this.db.prepare('UPDATE facts SET confirmed_day = ?, confirmed_by = ? WHERE id = ?').run(e.mc_day, e.id, last.id); return last.id; }
@@ -132,7 +138,7 @@ export class Memory {
   // ---------------------------------------------------------------- episodes and recall
 
   addEpisode({ text, importance, event_ids: ids, embedding = null }) {
-    const e = this.log.get(ids[0]);
+    const e = this.event(ids[0]);
     return Number(this.db.prepare('INSERT INTO episodes (mc_day, mc_time, dimension, x, y, z, text, importance, event_ids, embedding) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(e.mc_day, e.mc_time, e.dimension, e.x, e.y, e.z, text, clamp(importance, 0, 1), JSON.stringify(ids), embedding ? JSON.stringify(embedding) : null).lastInsertRowid);
   }

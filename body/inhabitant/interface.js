@@ -6,6 +6,9 @@
 //   stop {}                 stops the running skill, if any. Reflexes keep working.
 //   perceive {}             replies with a Perception: only what a player in its place could see.
 //   skills {}               replies with the skills: name, description, argument types, time limit.
+//   survey {design, x, y, z, facing}  holds a design against its site and changes nothing: what it takes, what
+//                           stands already, what is in the way, or the questions the design leaves open.
+//   unknown_names {items, blocks}  which of these names the game does not have, each with names that come close.
 //   quit {}                 leaves the game; the process exits.
 //
 // Body -> mind: events, each {type:'event', kind, details, where}, and every few seconds
@@ -15,7 +18,7 @@
 export const BODY_EVENTS = ['connected', 'spawned', 'disconnected', 'kicked', 'death', 'respawned', 'slept', 'woke',
   'phantom_seen', 'mode_interrupted', 'reflex_gave_up', 'blocked_command',
   'damaged', 'danger', 'reflex_started', 'reflex_finished', 'received', 'container_seen', 'block_placed'];
-export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'skills', 'quit'];
+export const BODY_REQUESTS = ['do_skill', 'stop', 'perceive', 'skills', 'survey', 'unknown_names', 'quit'];
 
 /**
  * Why a skill did not finish. Always one of these words, never only "failed".

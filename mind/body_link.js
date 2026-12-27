@@ -49,7 +49,7 @@ export class BodyLink extends EventEmitter {
     }
   }
 
-  /** @param {'do_skill'|'stop'|'perceive'|'skills'|'quit'} name */
+  /** @param {'do_skill'|'stop'|'perceive'|'skills'|'survey'|'unknown_names'|'quit'} name */
   request(name, args = {}, timeoutMs = 60_000) {
     if (!this.send) return Promise.reject(new BodyGoneError());
     const id = this.nextId++;
@@ -64,5 +64,9 @@ export class BodyLink extends EventEmitter {
   doSkill(skill, args, timeoutS = 900) { return this.request('do_skill', { skill, args }, (timeoutS + 60) * 1000); }
   stop() { return this.request('stop', {}, 20_000); }
   perceive() { return this.request('perceive', {}, 20_000); }
+  /** Holds a design against its site: what it takes, what stands, what is in the way. Changes nothing. */
+  survey(site) { return this.request('survey', site, 20_000); }
+  /** Which of these names the game does not have. @param {{items:string[], blocks:string[]}} names */
+  unknownNames(names) { return this.request('unknown_names', names, 20_000); }
   skills() { return this.request('skills', {}, 20_000); }
 }
