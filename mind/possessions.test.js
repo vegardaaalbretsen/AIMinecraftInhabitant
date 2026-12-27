@@ -42,3 +42,14 @@ test('a named animal is missing only after a while of not being in sight from wh
   p.perceived(at(9, 64, 9, { entities: [{ ...sheep, x: 20 }] }));
   assert.equal(p.animals.get('Bessie').reported, false, 'seen again: it can be missed again');
 });
+
+test('its own store is a chest it has put something into; a chest that is gone holds nothing any more', () => {
+  const p = new Possessions(); const at = { block: 'chest', x: 1, y: 2, z: 3 }; const other = { block: 'chest', x: 9, y: 2, z: 3 };
+  p.container({ ...other, when: 'opened', contents: { aa: 50 } }); p.container({ ...other, when: 'closed', contents: { aa: 40 } });
+  assert.equal(p.stored('aa'), 0, 'taking from a chest does not make it its own');
+  p.container({ ...at, when: 'opened', contents: { aa: 10 } }); p.container({ ...at, when: 'closed', contents: { aa: 300 } });
+  assert.equal(p.stored('aa'), 300);
+  p.container({ ...at, when: 'opened', contents: { aa: 300 } }); p.container({ ...at, when: 'closed', contents: { aa: 200 } });
+  assert.equal(p.stored('aa'), 200, 'and it stays its own when it takes some out');
+  assert.equal(p.chestGone(at).missing.aa, 200); assert.equal(p.stored('aa'), 0); assert.equal(p.chestGone(at), null);
+});

@@ -4,27 +4,37 @@
 // and the shape of the answer, never what to want. tools/project.test.js scans this file for words that would
 // hint at a goal. If a prompt seems to need an example, it does not: phases 03a and 03b give the character tastes.
 import { FINISH_KINDS } from './finish.js';
+import { MAX_PARTS } from './plan.js';
 
 const finishVocabulary = () => Object.entries(FINISH_KINDS)
   .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
 
 /** A JSON schema the model must answer in. Every field is required; unused ones are null. */
+const FINISH_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['kind', 'item', 'block', 'count', 'x', 'y', 'z', 'radius'],
+  properties: {
+    kind: { type: 'string', enum: Object.keys(FINISH_KINDS) },
+    item: { type: ['string', 'null'] }, block: { type: ['string', 'null'] }, count: { type: ['number', 'null'] },
+    x: { type: ['number', 'null'] }, y: { type: ['number', 'null'] }, z: { type: ['number', 'null'] }, radius: { type: ['number', 'null'] },
+  },
+};
 export const DIRECTOR_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['keep_goal', 'goal', 'reason', 'project', 'finish'],
+  required: ['keep_goal', 'goal', 'reason', 'keep_plan', 'do_again', 'design', 'plan'],
   properties: {
     keep_goal: { type: 'boolean' },
     goal: { type: 'string' },
     reason: { type: 'string' },
-    project: { type: 'string' },
-    finish: {
-      type: 'object', additionalProperties: false,
-      required: ['kind', 'item', 'block', 'count', 'x', 'y', 'z', 'radius'],
-      properties: {
-        kind: { type: 'string', enum: Object.keys(FINISH_KINDS) },
-        item: { type: ['string', 'null'] }, block: { type: ['string', 'null'] }, count: { type: ['number', 'null'] },
-        x: { type: ['number', 'null'] }, y: { type: ['number', 'null'] }, z: { type: ['number', 'null'] }, radius: { type: ['number', 'null'] },
-      },
+    keep_plan: { type: 'boolean' },
+    do_again: { type: 'array', items: { type: 'number' } },
+    design: {
+      type: ['object', 'null'], additionalProperties: false, required: ['design_json', 'x', 'y', 'z', 'facing'],
+      properties: { design_json: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } },
+    },
+    plan: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: false, required: ['what', 'finish'], properties: { what: { type: 'string' }, finish: FINISH_SCHEMA } },
     },
   },
 };
@@ -43,18 +53,26 @@ export const PLANNER_SCHEMA = {
 };
 
 /**
- * @param {{name:string, sheet:string, needs:object, perception:object, recent:object[], current:{goal?:object, project?:object}|null, trigger:string, home:object|null}} s
+ * @param {{name:string, sheet:string, needs:object, perception:object, recent:object[], goal:object|null, plan:string, design:string|null, stores:string, trigger:string, home:object|null}} s
  */
 export function directorMessages(s) {
   const system = `You are the part of ${s.name} that decides what ${s.name} wants. ${s.name} lives in a Minecraft survival world as an ordinary player, with no commands and no help.
 
-You choose one goal that ${s.name} holds now, and the reason, in ${s.name}'s own words and from ${s.name}'s own nature. Any goal of any size is allowed. Then choose one project: the next concrete piece of work toward that goal, small enough to finish within one Minecraft day.
+You hold two things: a goal, and the plan that leads to it.
 
-The game must be able to show when the project is finished. Give one finish test, of one of these kinds:
+The goal is what ${s.name} wants, with the reason, in ${s.name}'s own words and from ${s.name}'s own nature. Any goal of any size is allowed. It stays until it is reached or ${s.name} no longer wants it.
+
+The plan is everything that has to be done between how things stand now and the goal, in the order it has to be done. Think it through from the end: what must be there when the goal is reached, what that takes and how much of it, what has to be made or fetched first, and what ${s.name} already has or has already done. Count what the work really takes, all of it, not only its beginning. A plan may take many days. It is kept through nights, deaths and restarts, and ${s.name} carries on where it stopped.
+
+Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a single action: somebody else works out the actions. Say in the part how much and where. Leave out what is done already. Each part has one finish test that the game can show, and that holds only when all of that part is done:
 ${finishVocabulary()}
 Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
-If ${s.name} already holds a goal and still wants it, set keep_goal to true and repeat that goal, and choose its next project. Answer with JSON only.`;
+When the plan puts something up in the world, larger than a block or two, describe it in design: design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. A plan has one design at most; without one, set design to null.
+
+How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots.
+
+When you are asked again and the goal still holds, set keep_goal to true and repeat it. When the plan still holds too, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
@@ -62,9 +80,14 @@ ${s.sheet.trim()}
 # Why you are asked now
 ${s.trigger}
 
-# Current goal and project
-${s.current?.goal ? `Goal: ${s.current.goal.goal}\nReason: ${s.current.goal.reason}` : 'No goal yet.'}
-${s.current?.project ? `Project: ${s.current.project.project}\nFinish test: ${JSON.stringify(s.current.project.finish)}\nState: ${s.current.project.state ?? 'open'}` : 'No project.'}
+# Goal
+${s.goal ? `${s.goal.goal}\nReason: ${s.goal.reason}` : 'No goal yet.'}
+
+# The plan so far
+${s.plan}
+${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
+# What lies in chests, as it last saw them
+${s.stores}
 
 # How ${s.name} feels (0 is fine, 1 is urgent)
 ${formatNeeds(s.needs)}
@@ -81,13 +104,13 @@ ${formatEvents(s.recent)}`;
 }
 
 /**
- * @param {{name:string, sheet:string, goal:object, project:object, step:string|null, needs:object, perception:object,
+ * @param {{name:string, sheet:string, goal:object, plan:string, design:string|null, stores:string, project:object, step:string|null, needs:object, perception:object,
  *          results:object[], blocked:object[], skills:object[], home:object|null, felt?:string[], deaths?:string[], during?:{skill:string, args:object, seconds:number}|null}} s
  */
 export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
 
-You hold one action at a time. Pick the one that best moves the current project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds.
+You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Work in amounts that fit the project: when it takes many of something, get many at a time.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
@@ -100,7 +123,13 @@ ${s.sheet.trim()}
 ${s.goal.goal}
 Reason: ${s.goal.reason}
 
-# Project
+# The plan
+${s.plan}
+${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose build with the arguments {}: the design and its place are filled in. It clears, places what is carried, and stops when something runs out.\n` : ''}
+# What lies in chests, as it last saw them
+${s.stores}
+
+# Project: the part being worked on
 ${s.project.project}
 Finished when: ${JSON.stringify(s.project.finish)}
 Current step: ${s.step ?? 'none yet'}
@@ -169,7 +198,7 @@ export function formatResult(r) {
   const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
     ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
   return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
-    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
 }
 
 export function formatBlocked(b) {
