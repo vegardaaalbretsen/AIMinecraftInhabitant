@@ -26,8 +26,8 @@ export function ownPlaces(log) {
       const chest = [...spots.values()].filter((s) => /chest$|barrel$/.test(s.block) && r.x != null && flat(s, r) <= 6).sort((a, b) => flat(a, r) - flat(b, r))[0];
       if (!chest) continue;
       const k = `${chest.x},${chest.y},${chest.z}`; const c = stores.get(k) ?? stores.set(k, {}).get(k); const it = d.args?.item;
-      const n = d.skill === 'store' ? (d.lost?.[it] ?? 0) : -(d.gained?.[it] ?? 0);
-      c[it] = Math.max(0, (c[it] ?? 0) + n); if (!c[it]) delete c[it];
+      const moved = d.skill === 'store' ? (it === 'all' ? d.lost ?? {} : { [it]: d.lost?.[it] ?? 0 }) : { [it]: -(d.gained?.[it] ?? 0) };
+      for (const [k2, n] of Object.entries(moved)) { c[k2] = Math.max(0, (c[k2] ?? 0) + n); if (!c[k2]) delete c[k2]; }
       chest.day = day;
     }
   }

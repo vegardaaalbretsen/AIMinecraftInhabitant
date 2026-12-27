@@ -48,7 +48,7 @@ export const PLAN_SCHEMA = closed({
 export const MAX_THEN = 3;
 
 /** How time and danger work, the same words for whoever decides. Facts only: what to do about them is not said. */
-const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out where it is dark. Above ground that is only at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits.`;
+const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out where it is dark. Above ground that is only at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits. Armour that is worn takes part of every blow away, arrows too: a whole set of leather about a quarter, of copper two fifths, of iron three fifths; a shield held up stops arrows. Health comes back by itself only from food, faster the fuller; cooked meat fills about three times what raw meat does. Nobody can fall asleep with a hostile creature within 8 blocks, and one that can walk up to a sleeper wakes it with a blow; whoever has slept in a bed wakes there after a death.`;
 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -107,7 +107,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -167,7 +167,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -224,7 +224,7 @@ ${formatPerception(s.perception, s.home)}
 
 ${s.during ? `# Running now\n${s.during.skill} ${JSON.stringify(s.during.args)}, for ${s.during.seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
 ${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -257,6 +257,7 @@ export function formatPerception(p, home) {
     `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${hour(w.mc_time, p.is_day)})${p.raining ? ', raining' : ''}.`,
     `Health ${p.health}/20, food ${p.food}/20${p.health < 20 && p.food < 18 ? ' (too little food for health to come back)' : ''}${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? `It is closed in: solid blocks on every side and overhead, so nothing can reach it. ${fromInside(p.inventory)} ` : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
     home ? `Home: the bed at ${home.x} ${home.y} ${home.z}${w.x == null ? '' : `, ${Math.round(Math.hypot(w.x - home.x, w.y - home.y, w.z - home.z))} blocks away${walk(Math.hypot(w.x - home.x, w.z - home.z))}`}.` : null,
+    p.armor ? `Wearing: ${p.armor.length ? p.armor.join(', ') : 'no armour, so every blow counts in full'}. The food it carries would fill ${p.food_carried ?? 0} of 20${p.food_carried ? '' : ': it has nothing to eat'}.` : null,
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
@@ -277,7 +278,7 @@ export function hour(t, isDay) {
   if (t == null) return isDay ? 'day' : 'night';
   const minutes = (ticks) => Math.max(1, Math.round(ticks / 1200));
   const part = t < 3000 ? 'morning' : t < 8000 ? 'the middle of the day' : t < 11000 ? 'afternoon' : 'evening';
-  return t < 13000 ? `${part}, ${minutes(13000 - t)} of the day's 11 minutes of light left` : t < 23500 ? `night, light again in ${minutes(23500 - t)} minutes` : 'dawn, the whole day ahead';
+  return t < 13000 ? `${part}, ${minutes(13000 - t)} of the day's 11 minutes of light left` : `night, light again in ${minutes(24000 - t)} minutes; until then what came out in the dark is still about`;
 }
 /** A walk takes about a quarter of a second for each block. */
 const walk = (blocks) => (blocks < 60 ? '' : `, about ${Math.max(1, Math.round(blocks / 4.3 / 60))} minutes on foot`);

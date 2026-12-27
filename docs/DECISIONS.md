@@ -109,3 +109,14 @@ The human saw both shut in by late afternoon, one of them in a cave, the other w
 `collect` for logs now fells whole trees (`body/inhabitant/tree.js`), following the trunk as a vein of ore is followed. Before, it took the foot and the top, because the leaves hid the rest: 86 of 136 and 65 of 118 logs asked for.
 - **More work when the night work is done.** The Director is asked again, once for each piece of work, when its finish test holds and the night still lasts. On night 43 Halvor worked 48 s and waited 6 minutes. He was told he digs 25 blocks a minute; measured, it is about 70.
 - **Running from a creeper goes 20 blocks, not 12** (`combat.js`). It follows from 16, so it caught up each time, and the reflex cut Toto off 14 times in two minutes before he could close himself in. `tools/creeper-test.js`: closed in 7 of 7 times, mostly on the first or second try.
+
+## Beds that work, and the five weaknesses (28 Dec 2026)
+
+- **Nobody had ever been able to sleep.** `near(bot, '*_bed')` treated `*` as a wildcard only at the end of a name, so every try was refused with "a bed it has seen nearby"; Toto tried more than 50 times beside his bed. A sleeper also could not be got up: Mineflayer's `bot.wake()` sends an action number that means something else in 1.21.11. Both fixed, tested in the game with `tools/bed-test.js`.
+- **`defend`** counts every hostile creature it has noticed within 16 blocks, not only those in plain sight within 9, and stops at 5 health.
+- **Facts, not advice:** what armour takes off a blow, what food does, what a bed does, what it wears and how much food it carries are told to the Director and the Planner. Whether it wants any of it is its own choice.
+- **`store` with item "all"** puts everything away in one action, except what is named in `keep`.
+- **Where it saw animals and where it searched in vain** is kept (`mind/sightings.js`, event `creature_seen`) and told. Only what it saw itself (rule 7).
+- **Waiting while the work for the night is not done** is sent back once in three minutes with that work named. The Director chose the work, so this holds the Planner to it; choosing to wait a second time is accepted.
+- **Night ends at 24000 in what it is told,** not 23500, and nothing follows a wait by itself in the dark: Halvor opened his cell half a minute before sunrise and met a zombie.
+- **Closed in, it may quarry down to 4 health** (9 elsewhere).

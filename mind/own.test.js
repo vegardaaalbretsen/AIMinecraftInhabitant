@@ -57,6 +57,6 @@ test('it is told how long it sat still, once that is much', () => {
   assert.equal(satStill(log, Date.now() + 3_600_000), null);
 });
 test('a morning is not told as an evening, and health that cannot come back is not waited for', () => {
-  assert.match(hour(1500, true), /^morning, 10 of the day's 11 minutes/); assert.match(hour(12000, true), /^evening, 1 /); assert.match(hour(14000, false), /^night/); assert.match(hour(23800, true), /^dawn/);
+  assert.match(hour(1500, true), /^morning, 10 of the day's 11 minutes/); assert.match(hour(12000, true), /^evening, 1 /); assert.match(hour(14000, false), /^night/); assert.match(hour(23800, true), /^night, light again in 1 minutes; until then/);
   const p = { where: {}, health: 10, food: 16, inventory: {} }; assert.match(formatPerception(p), /too little food for health/); assert.doesNotMatch(formatPerception({ ...p, food: 18 }), /too little/);
 });

@@ -192,3 +192,7 @@ The night work is asked for again when it is done, and running from a creeper go
 4. **No food in reserve,** so health stays low, and low health stops the work.
 5. **The Planner still says that waiting costs nothing** near the end of a night, whatever work was chosen.
 6. **Small:** `build` was called three times without a design. Thunder on a clear day counted as night and cut two searches short (fixed; takes effect at the next restart).
+
+### Beds and the five weaknesses, 28 Dec 2026
+
+All built, unit tests and `tools/bed-test.js` pass. What it does to the lives still has to be seen: compare deaths, sleep, waiting and searches with 22:04 to 23:02 UTC (Halvor 2 deaths and 18 minutes waiting, Toto 3 deaths and 15 minutes waiting; no sleep).

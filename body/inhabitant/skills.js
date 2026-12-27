@@ -14,7 +14,7 @@ import { isHostile } from '../src/agent/library/mobs.js';
 import { perceive } from './perceive.js';
 import Vec3 from 'vec3';
 
-import { inv, has, dist, near, hostilesSeen, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
+import { inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
 import { SOCIAL } from './social.js';
@@ -53,6 +53,9 @@ export function collectTargets(bot, name) {
 // where it stands and the day: 'inventory', 'sight' (block kinds seen), 'creatures' (hostiles seen), 'body'
 // (health and food), 'time' (day or night). The mind's no-repeat rule reads it.
 /** @type {Record<string, {description:string, args:Record<string,string>, timeout_s:number, retry_when:string[], needs:Function, run:Function, done:Function}>} */
+/** What `store all` puts away: everything but what it was told to keep. */
+const toStore = (bot, a) => { const keep = String(a.keep ?? '').split(/[,\s]+/).map((k) => k.replace(/^minecraft:/, '')); return Object.keys(inv(bot)).filter((n) => !keep.includes(n)); };
+
 export const SKILLS = {
   go_to: {
     description: 'Walk to a place. distance: how close is close enough.',
@@ -193,22 +196,27 @@ export const SKILLS = {
       const onSleep = () => { a._slept = true; };
       bot.on('sleep', onSleep);
       try { await skills.goToBed(bot, bed); } finally { bot.off('sleep', onSleep); }
+      for (let i = 0; i < 20 && bot.isSleeping; i++) await new Promise((r) => setTimeout(r, 100)); // the server says a moment later that it is up
       return { bed: a._bed };
     },
     done: (bot, a) => a._slept && !bot.isSleeping,
   },
   store: {
-    description: 'Put items it carries into a chest it has seen. count -1 means all.',
-    args: { item: 'string', count: 'number?' },
+    description: 'Put items it carries into a chest it has seen. count -1 means all of that item. With item "all" it puts away everything it carries at once, except the items named in keep, separated by commas.',
+    args: { item: 'string', count: 'number?', keep: 'string?' },
     timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
-      if (!has(bot, a.item)) miss.push(`${a.item} in its inventory`);
+      if (a.item === 'all' ? !toStore(bot, a).length : !has(bot, a.item)) miss.push(a.item === 'all' ? 'anything to put away' : `${a.item} in its inventory`);
       if (!near(bot, ['chest', 'barrel'], 16)) miss.push('a chest it has seen nearby');
       return miss;
     },
-    run: (bot, a) => skills.putInChest(bot, a.item, a.count ?? -1, near(bot, ['chest', 'barrel'], 16)),
-    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0),
+    run: async (bot, a) => {
+      const chest = near(bot, ['chest', 'barrel'], 16);
+      if (a.item !== 'all') return skills.putInChest(bot, a.item, a.count ?? -1, chest);
+      for (const n of toStore(bot, a)) { if (bot.interrupt_code || !(await skills.putInChest(bot, n, -1, chest))) break; }
+    },
+    done: (bot, a, before) => (a.item === 'all' ? !toStore(bot, a).length : (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0)),
   },
   take: {
     description: 'Take items out of a chest it has seen.',
@@ -219,12 +227,12 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
   },
   defend: {
-    description: 'Fight the hostile creatures it can see close by until none are left.',
+    description: 'Fight the hostile creatures within 16 blocks until none are left. It stops when it is badly hurt.',
     args: {},
     timeout_s: 120, retry_when: ['creatures'],
-    needs: (bot) => (hostilesSeen(bot, 9).length ? [] : ['a hostile creature it can see within 9 blocks']),
-    run: (bot) => skills.defendSelf(bot, 9),
-    done: (bot) => hostilesSeen(bot, 9).length === 0,
+    needs: (bot) => (hostilesNear(bot, 16).length ? [] : ['a hostile creature within 16 blocks']),
+    run: async (bot, a) => { a._won = await skills.defendSelf(bot, 16, 5); },
+    done: (bot, a) => (a._won && hostilesSeen(bot, 6).length === 0) || hostilesNear(bot, 16).length === 0,
   },
   flee: {
     description: 'Run away from the hostile creatures it can see.',

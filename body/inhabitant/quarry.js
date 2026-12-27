@@ -52,11 +52,15 @@ async function toFirmGround(bot, not) {
   return good(spot(bot));
 }
 
+/** Closed in, digging on through rock costs little more than sitting there: only somebody almost dead stays put. */
+const leastHealth = (bot) => (skills.isSheltered(bot) ? 4 : 9);
+
 async function quarry(bot, a) {
   const start = Date.now(); const from = inv(bot)[a.item] ?? 0;
   a._got = 0;
   const got = () => (a._got = (inv(bot)[a.item] ?? 0) - from);
-  const why = () => turnBackReason({
+  const least = leastHealth(bot); // read here, before it leaves its cell
+  const why = () => turnBackReason({ least,
     health: bot.health, food: bot.food, carriesFood: Object.keys(inv(bot)).some((n) => bot.registry.foodsByName[n]), emptySlots: bot.inventory.emptySlotCount(),
     pickaxes: Object.keys(inv(bot)).filter((n) => n.endsWith('_pickaxe')).length, msLeft: MINUTES * 60_000 - (Date.now() - start),
   });
@@ -122,7 +126,7 @@ export const QUARRY_SKILLS = {
       a.item ??= 'cobblestone';
       const miss = [];
       if (!Object.keys(inv(bot)).some((n) => n.endsWith('_pickaxe'))) miss.push('a pickaxe');
-      if (bot.health <= 9) miss.push('more health');
+      if (bot.health <= leastHealth(bot)) miss.push('more health');
       if (bot.inventory.emptySlotCount() <= 1) miss.push('free slots in its inventory');
       return miss;
     },
