@@ -173,3 +173,11 @@ Built: places of its own, the cost of a death, one goal per want, four memories 
 - **Working while closed in:** `tools/night-work-test.js` crafted, cooked and got 21 cobblestone without going out (one full pass, the last part near dawn).
 - **Nights:** the Director is now asked at nightfall. On the first night both were asked and both chose to sit it out: Halvor had 16 health, almost nothing carried and no pickaxe seen in his plan; Toto was at about half health. So no night has been used for work yet.
 - **Next:** leave both running without updates, then compare with `gaps.mjs` numbers: deaths per day, things carried each morning, food eaten, nights with work. Untouched: food, armour, the replay test, the 24 h run (its count starts again at 21:21).
+
+### Reasons, not "night means shelter", live since 22:23 (27 December 2026)
+
+What changed and why is in `DECISIONS.md`. The first half night (5 minutes, both lives): Halvor finished three parts of his plan in the dark (crafting table, stone hoe, chest set in his room). Toto cooked, ate, hunted a pig, finished his food goal with two cooked porkchops to spare, and dug 20 cobblestone. Before, both sat still from late afternoon to morning.
+
+- **Still open:** both waited out the last 3 to 4 minutes once their night work was done; nothing asks the Director for more work then. One night is no proof: compare whole days with `gaps.mjs`.
+- The answers take a little longer (about 5 s when the Planner is asked), as it writes down its options first.
+- The 24 h count starts again at 22:23.
