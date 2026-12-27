@@ -20,6 +20,15 @@ const DIRS = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const TORCH_EVERY = 8;
 const LOOK = 40; // blocks
 
+/**
+ * At what heights the ground holds each ore: what an experienced player knows. Read from the world generation data of
+ * Minecraft 1.21.11 (worldgen/placed_feature). All of them, in alphabetical order: none is better than another here.
+ */
+export const ORE_HEIGHTS = 'Heights (y) where ore lies in the overworld, which goes down to -64: '
+  + 'coal 0 and up, most around 96; copper -16 to 112, most around 48; diamond below 16, more the deeper; emerald above -16, only in mountains, more the higher; '
+  + 'gold -64 to 32, most around -16; iron -64 to 72, most around 16, and above 80 in mountains, most around 232; lapis -64 to 64, most around 0; redstone below 15, more the deeper. '
+  + 'In the nether: ancient debris 8 to 119, most around 16; gold and quartz 10 to 117, the same all the way.';
+
 const isOre = (b) => !!b && (/_ore$/.test(b.name) || b.name === 'ancient_debris');
 const nameAt = (bot, p) => bot.blockAt(p, false)?.name ?? null;
 const solid = (bot, p) => bot.blockAt(p, false)?.boundingBox === 'block';
@@ -280,7 +289,7 @@ async function prospect(bot, a) {
 
 export const PROSPECT_SKILLS = {
   prospect: {
-    description: 'Look for what the ground holds: walk into a cave it can see from here, or dig stairs down to height y and a tunnel with side branches from there. Lights the way with torches it carries, stops when it sees ore it had not seen before, and otherwise turns back in time and returns to where it began. way: cave or tunnel (left out: a cave if there is one, else a tunnel). direction, y, length: for the tunnel. minutes: how long at most (8, never over 9).',
+    description: 'Look for what the ground holds: walk into a cave it can see from here, or dig stairs down to height y and a tunnel with side branches from there. Lights the way with torches it carries, stops when it sees ore it had not seen before, and otherwise turns back in time and returns to where it began. way: cave or tunnel (left out: a cave if there is one, else a tunnel). direction, y, length: for the tunnel. minutes: how long at most (8, never over 9). ' + ORE_HEIGHTS,
     args: { way: 'string?', direction: 'string?', y: 'number?', length: 'number?', minutes: 'number?' },
     timeout_s: 900, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {

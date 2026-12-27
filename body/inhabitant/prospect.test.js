@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { buried, dryGround, onGround } from './prospect.js';
+import { buried, dryGround, onGround, ORE_HEIGHTS, PROSPECT_SKILLS } from './prospect.js';
 
 /** A world given by a function from x, y, z to a block name. */
 const world = (at) => ({
@@ -34,4 +34,10 @@ test('a thin roof, a tree or a bridge on water is not inside the ground; real ro
   assert.equal(buried(bridge, P), false);
   assert.equal(onGround(bridge, P), false);
   assert.equal(buried(world((x, y) => (y === 64 || y === 65 ? 'air' : 'stone')), P), true);
+});
+
+test('the heights of ore are told for every ore, in alphabetical order, so none is pushed', () => {
+  const over = [...ORE_HEIGHTS.split('In the nether')[0].matchAll(/(?:: |; )([a-z]+) /g)].map((m) => m[1]);
+  assert.deepEqual(over, ['coal', 'copper', 'diamond', 'emerald', 'gold', 'iron', 'lapis', 'redstone']);
+  assert.ok(PROSPECT_SKILLS.prospect.description.includes(ORE_HEIGHTS));
 });

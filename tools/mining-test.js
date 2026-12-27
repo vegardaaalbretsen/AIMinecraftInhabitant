@@ -95,7 +95,7 @@ try {
     const at = argv.includes('--at') ? argv[argv.indexOf('--at') + 1].split(',') : null; // --at x,y,z: begin exactly there
     await cmd(at ? `tp ${NAME} ${at.join(' ')}` : `spreadplayers ${X} ${Z} 0 60 false ${NAME}`); await wait(4000); await kit();
     const has = (n) => bot.inventory.items().filter((i) => i.name === n).reduce((s, i) => s + i.count, 0);
-    let y = 20;
+    let y = 16; // where most iron lies, as the prospect skill tells the Planner
     while (Date.now() < until && !(has('raw_iron') >= 3 && has('diamond') >= 1)) {
       if (has('raw_iron') >= 3) y = -54;
       const placedBefore = has('cobblestone');
@@ -114,7 +114,7 @@ try {
       report.trips.push(trip);
       if (r.reason === 'needs_missing') { await runner.run('eat', {}); await wait(10_000); } // hurt or hungry: rest, as the Planner would
       if (seen.some((e) => e.kind === 'death')) { report.died = seen.filter((e) => e.kind === 'death').map((e) => e.details); break; }
-      if (!r.ok) { const f = ['north', 'east', 'south', 'west'][report.trips.length % 4]; await runner.run('prospect', { way: 'tunnel', direction: f, y: p.y, length: 12, minutes: 3 }); }
+      if (!r.ok) { const f = ['north', 'east', 'south', 'west'][report.trips.length % 4]; await runner.run('prospect', { way: 'tunnel', direction: f, y, length: 60, minutes: 6 }); } // the way down failed: try another direction, to the same depth
       if (/no dry ground/.test(r.details?.ended ?? '')) { const s = report.trips.length % 4; await runner.run('go_to', { x: p.x + [40, 0, -40, 0][s], y: p.y, z: p.z + [0, 40, 0, -40][s], distance: 6 }); await wait(3000); }
     }
     Object.assign(total, { raw_iron: has('raw_iron'), diamond: has('diamond'), coal: has('coal') });

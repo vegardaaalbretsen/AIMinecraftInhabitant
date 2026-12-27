@@ -43,6 +43,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | When danger or hurt comes during an action, the Planner is asked at once while the action goes on, at most every 8 s. The same answer carries on (`action_kept`); another one replaces the action | The deaths show danger logged and the Planner not asked. The Planner answers in about 2 s; standing still for that would be worse. Only the Planner chooses (rule 3) |
 | 27 Dec 2026 | Walling itself in stays a reflex. The Planner is told it is closed in and decides when to come out | It keeps it alive; the choice to leave is the Planner's |
 | 27 Dec 2026 | Night, distance home, places it died and what it dropped are told as facts. Nothing sends it home or back to its things | Rules 1, 3 and 4 |
+| 27 Dec 2026 | The Planner is told at what heights every ore lies (from the game's own world generation data), in alphabetical order. The Director is not | The human asked for this knowledge. It is how to do something, not what to want: a list of ores in the Director's prompt could steer its goals |
 | 27 Dec 2026 | Mining is tested in a throwaway world `mining` (port 25570, 1 GB) with bot `Digger` | It fits beside `dev` on this laptop |
 
 ## Open
