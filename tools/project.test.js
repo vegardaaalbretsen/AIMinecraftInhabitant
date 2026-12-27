@@ -36,7 +36,7 @@ test('model-written code stays off', async () => {
 // This list holds the plan's examples and the usual "safe" goals; extend it when a new one turns up.
 const GOAL_WORDS = /\b(sheep|pickaxe|swamp|diamond|dragon|house|home ?base|farm|village|castle|barn|cozy|tower|boss|achievement|explore|treasure|survive the night)\b/i;
 test('model prompts name no goal and no favourite thing', () => {
-  for (const f of ['../mind/prompts.js', '../mind/finish.js', '../mind/needs.js', '../mind/feelings.js', '../mind/goals.js', '../mind/nightshift.js', '../mind/answer.js', '../tools/temper.js', '../config/config.json', '../mind/mind.js', '../mind/plan.js', '../body/inhabitant/build/design.js']) {
+  for (const f of ['../mind/prompts.js', '../mind/finish.js', '../mind/needs.js', '../mind/feelings.js', '../mind/goals.js', '../mind/own.js', '../mind/nightshift.js', '../mind/answer.js', '../tools/temper.js', '../config/config.json', '../mind/mind.js', '../mind/plan.js', '../body/inhabitant/build/design.js']) {
     const src = readFileSync(new URL(f, import.meta.url), 'utf8');
     const m = src.match(GOAL_WORDS);
     assert.equal(m, null, `${f} contains "${m?.[0]}"`);
