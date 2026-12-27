@@ -188,7 +188,7 @@ export class Mind {
       deaths: this.deaths.describe(p.where),
       recent: this.log.recent(80).filter((e) => !['heartbeat', 'block_placed'].includes(e.kind)).slice(-30),
     });
-    let answer = null; let measured = null; let settled = null; let metOnce = false;
+    let answer = null; let measured = this.state.plan?.design ? JSON.stringify(this.state.plan.design) : null; let settled = null; let metOnce = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('director', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'director', strict: true, schema: DIRECTOR_SCHEMA } },
@@ -206,6 +206,7 @@ export class Mind {
           if (site && !problem) {
             survey = await this.body.survey(site);
             if (survey.questions?.length) problem = `the design leaves open: ${survey.questions.join(' ')}${survey.format ? `\nThis is how a design is written:\n${survey.format}` : ''}`;
+            else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(this.state.plan?.design)) survey = this.survey; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
           }
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
@@ -266,7 +267,9 @@ export class Mind {
 
   /** The Director's design with its place, ready for the body, or null. Throws when the design is not JSON. */
   #site(a) {
-    if (a.keep_plan || !a.design) return null;
+    if (a.keep_plan) return null;
+    if (a.keep_design && this.state.plan?.design) return this.state.plan.design;
+    if (!a.design) return null;
     const design = JSON.parse(a.design.design_json || 'null');
     if (!design || typeof design !== 'object') return null;
     return { design, x: Math.floor(a.design.x), y: Math.floor(a.design.y), z: Math.floor(a.design.z), facing: a.design.facing };
@@ -274,6 +277,7 @@ export class Mind {
 
   #checkAnswer(a, site) {
     if (!a.goal?.trim() || !a.reason?.trim()) return 'goal and reason must not be empty';
+    if (!a.keep_plan && a.keep_design && !this.state.plan?.design) return 'there is no design to keep; set keep_design to false';
     if (!a.keep_plan) return checkParts(a.plan, !!site);
     if (!this.state.plan) return 'there is no plan to keep; make one';
     if (!a.keep_goal) return 'a new goal needs its own plan, so keep_plan must be false';

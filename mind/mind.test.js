@@ -33,7 +33,7 @@ function fakeQueue({ director, planner }) {
 }
 const fin = (kind, over = {}) => ({ kind, item: null, block: null, count: null, x: null, y: null, z: null, radius: null, ...over });
 const goalAnswer = ({ project = 'p1', finish = fin('has_item', { item: 'stuff', count: 3 }), ...over } = {}) => ({ keep_goal: false, goal: 'g1', reason: 'r1',
-  keep_plan: false, do_again: [], design: null, plan: [{ what: project, finish }], ...over });
+  keep_plan: false, do_again: [], keep_design: false, design: null, plan: [{ what: project, finish }], ...over });
 const keepAnswer = (do_again = []) => goalAnswer({ keep_goal: true, keep_plan: true, plan: [], do_again });
 const act = (skill, args = {}, step = 'step one') => ({ step, skill, args_json: JSON.stringify(args), why: 'because', impossible: null });
 
@@ -440,4 +440,20 @@ test('a part that asks for something the game does not have is asked again, with
   await mind.stop();
   assert.match(queue.calls[1].req.messages.at(-1).content, /nothing called "dye".*red_dye, blue_dye/);
   assert.equal(mind.state.project.finish.item, 'red_dye');
+});
+
+test('after a death far away a new plan keeps the design and what stands of it', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let near = true; let n = 0;
+  const survey = () => (near ? { questions: [], loaded: true, total: 40, right: 30, parts: {}, needs: { aa: 10 }, clear: 0, built: false } : { questions: [], loaded: false });
+  const body = new FakeBody({ survey, skills: { eat: () => ({ ok: true }) } });
+  const design = { design_json: '{"kind":"k"}', x: 1, y: 64, z: 2, facing: 'south' };
+  const queue = fakeQueue({ director: () => (++n <= 2 ? goalAnswer({ design, plan: planOf(['put it up', fin('built')]) }) : goalAnswer({ keep_goal: true, keep_design: true, plan: planOf(['get the rest', fin('materials_ready')], ['put it up', fin('built')]) })), planner: () => act('eat') });
+  const mind = start({ log, queue, body });
+  await until(() => log.recent(9, 'plan_set').length === 1);
+  near = false; body.event('death', { message: 'gone' });
+  await until(() => log.recent(9, 'plan_set').length === 2);
+  await mind.stop();
+  assert.equal(n, 3, 'it is not asked to measure from afar');
+  assert.deepEqual(mind.state.plan.design, { design: { kind: 'k' }, x: 1, y: 64, z: 2, facing: 'south' });
+  assert.match(queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content, /30 of its 40 blocks stand/);
 });

@@ -21,13 +21,14 @@ const FINISH_SCHEMA = {
 };
 export const DIRECTOR_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['keep_goal', 'goal', 'reason', 'keep_plan', 'do_again', 'design', 'plan'],
+  required: ['keep_goal', 'goal', 'reason', 'keep_plan', 'do_again', 'keep_design', 'design', 'plan'],
   properties: {
     keep_goal: { type: 'boolean' },
     goal: { type: 'string' },
     reason: { type: 'string' },
     keep_plan: { type: 'boolean' },
     do_again: { type: 'array', items: { type: 'number' } },
+    keep_design: { type: 'boolean' },
     design: {
       type: ['object', 'null'], additionalProperties: false, required: ['design_json', 'x', 'y', 'z', 'facing'],
       properties: { design_json: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } },
@@ -72,7 +73,7 @@ When the plan puts something up in the world, larger than a block or two, descri
 
 How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots.
 
-When you are asked again and the goal still holds, set keep_goal to true and repeat it. When the plan still holds too, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. Answer with JSON only.`;
+When you are asked again and the goal still holds, set keep_goal to true and repeat it. When the plan still holds too, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}

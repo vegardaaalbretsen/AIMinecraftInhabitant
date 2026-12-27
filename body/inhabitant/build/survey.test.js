@@ -37,3 +37,12 @@ test('a survey asks for what is left open, and says how a design is written', ()
   assert.ok(s.questions.length > 3); assert.match(s.format, /footprint: \{shape/);
   assert.match(survey(world(), { ...site, facing: 'up' }).questions[0], /facing/);
 });
+
+test('a missing door holds nothing up: the roof comes next while there is stone for it', () => {
+  const bot = world(); const plan = planFor(bot, site);
+  for (const b of plan.blocks) if (b.group === 'floor' || b.group === 'walls') bot.put[`${b.x},${b.y},${b.z}`] = 'cobblestone';
+  bot.carry('cobblestone', 20);
+  assert.equal(nextItem(bot, plan), 'cobblestone');
+  for (const b of plan.blocks) if (b.group === 'roof') bot.put[`${b.x},${b.y},${b.z}`] = 'cobblestone';
+  assert.equal(nextItem(bot, plan), 'oak_door');
+});

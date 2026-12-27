@@ -57,10 +57,14 @@ export function missingMaterials(bot, plan) {
   return Object.entries(materialsNeeded(bot, plan)).filter(([k, v]) => (have[k] ?? 0) < v).map(([k, v]) => `${v - (have[k] ?? 0)} more ${k}`);
 }
 
+/** What the rest does not rest on: a gap for a door can stay open while the roof goes on. */
+const CAN_WAIT = new Set(['openings', 'decoration']);
+
 /** The item it needs for the next block of the work, in the order `build` goes: foundation, then the design. Null when nothing is left to place. */
 export function nextItem(bot, plan) {
   for (const f of plan.foundation) if (isEmpty(bot.blockAt(new Vec3(f.x, f.top, f.z)))) return itemFor(f.block);
-  const b = plan.blocks.find((x) => !x.auto && !matches(bot.blockAt(new Vec3(x.x, x.y, x.z)), x));
+  const left = plan.blocks.filter((x) => !x.auto && !matches(bot.blockAt(new Vec3(x.x, x.y, x.z)), x));
+  const b = left.find((x) => !CAN_WAIT.has(x.group) || (inv(bot)[itemFor(x.block)] ?? 0) > 0) ?? left[0];
   if (b) return itemFor(b.block);
   const cp = columnPlan(bot, plan.columns);
   const c = plan.columns.find((x) => !columnDone(bot, x, cp));
@@ -212,8 +216,17 @@ export async function build(bot, a) {
         await placeOne({ x: f.x, y, z: f.z, block: f.block, props: {}, part: 'the foundation' });
       }
     }
+    const waiting = new Set();
     // 3. the blocks, in the design's order: floor, walls from the bottom up, openings, roof, decoration
-    for (const b of plan.blocks) { if (stop()) return stats; if (b.auto) continue; if (!matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b) && without(b.block)) return stats; await placeOne(b); }
+    for (const b of plan.blocks) { if (stop()) return stats; if (b.auto) continue;
+      if (!matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) {
+        if (CAN_WAIT.has(b.group)) { // its place is cleared, and the work goes on without it
+          if ((inv(bot)[itemFor(b.block)] ?? 0) === 0) { if (!isEmpty(bot.blockAt(new Vec3(b.x, b.y, b.z)))) await clear(bot, new Vec3(b.x, b.y, b.z), protect, scaffold); waiting.add(b.block); continue; }
+        } else if (without(b.block)) return stats;
+      }
+      await placeOne(b);
+    }
+    if (waiting.size) { without([...waiting][0]); return stats; }
     // 4. work that follows the ground
     const cp = columnPlan(bot, plan.columns);
     for (const c of plan.columns.filter((c) => !c.after).concat(plan.columns.filter((c) => c.after))) {

@@ -19,7 +19,7 @@ const t0 = Date.now(); const line = (s) => say(`${String(Math.round((Date.now() 
 const emit = (kind, details = {}) => { try { log.append({ source: 'body', kind, details, where: whereIs(bot) }); } catch { log.append({ source: 'body', kind, details }); } link.receive({ type: 'event', kind, details, where: whereIs(bot) }); if (/death|error/.test(kind)) line(`${kind} ${JSON.stringify(details).slice(0, 300)}`); };
 const body = await startBody({ host: '127.0.0.1', port: life.port, name: NAME, version: c.server.minecraft_version, emit, onBot: (b) => { bot = b; } }); bot = body.bot;
 await rcon.command(`spreadplayers ${X} ${Z} 0 30 false ${NAME}`); await wait(4000);
-const p = bot.entity.position.floored(); await rcon.command(`spawnpoint ${NAME} ${p.x} ${p.y} ${p.z}`); await rcon.command(`clear ${NAME}`); line(`starts at ${p} with ${JSON.stringify(body.perceive().biome)}`);
+const p = bot.entity.position.floored(); line(await rcon.command(`spawnpoint ${NAME} ${p.x} ${p.y} ${p.z}`)); await rcon.command(`clear ${NAME}`); line(`starts at ${p} with ${JSON.stringify(body.perceive().biome)}`);
 const answer = { do_skill: (a) => body.runner.run(a.skill, a.args ?? {}), stop: () => body.runner.stop(), perceive: () => body.perceive(), skills: () => body.skills(), survey: (a) => body.survey(a), unknown_names: (a) => body.unknownNames(a) };
 link.attach((m) => { const s = structuredClone(m); Promise.resolve().then(() => answer[s.name](s.args)).then((value) => link.receive({ type: 'reply', id: s.id, ok: true, value }), (e) => link.receive({ type: 'reply', id: s.id, ok: false, error: String(e?.stack ?? e) })); });
 const queue = new ModelQueue({ config: c, transport: new IdunTransport({ baseUrl: c.idun.base_url, apiKey: process.env[c.idun.key_env] }), log });
