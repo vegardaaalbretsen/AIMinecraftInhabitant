@@ -18,6 +18,8 @@ const EAT_BELOW = 14;
 const REFLEX_WAIT_MS = 60_000;
 const RECENT_MS = 60_000; // what the body felt this lately is told to the Planner
 // Already an answer to danger: asking again in the middle would only cut it short.
+/** What can succeed for ever without anything coming of it. */
+const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat']);
 const ANSWERS_DANGER = new Set(['defend', 'flee']);
 
 /**
@@ -28,7 +30,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
 export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
-    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, ...timing };
+    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
     this.deaths = new Deaths();
@@ -52,6 +54,7 @@ export class Mind {
     this.lastSleptDay = null;
     this.sleptSinceProject = false;
     this.wakeup = null;
+    this.#fresh();
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -178,7 +181,7 @@ export class Mind {
       const res = await this.queue.call('director', {
         messages: problem ? [...messages, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` }] : messages,
         response_format: { type: 'json_schema', json_schema: { name: 'director', strict: true, schema: DIRECTOR_SCHEMA } },
-        max_tokens: this.#maxTokens('director', 16000), temperature: 0.7,
+        max_tokens: this.#maxTokens('director', 16000), temperature: 0.7, ...this.#effort('director'),
       }, { event_id: wokeId });
       try {
         const a = parseAnswer(res.text);
@@ -204,9 +207,33 @@ export class Mind {
     this.state.project = { id: projectId, project: answer.project.trim(), finish, state: 'open' };
     this.state.step = null;
     this.state.results = [];
+    this.#fresh();
     this.sleptSinceProject = false;
     this.state.director = { at: new Date().toISOString(), trigger: trigger.why };
     this.#save();
+  }
+
+  /** Starts the watch on progress anew. */
+  #fresh() { this.progress = { at: Date.now(), seen: new Set() }; }
+
+  /**
+   * Whether anything comes of the project, read from the game: it carries something it has not carried before, is
+   * somewhere it has not been, or has made or put something. When nothing has for a while the Director is told, with
+   * the facts. It decides what to do about that; nothing here does. Waiting on purpose stops the clock.
+   */
+  #progress(skill, result, p) {
+    const w = p?.where ?? {};
+    const news = [`has ${Object.entries(p?.inventory ?? {}).sort().join(' ')}`, `at ${Math.floor(w.x / 8)} ${Math.floor(w.y / 8)} ${Math.floor(w.z / 8)}`].filter((k) => !this.progress.seen.has(k));
+    for (const k of news) this.progress.seen.add(k);
+    if (news.length || (result.ok && !CHANGES_NOTHING.has(skill))) { this.progress.at = Date.now(); return; }
+    if (skill === 'wait' && result.ok) { this.progress.at += result.ms ?? 0; return; }
+    const project = this.state.project;
+    if (project?.state !== 'open' || this.directing || this.state.safe_since || Date.now() - this.progress.at < this.timing.stallMs) return;
+    const minutes = Math.round((Date.now() - this.progress.at) / 60_000);
+    const tries = [...new Set(this.state.results.slice(-8).map((r) => `${r.skill} ${JSON.stringify(r.args)} ${r.ok ? 'finished' : `failed (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''})`}`))];
+    const id = this.#record('project_stalled', { project: project.project, minutes, tries }, project.id);
+    this.#wake(`for ${minutes} minutes nothing has come of the project "${project.project}": it holds nothing new, has been nowhere new and has made nothing. Its last tries: ${tries.join('; ')}`, id, true);
+    this.#fresh();
   }
 
   #wake(why, cause, urgent) {
@@ -245,6 +272,11 @@ export class Mind {
     }
 
     const c = await this.#choose(p, project);
+    if (c && this.reflex) {
+      // the body began to save itself while this was being chosen: the choice is about a moment that has passed
+      this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `the ${this.reflex.name} reflex has the body` }, c.id);
+      return;
+    }
     if (c) await this.#act(c.skill, c.args, c.id, p);
   }
 
@@ -297,7 +329,7 @@ export class Mind {
     const block = this.norepeat.blocked(a.skill, args, p);
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
-      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: 'Blocked: it just failed here and nothing has changed.' });
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
       return null;
     }
     return { id: chosenId, skill: a.skill, args };
@@ -384,6 +416,7 @@ export class Mind {
     let after = before;
     try { after = await this.#perceive(); } catch { /* the body may be gone */ }
     this.norepeat.record(skill, args, result, before, after);
+    this.#progress(skill, result, after);
     this.#save();
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
@@ -441,6 +474,9 @@ export class Mind {
   #lastId(kind) { return this.log.recent(1, kind)[0]?.id ?? null; }
 
   #mode(m) { if (this.state.mode !== m) { this.state.mode = m; this.#save(); } }
+
+  /** How long a role's model may think, when the configuration says so. */
+  #effort(role) { const e = this.queue.config?.roles?.[role]?.reasoning_effort; return e ? { reasoning_effort: e } : {}; }
 
   #save() {
     if (!this.stateFile) return;

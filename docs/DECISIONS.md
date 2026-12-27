@@ -45,6 +45,11 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | Night, distance home, places it died and what it dropped are told as facts. Nothing sends it home or back to its things | Rules 1, 3 and 4 |
 | 27 Dec 2026 | The Planner is told at what heights every ore lies (from the game's own world generation data), in alphabetical order. The Director is not | The human asked for this knowledge. It is how to do something, not what to want: a list of ores in the Director's prompt could steer its goals |
 | 27 Dec 2026 | Mining is tested in a throwaway world `mining` (port 25570, 1 GB) with bot `Digger` | It fits beside `dev` on this laptop |
+| 27 Dec 2026 | The Director thinks with `reasoning_effort: low` | The same real question took 4 s instead of 94 s, and the one answer compared was as much in character. They stood still waiting for it about a quarter of the time |
+| 27 Dec 2026 | A second look from the same place at the same things is blocked, and there is a `wait` skill | Halvor looked around 76 times at a tree without a trunk: looking always succeeds, and it was also the only way to wait |
+| 27 Dec 2026 | After five minutes without anything new carried, reached or made, the Director is woken with the facts | The code tells, the Director decides. It never gives a project up by itself |
+| 27 Dec 2026 | An action chosen while a reflex took the body is dropped, and the Planner looks again afterwards | It was about a moment that had passed; 8 of the 9 such choices since 02c were to flee, while already fleeing |
+| 27 Dec 2026 | Longer escapes, digging in at night and paths round creepers are not merged (branch `escape_try`) | Side by side on the same platform (`tools/escape-test.js`) both versions died in 1 of 12 rounds, and the new one lost more health |
 
 ## Open
 

@@ -69,6 +69,7 @@ The mind adds one more, `body_gone`, when the body process ends in the middle of
 | `take {item, count?}` | `takeFromChest` | It carries more of the item |
 | `defend {}` | `defendSelf` | No hostile creature is in sight within 9 blocks |
 | `flee {distance?}` | `avoidEnemies` | No hostile creature is in sight within 12 blocks |
+| `wait {seconds}` | (ours) | No hostile creature it can see within 16 blocks, unless it is walled in. It stands still for at most 60 s; ends early when something hostile comes or hurts it. |
 | `look_around {}` | (ours) | Always. It turns full circle, so it sees what is on every side. |
 
 Added in phase 02a. None is tied to a trait or a mood; the Planner just has more choices.

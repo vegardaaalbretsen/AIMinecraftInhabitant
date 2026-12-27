@@ -25,6 +25,8 @@ import { PROSPECT_SKILLS } from './prospect.js';
 import { keepDry, mineDry } from './dry.js';
 import { collectOre, isOreName, oreBlock } from './vein.js';
 
+let waited = false; // whether the last wait ended by itself
+
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 export function collectTargets(bot, name) {
   const types = [name];
@@ -219,6 +221,25 @@ export const SKILLS = {
     needs: (bot) => (hostilesSeen(bot, 24).length ? [] : ['a hostile creature it can see']),
     run: (bot, a) => skills.avoidEnemies(bot, a.distance ?? 16, 45),
     done: (bot) => hostilesSeen(bot, 12).length === 0,
+  },
+  wait: {
+    description: 'Stand still and let time pass, for at most 60 seconds. It ends early when a hostile creature comes close or something hurts it.',
+    args: { seconds: 'number' },
+    timeout_s: 70, retry_when: ['creatures', 'body'],
+    needs: (bot) => (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length ? ['no hostile creature close by'] : []),
+    run: async (bot, a) => {
+      waited = false;
+      const until = Date.now() + Math.min(60, Math.max(1, a.seconds)) * 1000; const health = bot.health; const t0 = Date.now();
+      let ended = 'the time was up';
+      while (Date.now() < until && !bot.interrupt_code) {
+        if (bot.health < health) { ended = 'it was hurt'; break; }
+        if (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length) { ended = 'a hostile creature came close'; break; }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      waited = !bot.interrupt_code; // a reflex cut it off otherwise
+      return { seconds: Math.round((Date.now() - t0) / 1000), ended };
+    },
+    done: () => waited,
   },
   look_around: {
     description: 'Turn around slowly and look, so it sees what is on every side.',

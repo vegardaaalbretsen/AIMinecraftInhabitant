@@ -17,6 +17,8 @@ const CELL = 8;
 const SIGHT_MATTERS = new Set(['not_found', 'unreachable']);
 const DANGER_REFLEX = /self_preservation|self_defense/;
 export const DANGER_MS = 90_000;
+/** Looking changes nothing by itself: a second look from the same place at the same things is a repeat, though it `succeeds`. */
+const LOOKING = new Set(['look_around']);
 const DEFAULT_RETRY = ['inventory'];
 
 export class NoRepeat {
@@ -31,11 +33,16 @@ export class NoRepeat {
   setSkills(skills) { this.retry = new Map((skills ?? []).map((s) => [s.name, s.retry_when ?? DEFAULT_RETRY])); }
 
   /**
-   * Records a result. Only failures are remembered; a success clears the entries for that action.
+   * Records a result. Failures are remembered, and looks; any other success clears the entries for that action.
    * The place is where it chose the action; the state to compare later is the one right after it failed.
    */
   record(skill, args, result, before, after = before) {
     const key = actionKey(skill, args, before);
+    if (result.ok && LOOKING.has(skill)) {
+      const parts = ['inventory', 'sight', 'creatures', 'time'];
+      this.failed.set(actionKey(skill, args, after), { skill, args, reason: 'nothing_new', parts, sig: signature(after, parts), at: new Date().toISOString() });
+      return;
+    }
     if (result.ok) { this.failed.delete(key); this.failed.delete(dangerKey(skill, args)); return; }
     if (result.reason === 'interrupted') {
       const by = String(result.details?.by ?? '');
