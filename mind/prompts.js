@@ -5,6 +5,7 @@
 // hint at a goal. If a prompt seems to need an example, it does not: phases 03a and 03b give the character tastes.
 import { FINISH_KINDS } from './finish.js';
 import { MAX_PARTS } from './plan.js';
+import { LASTS } from './goals.js';
 
 const finishVocabulary = () => Object.entries(FINISH_KINDS)
   .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
@@ -19,26 +20,28 @@ const FINISH_SCHEMA = {
     x: { type: ['number', 'null'] }, y: { type: ['number', 'null'] }, z: { type: ['number', 'null'] }, radius: { type: ['number', 'null'] },
   },
 };
-export const DIRECTOR_SCHEMA = {
-  type: 'object', additionalProperties: false,
-  required: ['keep_goal', 'goal', 'reason', 'keep_plan', 'do_again', 'keep_design', 'design', 'plan'],
-  properties: {
-    keep_goal: { type: 'boolean' },
-    goal: { type: 'string' },
-    reason: { type: 'string' },
-    keep_plan: { type: 'boolean' },
-    do_again: { type: 'array', items: { type: 'number' } },
-    keep_design: { type: 'boolean' },
-    design: {
-      type: ['object', 'null'], additionalProperties: false, required: ['design_json', 'x', 'y', 'z', 'facing'],
-      properties: { design_json: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } },
-    },
-    plan: {
-      type: 'array',
-      items: { type: 'object', additionalProperties: false, required: ['what', 'finish'], properties: { what: { type: 'string' }, finish: FINISH_SCHEMA } },
-    },
-  },
-};
+const closed = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
+const text = { type: 'string' }; const orNull = (type) => ({ type: [type, 'null'] });
+const lasts = { type: 'string', enum: LASTS };
+
+/** What it wants. The order matters: models fill the fields in order, so it looks at several wants and says why before it chooses. */
+export const CHOICE_SCHEMA = closed({
+  considered: { type: 'array', items: text },
+  reason: text, goal: text, gives_up: text, lasts,
+  keep_goal: { type: 'boolean' }, goal_id: orNull('number'),
+  old_goal: { type: ['string', 'null'], enum: ['later', 'finished', 'dropped', null] }, old_goal_why: orNull('string'),
+  other_goals: { type: 'array', items: closed({ goal_id: { type: 'number' }, now: { type: 'string', enum: ['finished', 'dropped'] }, why: text }) },
+  wants: { type: 'array', items: closed({ goal: text, reason: text, gives_up: text, lasts }) },
+  willing: { type: 'number' }, willing_why: text,
+});
+/** How to get there. */
+export const PLAN_SCHEMA = closed({
+  keep_plan: { type: 'boolean' },
+  do_again: { type: 'array', items: { type: 'number' } },
+  keep_design: { type: 'boolean' },
+  design: { ...closed({ design_json: text, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } }), type: ['object', 'null'] },
+  plan: { type: 'array', items: closed({ what: text, finish: FINISH_SCHEMA }) },
+});
 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -54,14 +57,65 @@ export const PLANNER_SCHEMA = {
 };
 
 /**
- * @param {{name:string, sheet:string, needs:object, perception:object, recent:object[], goal:object|null, plan:string, design:string|null, stores:string, trigger:string, home:object|null}} s
+ * The first half of a decision: what it wants. Nothing is said here of how a goal is carried out, so that the choice
+ * starts from the character and not from what is easy to plan.
+ * @param {{name:string, sheet:string, self?:string|null, tastes?:{text:string}[], memories?:{text:string, mc_day:number}[], diary?:string|null, mood?:object|null, goals:string,
+ *          needs:object, perception:object, recent:object[], trigger:string, home:object|null, deaths?:string[]}} s
  */
-export function directorMessages(s) {
+export function choiceMessages(s) {
   const system = `You are the part of ${s.name} that decides what ${s.name} wants. ${s.name} lives in a Minecraft survival world as an ordinary player, with no commands and no help.
 
-You hold two things: a goal, and the plan that leads to it.
+A goal is what ${s.name} wants, in ${s.name}'s own words. Any goal of any size and any kind is allowed: some last for weeks, some for days, some are whims. It need not be useful, sensible or safe. ${s.name} can hold several at once and works on one at a time. A goal stays open until it is reached or ${s.name} no longer wants it; it may be changed, left half done or given up.
 
-The goal is what ${s.name} wants, with the reason, in ${s.name}'s own words and from ${s.name}'s own nature. Any goal of any size is allowed. It stays until it is reached or ${s.name} no longer wants it.
+What ${s.name} wants comes out of ${s.name}: its nature, how it feels about the things it has met, what has happened to it, its mood and its needs, all told below. A feeling needs no reason of its own. Do not answer with what anybody would do in this place; answer with what only ${s.name} would want.
+
+Answer in this order:
+- considered: three to five things ${s.name} might want now, each in a few words, each starting from a different line of what is told below, as unlike each other as they can be, and of every size, from a whim to something that would take weeks.
+- reason and goal: the one that pulls at ${s.name} most, and why. Say what in ${s.name} makes it want this, and use only what is told below: never claim a liking, a memory or an event that is not there.
+- gives_up: what ${s.name} is willing to give up for it, such as time, belongings, safety or another goal. lasts: one of ${LASTS.join(', ')}.
+- keep_goal, goal_id, old_goal, old_goal_why: when ${s.name} goes on with the goal being worked on, keep_goal is true, that goal is repeated, and the other three are null. To turn to another open goal, set keep_goal to false and goal_id to its number, and repeat that goal. For a new goal, set keep_goal to false and goal_id to null. When keep_goal is false and there was a goal being worked on, old_goal says what becomes of it: later (it stays open), finished or dropped, and old_goal_why says why. finished is only for a goal whose plan has every part done.
+- other_goals closes open goals that are not being worked on. wants adds goals ${s.name} has now but does not begin yet. Both may be [].
+- willing, from 0 to 1: how willing ${s.name} is right now to do a small favour for somebody who asks, and in willing_why, why.
+
+Answer with JSON only.`;
+  const user = `# Who ${s.name} is
+${s.sheet.trim()}
+
+${s.self ? `# What ${s.name} has found out about itself\n${s.self}\n\n` : ''}# How ${s.name} feels about things it has met
+${formatTastes(s.tastes)}
+
+# What ${s.name} remembers that has to do with now
+${s.memories?.length ? s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n') : 'Nothing in particular.'}
+${s.diary ? `\n# Its last diary entry\n${s.diary}\n` : ''}
+# Its mood
+${formatMood(s.mood)}
+
+# Its needs (0 is fine, 1 is urgent)
+${formatNeeds(s.needs)}
+
+# What ${s.name} perceives now
+${formatPerception(s.perception, s.home)}
+
+# Where ${s.name} died before
+${formatDeaths(s.deaths)}
+
+# What happened recently (oldest first)
+${formatEvents(s.recent)}
+
+# Open goals
+${s.goals}
+
+# Why you are asked now
+${s.trigger}`;
+  return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/**
+ * The second half: how to get there.
+ * @param {{name:string, sheet:string, tastes?:{text:string}[], goal:object, needs:object, perception:object, recent:object[], plan:string, design:string|null, stores:string, trigger:string, home:object|null, deaths?:string[]}} s
+ */
+export function planMessages(s) {
+  const system = `You are the part of ${s.name} that thinks out how ${s.name} gets what it wants. ${s.name} lives in a Minecraft survival world as an ordinary player, with no commands and no help. The goal is settled; you make the plan that leads to it.
 
 The plan is everything that has to be done between how things stand now and the goal, in the order it has to be done. Think it through from the end: what must be there when the goal is reached, what that takes and how much of it, what has to be made or fetched first, and what ${s.name} already has or has already done. Count what the work really takes, all of it, not only its beginning. A plan may take many days. It is kept through nights, deaths and restarts, and ${s.name} carries on where it stopped.
 
@@ -69,20 +123,24 @@ Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a sin
 ${finishVocabulary()}
 Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
-When the plan puts something up in the world, larger than a block or two, describe it in design: design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
+When the plan puts something up in the world, larger than a block or two, describe it in design. Its shape, its size and what it is made of are ${s.name}'s own choice, from its nature and how it feels about things. In it, design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
 
-How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots.
+How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. Health comes back by itself only while food is 18 or more of 20.
 
-When you are asked again and the goal still holds, set keep_goal to true and repeat it. When the plan still holds too, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
+When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
 
+# The goal
+${s.goal.goal}
+Reason: ${s.goal.reason}${s.goal.gives_up ? `\nWilling to give up for it: ${s.goal.gives_up}` : ''}
+
+# How ${s.name} feels about things it has met
+${formatTastes(s.tastes)}
+
 # Why you are asked now
 ${s.trigger}
-
-# Goal
-${s.goal ? `${s.goal.goal}\nReason: ${s.goal.reason}` : 'No goal yet.'}
 
 # The plan so far
 ${s.plan}
@@ -90,7 +148,7 @@ ${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
 # What lies in chests, as it last saw them
 ${s.stores}
 
-# How ${s.name} feels (0 is fine, 1 is urgent)
+# Its needs (0 is fine, 1 is urgent)
 ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
@@ -111,7 +169,7 @@ ${formatEvents(s.recent)}`;
 export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
 
-You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Work in amounts that fit the project: when it takes many of something, get many at a time.
+You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Health comes back by itself only while food is 18 or more of 20. Work in amounts that fit the project: when it takes many of something, get many at a time.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
@@ -130,6 +188,9 @@ ${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose bui
 # What lies in chests, as it last saw them
 ${s.stores}
 
+# Its mood
+${formatMood(s.mood)}
+${s.tastes?.length ? `\n# How ${s.name} feels about what is here\n${s.tastes.map((t) => `- ${t.text}`).join('\n')}\n` : ''}
 # Project: the part being worked on
 ${s.project.project}
 Finished when: ${JSON.stringify(s.project.finish)}
@@ -158,6 +219,9 @@ ${s.skills.map((k) => `- ${k.name} ${JSON.stringify(k.args)}: ${k.description}`)
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
+const formatTastes = (t) => (t?.length ? t.map((x) => `- ${x.text}`).join('\n') : 'Nothing stands out yet.');
+export const formatMood = (m) => (m ? `${m.word} (${m.level}, from -1 to 1)${m.why.length ? `, because ${m.why.join('; ')}` : ''}` : 'Even.');
+
 export function formatNeeds(n) {
   return Object.entries(n ?? {}).map(([k, v]) => `- ${k}: ${v.level} (${v.why})`).join('\n');
 }
@@ -172,13 +236,13 @@ export function formatPerception(p, home) {
   return [
     `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${p.is_day ? 'day' : 'night'}${untilDark(w.mc_time)})${p.raining ? ', raining' : ''}.`,
     `Health ${p.health}/20, food ${p.food}/20${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? 'It is closed in: solid blocks on every side and overhead, so nothing can reach it and it must dig to get out. ' : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
-    home ? `Home: the bed at ${home.x} ${home.y} ${home.z}${w.x == null ? '' : `, ${Math.round(Math.hypot(w.x - home.x, w.y - home.y, w.z - home.z))} blocks away${walk(Math.hypot(w.x - home.x, w.z - home.z))}`}.` : 'No home yet.',
+    home ? `Home: the bed at ${home.x} ${home.y} ${home.z}${w.x == null ? '' : `, ${Math.round(Math.hypot(w.x - home.x, w.y - home.y, w.z - home.z))} blocks away${walk(Math.hypot(w.x - home.x, w.z - home.z))}`}.` : null,
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
-  ].join('\n');
+  ].filter((l) => l != null).join('\n');
 }
 
 /** How long until the light changes. A Minecraft day is 20 minutes; hostile creatures come out from about 13000 to 23500. */

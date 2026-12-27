@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { parseAnswer } from './prompts.js';
 import { LIVED, mentions } from './memory.js';
+import { inWords } from './impressions.js';
 
 export const DUSK = 12000;
 const CHAPTER_DAYS = 7;
@@ -128,7 +129,7 @@ export class NightShift {
     const goal = this.log.recent(1, 'goal_set')[0]?.details;
     const word = (v) => (Math.abs(v) > 0.7 ? 'strongly' : Math.abs(v) > 0.4 ? 'clearly' : 'a little');
     const likes = this.memory.tastes(0).filter((t) => Math.abs(t.value) >= 0.25 || Math.abs(t.value - t.first) > 0.01).slice(0, 40) // what stands out, and all that life has changed
-      .map((t) => `- ${word(t.value)} ${t.value > 0 ? 'drawn to' : 'put off by'} ${t.thing.split(':')[1].replace(/_/g, ' ')}${Math.abs(t.value - t.first) > 0.01 ? ` (at first ${t.first}, now ${t.value})` : ''}`);
+      .map((t) => `- ${word(t.value)} ${t.value > 0 ? 'drawn to' : 'put off by'} ${inWords(t.thing)}${Math.abs(t.value - t.first) > 0.01 ? ` (at first ${t.first}, now ${t.value})` : ''}`);
     return `# Who I am\n${lines.map((l) => `- ${l.text} [${l.event_ids.map((n) => `#${n}`).join(' ')}]`).join('\n') || '- Nothing yet beyond my nature.'}\n\n# What I like and do not like\n${likes.join('\n') || '- Nothing stands out yet.'}\n\n# What I want\n${goal ? `${goal.goal}\nBecause: ${goal.reason}` : 'Nothing yet.'}`;
   }
 

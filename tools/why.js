@@ -31,7 +31,7 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'why.js') {
     if (e.kind === 'action_chosen') console.log(`  action:  #${e.id} ${c.skill}${c.why ? ` — ${c.why}` : ''}`);
     else if (e.kind === 'step_set') console.log(`  step:    #${e.id} ${c.step}`);
     else if (e.kind === 'project_set') console.log(`  project: #${e.id} ${c.project}`);
-    else if (e.kind === 'goal_set' || e.kind === 'goal_kept') console.log(`  goal:    #${e.id} ${c.goal}${c.reason ? ` — because ${c.reason}` : ''}`);
+    else if (/^goal_(set|kept|resumed)$/.test(e.kind)) console.log(`  goal:    #${e.id} ${c.goal}${c.reason ? ` — because ${c.reason}` : ''}`);
     else if (e.kind === 'director_woke') console.log(`  asked:   #${e.id} ${c.why ?? ''}`);
   }
 }

@@ -1,7 +1,7 @@
 // What the character remembers, in the same database as its event log. The log stays the truth; everything here points
 // back at it. Exact things (a place, a count, a promise) are facts of their own and never only part of a summary.
 // Nothing is overwritten: a fact, a taste or a Self page that changes gets a new row, and the newest one counts.
-import { pull, thingNamed, NEUTRAL } from './impressions.js';
+import { inWords, pull, thingNamed, NEUTRAL } from './impressions.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS impressions (
@@ -114,6 +114,15 @@ export class Memory {
       this.db.prepare('INSERT INTO tastes (thing, value, was, why, event_ids, mc_day, event_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(now.thing, value, now.value, why, JSON.stringify(ids), this.log.get(event).mc_day, event);
     });
     return { ok: true, value };
+  }
+
+  /** How it feels about things, in words: what stands out, and whatever of `near` it feels anything about. */
+  tasteWords(near = [], { n = 25, least = 0.3 } = {}) {
+    const all = this.tastes(0.05); const here = new Set(near);
+    return all.filter((t, i) => (i < n && Math.abs(t.value) >= least) || here.has(t.thing)).map((t) => {
+      const v = Math.abs(t.value); const why = this.taste(t.thing).why;
+      return { thing: t.thing, text: `${v > 0.7 ? 'strongly' : v > 0.4 ? 'clearly' : v > 0.15 ? 'a little' : 'faintly'} ${t.value > 0 ? 'drawn to' : 'put off by'} ${inWords(t.thing)}${why ? ` (because: ${why})` : ''}${here.has(t.thing) ? ', which is here now' : ''}` };
+    });
   }
 
   // ---------------------------------------------------------------- facts: places, people, promises, skills

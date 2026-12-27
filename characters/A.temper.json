@@ -2,5 +2,17 @@
   "intensity": 0.7,
   "warmth": -0.25,
   "intensity_why": "He reports even 'I died' in a flat, dry way and changes the subject when embarrassed — his feelings run at low, muted amplitude.",
-  "warmth_why": "Fine alone for weeks and likes one visitor at a time, 'if it is the right person' — slow and selective about taking to anything new."
+  "warmth_why": "Fine alone for weeks and likes one visitor at a time, 'if it is the right person' — slow and selective about taking to anything new.",
+  "drives": {
+    "supplies": 1.4,
+    "curiosity": 1.2,
+    "pride": 1.4,
+    "company": 0.5
+  },
+  "drives_why": {
+    "supplies": "Strict about his tools and supplies, so he minds what he owns.",
+    "curiosity": "Bold about trying things; he will start something he has never done before.",
+    "pride": "Proud of needing nobody, yet always checks whether someone noticed what he finished.",
+    "company": "He is fine alone for weeks and prefers one visitor at a time, if any."
+  }
 }

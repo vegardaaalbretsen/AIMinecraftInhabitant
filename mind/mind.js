@@ -4,7 +4,8 @@
 //   director_woke -> goal_set -> plan_set -> project_set -> step_set -> action_chosen -> action_result
 // Safe-mode actions hang from safe_mode_entered instead, because no model chose them.
 import { writeFileSync, renameSync } from 'node:fs';
-import { needs as computeNeeds } from './needs.js';
+import { allNeeds, mood } from './feelings.js';
+import { GOAL_EVENTS, goalsFrom, describeGoals } from './goals.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -13,10 +14,10 @@ import { Possessions } from './possessions.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
 import { Memory } from './memory.js';
-import { birthSeed, metIn } from './impressions.js';
+import { birthSeed, inWords, metIn } from './impressions.js';
 import { catchUp, metBefore } from './remember.js';
 import { NightShift } from './nightshift.js';
-import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, parseAnswer } from './prompts.js';
+import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, choiceMessages, planMessages, plannerMessages, parseAnswer } from './prompts.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
@@ -26,6 +27,10 @@ const RECENT_MS = 60_000; // what the body felt this lately is told to the Plann
 // Already an answer to danger: asking again in the middle would only cut it short.
 /** What can succeed for ever without anything coming of it. */
 const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat']);
+/** Kept for a person or a replay; a decision is not made from it. */
+const NOT_TOLD = new Set(['heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const STRONG = 0.5; // a first impression this strong is a discovery
+const DISCOVERY_GAP_MS = 300_000;
 const ANSWERS_DANGER = new Set(['defend', 'flee']);
 
 /**
@@ -55,7 +60,7 @@ export class Mind {
     this.lastReflex = null;
     this.running = false;
     this.state = {
-      mode: 'starting', goal: null, plan: null, project: null, step: null, action: null, last_result: null,
+      mode: 'starting', goal: null, goals: [], mood: null, willing: null, plan: null, project: null, step: null, action: null, last_result: null,
       needs: null, perception: null, home: null, results: [], safe_since: null, director: null, updated_at: null,
     };
     this.wakeDirector = { why: 'it has just been born into this world and holds no goal yet', cause: null };
@@ -93,20 +98,17 @@ export class Mind {
     this.possessions.restore([...this.log.recent(2000, 'container_seen'), ...this.log.recent(200, 'loss_noticed')].sort((a, b) => a.id - b.id));
     this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited')].sort((a, b) => a.id - b.id));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
-    const goal = last('goal_set');
+    this.state.goals = goalsFrom(GOAL_EVENTS.flatMap((k) => this.log.recent(1000, k)).sort((a, b) => a.id - b.id));
+    const goal = this.state.goals.current; this.state.goals = this.state.goals.open;
+    const willing = last('willingness_set'); if (willing) this.state.willing = willing.details;
     const project = last('project_set');
     const ended = [last('project_finished'), last('project_failed')].filter(Boolean).map((e) => e.cause_id);
     const home = last('home_set');
     const slept = last('slept');
     if (home) this.state.home = { x: home.details.x, y: home.details.y, z: home.details.z };
     if (slept?.mc_day != null) this.lastSleptDay = slept.mc_day;
-    if (goal) this.state.goal = { id: goal.id, goal: goal.details.goal, reason: goal.details.reason };
-    const planned = last('plan_set');
-    if (goal && planned?.details.goal_id === goal.id) {
-      const later = ['project_finished', 'plan_part_done', 'plan_kept'].flatMap((k) => this.log.recent(200, k)).filter((e) => e.id > planned.id).sort((a, b) => a.id - b.id);
-      this.state.plan = planFrom(planned, later);
-    }
-    if (project && !ended.includes(project.id) && project.id > (goal?.id ?? 0)) {
+    if (goal) { this.state.goal = goal; this.state.plan = this.#planOf(goal.id); }
+    if (goal && project && !ended.includes(project.id) && (project.details.goal_id ?? goal.id) === goal.id && project.id > goal.id) {
       this.state.project = { id: project.id, project: project.details.project, finish: project.details.finish, plan_id: project.details.plan_id, part: project.details.part, state: 'open' };
       // carry on with the project it had. A life from before there were plans has none: the Director makes one beside the work.
       this.wakeDirector = this.state.plan ? null : { why: 'it holds a goal, but there is no plan yet for how to reach it', cause: goal?.id ?? null, urgent: true };
@@ -116,6 +118,14 @@ export class Mind {
       this.wakeDirector = goesOn ? null : { why: 'the mind restarted and the last project had ended', cause: goal.id };
     }
     this.#save();
+  }
+
+  /** The newest plan made for a goal, with what is done of it, put together again from the log. */
+  #planOf(goalId) {
+    if (goalId == null) return null;
+    if (this.state.plan?.goal_id === goalId) return this.state.plan;
+    const set = this.log.recent(300, 'plan_set').filter((e) => e.details.goal_id === goalId).at(-1);
+    return set ? planFrom(set, ['project_finished', 'plan_part_done', 'plan_kept'].flatMap((k) => this.log.recent(500, k)).filter((e) => e.id > set.id).sort((a, b) => a.id - b.id)) : null;
   }
 
   // ---------------------------------------------------------------- events
@@ -192,23 +202,35 @@ export class Mind {
     this.#save();
     const p = await this.#perceive();
     const wokeId = this.#record('director_woke', { trigger: trigger.why }, trigger.cause);
-    const messages = directorMessages({
-      name: this.character.name, sheet: this.character.sheet, trigger: trigger.why,
-      goal: this.state.goal, ...this.#planInWords(p), needs: this.state.needs, perception: p, home: this.state.home,
+    const input = {
+      name: this.character.name, sheet: this.character.sheet, trigger: trigger.why, ...await this.#inside(p, trigger.why),
+      goal: this.state.goal, goals: describeGoals(this.state.goals.slice(-12), this.state.goal, (id) => this.#planOf(id)),
+      ...this.#planInWords(p), needs: this.state.needs, mood: this.state.mood, perception: p, home: this.state.home,
       deaths: this.deaths.describe(p.where),
-      recent: this.log.recent(80).filter((e) => !['heartbeat', 'block_placed'].includes(e.kind)).slice(-30),
-    });
-    let answer = null; let measured = this.state.plan?.design ? JSON.stringify(this.state.plan.design) : null; let settled = null; let metOnce = false;
+      recent: this.log.recent(120).filter((e) => !NOT_TOLD.has(e.kind)).slice(-30).map(({ mc_day, mc_time, kind, details }) => ({ mc_day, mc_time, kind, details })),
+    };
+    this.#record('choice_input', input, wokeId);
+    const again = () => { this.wakeDirector ??= { why: `${trigger.why} (asked again after an unusable answer)`, cause: wokeId, urgent: trigger.urgent }; };
+    const choice = await this.#want(input, wokeId);
+    if (!choice) { await sleep(this.timing.retryMs); again(); return; }
+    // The goal and its reason are in the log before anything is planned for it. The body goes on with what it was
+    // doing until the plan is there.
+    const base = this.#target(choice);
+    const { goal, parent } = this.#settleGoals(choice, wokeId);
+    this.#save();
+    const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
+    const messages = planMessages({ ...input, goal, ...words });
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('director', {
-        messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'director', strict: true, schema: DIRECTOR_SCHEMA } },
+        messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
         max_tokens: this.#maxTokens('director', 16000), temperature: 0.7, ...this.#effort('director'),
       }, { event_id: wokeId });
       let problem = null; let told = null;
       try {
         const a = parseAnswer(res.text);
-        const site = this.#site(a);
-        problem = this.#checkAnswer(a, site);
+        const site = this.#site(a, base);
+        problem = this.#checkPlan(a, site, base);
         if (!problem && !a.keep_plan) {
           let survey = null;
           const wrong = await this.body.unknownNames({ items: a.plan.map((x) => cleanFinish(x.finish).item).filter(Boolean), blocks: a.plan.map((x) => cleanFinish(x.finish).block).filter(Boolean) });
@@ -216,7 +238,7 @@ export class Mind {
           if (site && !problem) {
             survey = await this.body.survey(site);
             if (survey.questions?.length) problem = `the design leaves open: ${survey.questions.join(' ')}${survey.format ? `\nThis is how a design is written:\n${survey.format}` : ''}`;
-            else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(this.state.plan?.design)) survey = this.survey; // its own building, out of sight: as it was last seen
+            else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(base?.design)) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
           }
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
@@ -245,26 +267,20 @@ export class Mind {
       if (!answer) messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: told ?? `Your last answer was not usable: ${problem}. Answer again.` });
     }
     answer ??= settled; // it was sound; only the second look at what it takes did not lead anywhere
-    if (!answer) { await sleep(this.timing.retryMs); this.wakeDirector ??= { why: `${trigger.why} (asked again after an unusable answer)`, cause: wokeId }; return; }
+    if (this.state.goal?.id !== goal.id) { this.state.goal = goal; this.state.plan = base; this.state.project = null; this.survey = null; }
+    if (!answer) { await sleep(this.timing.retryMs); again(); return; }
 
-    // Record first, act second: the goal, its reason and the plan are in the log before the Planner sees them.
-    let goalId = this.state.goal?.id;
-    let parent;
-    if (!(answer.keep_goal && this.state.goal)) {
-      goalId = parent = this.#record('goal_set', { goal: answer.goal.trim(), reason: answer.reason.trim() }, wokeId);
-      this.state.goal = { id: goalId, goal: answer.goal.trim(), reason: answer.reason.trim() };
-    } else {
-      parent = this.#record('goal_kept', { goal_id: goalId, reason: answer.reason.trim() }, wokeId);
-    }
+    // Record first, act second: the plan is in the log before the Planner sees it.
+    const goalId = goal.id;
     this.state.director = { at: new Date().toISOString(), trigger: trigger.why };
     if (answer.keep_plan) {
-      const plan = this.state.plan;
-      const again = [...new Set(answer.do_again.map((n) => n - 1))].filter((i) => plan.parts[i]?.done);
-      const id = this.#record('plan_kept', { plan_id: plan.id, goal_id: goalId, do_again: again }, parent);
-      for (const i of again) plan.parts[i].done = null;
+      const plan = base;
+      const redo = [...new Set(answer.do_again.map((n) => n - 1))].filter((i) => plan.parts[i]?.done);
+      const id = this.#record('plan_kept', { plan_id: plan.id, goal_id: goalId, do_again: redo }, parent);
+      for (const i of redo) plan.parts[i].done = null;
       this.#fresh();
       const at = nextOpen(plan);
-      if (this.state.project?.state !== 'open' || this.state.project.plan_id !== plan.id || again.some((i) => i <= this.state.project.part) || at > this.state.project.part) await this.#nextPart(id);
+      if (this.state.project?.state !== 'open' || this.state.project.plan_id !== plan.id || redo.some((i) => i <= this.state.project.part) || at > this.state.project.part) await this.#nextPart(id);
     } else {
       const parts = cleanParts(answer.plan);
       const id = this.#record('plan_set', { goal_id: goalId, parts, design: answer.site ?? null }, parent);
@@ -275,24 +291,102 @@ export class Mind {
     this.#save();
   }
 
+  /** Asks what it wants. Returns a usable answer, or null. */
+  async #want(input, wokeId) {
+    const messages = choiceMessages(input);
+    for (let i = 0; i < 3; i++) {
+      const res = await this.queue.call('director', {
+        messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'choice', strict: true, schema: CHOICE_SCHEMA } },
+        max_tokens: this.#maxTokens('director', 16000), temperature: 0.9, ...this.#effort('director'),
+      }, { event_id: wokeId });
+      let problem;
+      try { const a = parseAnswer(res.text); problem = this.#checkChoice(a); if (!problem) return a; } catch (e) { problem = `it was not usable (${e.message})`; }
+      this.#record('model_answer_invalid', { role: 'director', problem }, wokeId);
+      messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` });
+    }
+    return null;
+  }
+
+  /** The plan an answer speaks of: that of the goal it goes on with or turns to. A new goal has none. */
+  #target(a) { return a.keep_goal ? this.state.plan : this.#other(a.goal_id) ? this.#planOf(a.goal_id) : null; }
+  /** An open goal other than the one being worked on. */
+  #other(id) { return id == null ? null : this.state.goals.find((g) => g.id === id && g.id !== this.state.goal?.id) ?? null; }
+
+  /** Writes down what the Director has decided about its goals. Returns the goal to work on and the event its plan hangs from. */
+  #settleGoals(a, wokeId) {
+    const close = (goal, now, why) => {
+      this.#record(now === 'finished' ? 'goal_finished' : 'goal_dropped', { goal_id: goal.id, goal: goal.goal, why: String(why ?? '').trim() }, wokeId);
+      this.state.goals = this.state.goals.filter((g) => g.id !== goal.id);
+    };
+    const open = (g, more = {}) => {
+      const d = { goal: g.goal.trim(), reason: g.reason.trim(), gives_up: String(g.gives_up ?? '').trim(), lasts: g.lasts ?? 'days', ...more };
+      const goal = { id: this.#record('goal_set', d, wokeId), ...d, since_day: this.state.perception?.where?.mc_day ?? null };
+      this.state.goals.push(goal);
+      return goal;
+    };
+    let parent; let goal = this.state.goal; const working = this.state.goal; const considered = a.considered ?? [];
+    if (a.keep_goal && goal) parent = this.#record('goal_kept', { goal_id: goal.id, reason: a.reason.trim(), considered }, wokeId);
+    else {
+      const old = this.state.goal; const back = this.#other(a.goal_id);
+      if (old && (a.old_goal === 'finished' || a.old_goal === 'dropped')) close(old, a.old_goal, a.old_goal_why);
+      const before = old ? { before: { goal_id: old.id, now: a.old_goal ?? 'later', why: a.old_goal_why ?? null } } : {};
+      if (back) { parent = this.#record('goal_resumed', { goal_id: back.id, goal: back.goal, reason: a.reason.trim(), considered, ...before }, wokeId); goal = back; }
+      else { goal = open(a, { considered, ...before }); parent = goal.id; }
+    }
+    for (const o of a.other_goals ?? []) { const g = this.#other(o.goal_id); if (g && g !== goal && g !== working) close(g, o.now, o.why); }
+    for (const w of a.wants ?? []) if (w?.goal?.trim() && w.reason?.trim()) open(w, { not_yet: true });
+    if (Number.isFinite(a.willing)) {
+      const willing = Math.min(1, Math.max(0, a.willing));
+      if (this.state.willing?.willing !== willing) this.#record('willingness_set', { willing, why: String(a.willing_why ?? '').trim() }, wokeId);
+      this.state.willing = { willing, why: String(a.willing_why ?? '').trim() };
+    }
+    return { goal, parent };
+  }
+
+  /** What it brings to a choice from within: who it is, its tastes, the memories that fit, its last day. */
+  async #inside(p, trigger) {
+    if (!this.memory) return {};
+    const { db } = this.memory; const text = [trigger, this.state.goal?.goal].filter(Boolean).join(' ');
+    const embedding = (await this.night.embed([text]))?.[0] ?? null;
+    const self = db.prepare('SELECT text FROM self_pages ORDER BY id DESC LIMIT 1').get()?.text;
+    const diary = db.prepare('SELECT mc_day, lines FROM diary ORDER BY id DESC LIMIT 1').get();
+    return {
+      self: self ? self.split('\n\n# What I like')[0].replace(/^# .*\n/, '').replace(/ \[#[^\]]*\]/g, '') : null, // its tastes and goals are told on their own, as they are now
+      tastes: this.memory.tasteWords(metIn(p)),
+      memories: this.memory.recall({ text, embedding, where: p.where, n: 8 }).map((e) => ({ mc_day: e.mc_day, text: e.text })),
+      diary: diary ? `Day ${diary.mc_day}: ${JSON.parse(diary.lines).map((l) => l.text).join(' ')}` : null,
+    };
+  }
+
   /** The Director's design with its place, ready for the body, or null. Throws when the design is not JSON. */
-  #site(a) {
+  #site(a, base) {
     if (a.keep_plan) return null;
-    if (a.keep_design && this.state.plan?.design) return this.state.plan.design;
+    if (a.keep_design && base?.design) return base.design;
     if (!a.design) return null;
     const design = JSON.parse(a.design.design_json || 'null');
     if (!design || typeof design !== 'object') return null;
     return { design, x: Math.floor(a.design.x), y: Math.floor(a.design.y), z: Math.floor(a.design.z), facing: a.design.facing };
   }
 
-  #checkAnswer(a, site) {
+  /** What is wrong with a choice, or null. */
+  #checkChoice(a) {
     if (!a.goal?.trim() || !a.reason?.trim()) return 'goal and reason must not be empty';
-    if (!a.keep_plan && a.keep_design && !this.state.plan?.design) return 'there is no design to keep; set keep_design to false';
+    if (!a.keep_goal && a.goal_id != null && !this.#other(a.goal_id)) return `there is no other open goal ${a.goal_id}; set goal_id to null for a new goal`;
+    // that a goal is reached is for the game to show, not for a model to say (rule 5)
+    const reached = (id) => { const x = this.#planOf(id); return x && nextOpen(x) < 0; };
+    if (!a.keep_goal && a.old_goal === 'finished' && this.state.goal && !reached(this.state.goal.id)) return 'the goal being worked on is not finished: not every part of its plan is done. Set old_goal to later or dropped, or go on with it';
+    const early = (a.other_goals ?? []).find((o) => o.now === 'finished' && !reached(o.goal_id));
+    if (early) return `goal ${early.goal_id} is not finished: not every part of its plan is done`;
+    return null;
+  }
+
+  /** What is wrong with a plan, or null. `plan` is the one the goal has already, if any. */
+  #checkPlan(a, site, plan) {
+    if (!a.keep_plan && a.keep_design && !plan?.design) return 'there is no design to keep; set keep_design to false';
     if (!a.keep_plan) return checkParts(a.plan, !!site);
-    if (!this.state.plan) return 'there is no plan to keep; make one';
-    if (!a.keep_goal) return 'a new goal needs its own plan, so keep_plan must be false';
+    if (!plan) return 'there is no plan to keep; make one';
     a.do_again = Array.isArray(a.do_again) ? a.do_again : [];
-    if (nextOpen(this.state.plan) < 0 && !a.do_again.some((n) => this.state.plan.parts[n - 1])) return 'every part of the plan is done, so it cannot be kept: is the goal reached, or does it need a new plan?';
+    if (nextOpen(plan) < 0 && !a.do_again.some((n) => plan.parts[n - 1])) return 'every part of the plan is done, so it cannot be kept: is the goal reached, or does it need a new plan?';
     return null;
   }
 
@@ -414,6 +508,7 @@ export class Mind {
     const res = await this.queue.call('planner', {
       messages: plannerMessages({
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
+        mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
         felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), during,
       }),
@@ -588,8 +683,10 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
-    this.state.needs = computeNeeds(p, { lastSleptDay: this.lastSleptDay });
     this.#remember(p);
+    const { drives = {}, intensity = 1 } = this.character.temper ?? {};
+    this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored() });
+    this.state.mood = mood(this.log, p.where, { intensity, drives });
     for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
     for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);
     return p;
@@ -599,7 +696,10 @@ export class Mind {
   #remember(p) {
     if (!this.memory) return;
     if (!this.memory.known.size) this.memory.meet(metBefore(this.log)); // a life older than its memory
-    this.memory.meet(metIn(p));
+    const strongest = this.memory.meet(metIn(p)).sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull))[0];
+    if (strongest && Math.abs(strongest.pull) >= STRONG && this.state.goal && Date.now() - this.lastDirectorAt > DISCOVERY_GAP_MS) {
+      this.#wake(`it has come across ${inWords(strongest.thing)} for the first time, and feels clearly ${strongest.pull > 0 ? 'drawn to' : 'put off by'} it`, this.#lastId('first_impressions'), false);
+    }
     for (const e of p.entities ?? []) {
       if (e.kind !== 'player' || this.peopleMet.get(e.name) === p.where?.mc_day) continue;
       this.peopleMet.set(e.name, p.where?.mc_day);

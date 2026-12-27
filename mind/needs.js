@@ -1,6 +1,6 @@
 // Needs: how strongly the body pulls at the character right now, read from the game. Each is 0 (fine) to 1 (urgent).
-// These are drives, not goals: they never say what to do about them. Phase 03b adds the needs that come from the
-// character itself (curiosity, pride, company); phase 01 has only the ones the body reports.
+// They never say what to do about it. The drives that come from the character itself are in
+// feelings.js.
 
 const PHANTOM_DAYS = 3; // Minecraft sends phantoms after three days without sleep
 
@@ -32,4 +32,4 @@ export function needs(p, { lastSleptDay = null } = {}) {
 const level = (v, why) => ({ level: Math.round(Math.min(1, Math.max(0, v)) * 100) / 100, why });
 const round = (v) => (v == null ? '?' : Math.round(v * 10) / 10);
 // Item names that are food. A rough test for the needs summary only; the body's eat skill knows exactly.
-const EDIBLE = /^(apple|golden_apple|enchanted_golden_apple|bread|cookie|melon_slice|sweet_berries|glow_berries|carrot|golden_carrot|potato|baked_potato|beetroot|beetroot_soup|mushroom_stew|rabbit_stew|suspicious_stew|pumpkin_pie|dried_kelp|honey_bottle|chorus_fruit|(cooked_)?(beef|porkchop|chicken|mutton|rabbit|cod|salmon)|tropical_fish)$/;
+export const EDIBLE = /^(apple|golden_apple|enchanted_golden_apple|bread|cookie|melon_slice|sweet_berries|glow_berries|carrot|golden_carrot|potato|baked_potato|beetroot|beetroot_soup|mushroom_stew|rabbit_stew|suspicious_stew|pumpkin_pie|dried_kelp|honey_bottle|chorus_fruit|(cooked_)?(beef|porkchop|chicken|mutton|rabbit|cod|salmon)|tropical_fish)$/;

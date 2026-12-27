@@ -2,5 +2,17 @@
   "intensity": 1.1,
   "warmth": 0.8,
   "intensity_why": "He reacts to everything in loud bursts of exclamation and laughter, though no feeling lasts longer than a sentence.",
-  "warmth_why": "He is glad to see anyone and assumes everyone is glad to see him too, finding even rain and accidents lovely."
+  "warmth_why": "He is glad to see anyone and assumes everyone is glad to see him too, finding even rain and accidents lovely.",
+  "drives": {
+    "supplies": 0.4,
+    "curiosity": 1.4,
+    "pride": 1.1,
+    "company": 1.4
+  },
+  "drives_why": {
+    "supplies": "He loses what he meant to keep and shrugs it off as more fun to find again.",
+    "curiosity": "He walks into things before he has looked at them and treats every mishap as a fresh adventure.",
+    "pride": "He laughs at his failures in public but quietly keeps count of them and would hate for anyone to know the number.",
+    "company": "He is very sociable, greets everyone warmly, and is quick to perform for anyone who needs a laugh."
+  }
 }

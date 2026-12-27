@@ -13,7 +13,7 @@ export function traceActions(log) {
   let traced = 0; let safeMode = 0; const untraced = []; const examples = [];
   for (const { id } of rows) {
     const chain = log.causes(id);
-    const goal = chain.find((e) => e.kind === 'goal_set' || (e.kind === 'goal_kept' && goals.has(e.details.goal_id)));
+    const goal = chain.find((e) => e.kind === 'goal_set' || (/^goal_(kept|resumed)$/.test(e.kind) && goals.has(e.details.goal_id)));
     if (goal) {
       traced++;
       if (examples.length < 3) examples.push(chain.map((e) => `#${e.id} ${e.kind}`).join(' <- '));
