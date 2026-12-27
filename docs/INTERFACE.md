@@ -14,6 +14,8 @@ Each request is `{type: 'request', id, name, args}`. The body answers with `{typ
 | `stop` | none | Stops the running skill. The reflexes keep working. |
 | `perceive` | none | What a player in its place could see right now (see below). |
 | `skills` | none | Each skill's name, description, argument types and time limit. |
+| `survey` | `{design, x, y, z, facing}` | Holds a design against its site and changes nothing: what is unclear in it, how many blocks stand, what it still takes, what is in the way. `loaded: false` when the site is too far away to see. |
+| `unknown_names` | `{items, blocks}` | Which of these names the game does not have, each with names that come close. |
 | `quit` | none | Leaves the game. The process exits. |
 
 The mind's link is attached only while a body is in the game: from the body's `spawned` event until its process exits. A request while no body is attached fails at once with `BodyGoneError`.
