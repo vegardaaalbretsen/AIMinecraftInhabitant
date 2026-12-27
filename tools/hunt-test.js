@@ -23,5 +23,5 @@ try {
     const q = bot.entity.position.floored(); say(`  closed in the game: ${bot.inhabitant && (await import('../body/src/agent/library/skills.js')).isSheltered(bot)}, health ${bot.health}`);
     show(await runner.run('go_to', { x: q.x + 8, y: q.y + 1, z: q.z, distance: 4 }));
   }
-  if (process.argv[4] !== '-') for (const [what, direction] of (process.argv[4] ?? 'cow:east,rabbit:west').split(',').map((w) => w.split(':'))) { const r = await runner.run('search', { what, direction, distance: 100 }); show(r); if (r.ok) show(await runner.run('hunt', { animal: what })); }
+  if (process.argv[4] !== '-') for (const [what, direction] of (process.argv[4] ?? 'cow:east,rabbit:west').split(',').map((w) => w.split(':'))) { const r = await runner.run('search', { what, direction, distance: 100 }); show(r); say(`  now at ${bot.entity.position.floored()}`); if (r.ok) show(await runner.run('hunt', { animal: what })); }
 } catch (e) { say(e.stack); } finally { await rcon.command('kill @e[type=cow,name=Pet]').catch(() => {}); quit(); rcon.close(); setTimeout(() => process.exit(), 600); }

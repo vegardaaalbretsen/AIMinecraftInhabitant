@@ -5,7 +5,8 @@
 // Fair play: it only finds what it can see (perceive.js, known.js), as a player walking the same way would.
 import * as skills from '../src/agent/library/skills.js';
 import pf from 'mineflayer-pathfinder';
-import { inv, near, isNight } from './helpers.js';
+import Vec3 from 'vec3';
+import { near, isNight } from './helpers.js';
 import { entityMeta } from './things.js';
 
 export const WAYS = { north: [0, -1], north_east: [1, -1], east: [1, 0], south_east: [1, 1], south: [0, 1], south_west: [-1, 1], west: [-1, 0], north_west: [-1, -1] };
@@ -33,6 +34,17 @@ export function legEnd(from, way, turn, length = LEG) {
   return { x: Math.round(from.x + Math.cos(angle) * length), z: Math.round(from.z + Math.sin(angle) * length) };
 }
 
+/** The height to stand at on top of the land in a column, or null when that is not loaded. Trees do not count as land. */
+export function landAt(bot, x, z, y) {
+  for (let h = y + 40; h > y - 60; h--) {
+    const b = bot.blockAt(new Vec3(x, h, z), false);
+    if (!b) return null;
+    if (b.boundingBox === 'block' && !/leaves$|_log$|_wood$|mushroom_block|mushroom_stem/.test(b.name)) return h + 1;
+    if (b.name === 'water') return h;
+  }
+  return null;
+}
+
 async function search(bot, a) {
   const from = bot.entity.position.clone(); const until = Date.now() + MINUTES * 60_000; const dark = isNight(bot);
   const far = Math.min(300, Math.max(LEG, a.distance ?? FAR));
@@ -52,7 +64,11 @@ async function search(bot, a) {
     for (const turn of TURNS) {
       const to = legEnd(start, WAYS[a.direction], turn);
       const eyes = setInterval(() => { if (look()) bot.pathfinder.stop(); }, 700);
-      try { await skills.goToGoal(bot, new pf.goals.GoalNearXZ(to.x, to.z, 3)); } catch { /* it turns, or it was stopped below */ } finally { clearInterval(eyes); }
+      try { 
+        // to the top of the land there: aimed at the column alone, the way there led down through a cave (Toto, to y 20)
+        const y = landAt(bot, to.x, to.z, Math.floor(start.y));
+        await skills.goToGoal(bot, y == null ? new pf.goals.GoalNearXZ(to.x, to.z, 3) : new pf.goals.GoalNear(to.x, y, to.z, 4));
+      } catch { /* it turns, or it was stopped below */ } finally { clearInterval(eyes); }
       if (bot.interrupt_code || ended) break;
       if ((moved = bot.entity.position.xzDistanceTo(start) > LEG / 2)) break;
     }

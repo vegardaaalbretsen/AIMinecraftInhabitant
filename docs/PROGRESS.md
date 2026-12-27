@@ -139,7 +139,7 @@ Add one entry per session: date, what changed, evidence, open problems.
 
 ## Phase 03, evening of 27 December 2026
 
-**Live in both lives:** 03a since 18:10, 03b since 18:25, `hunt` and `search` since 18:59, `shelter` since 19:13 (from dusk to morning since 19:22), local time. Each restart begins the 24-hour run again.
+**Live in both lives:** 03a since 18:10, 03b since 18:25, `hunt` and `search` since 18:59, `shelter` since 19:13 (from dusk to morning since 19:36); a search that stays on the surface since 19:59, local time. Each restart begins the 24-hour run again.
 
 **Works:** the plan layer (Planter built a whole hut, 97 of 97 blocks, in 600 s without a break). Hunting (chicken, sheep, rabbit), searching (stops at what it sees) and closing in (11 of 12 spots in snowy forest), each tested in the game. Why they were missing is in `FINDINGS.md`.
 

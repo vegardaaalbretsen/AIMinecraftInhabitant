@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
 import { goodSpot, stayIn } from './shelter.js';
-import { legEnd, WAYS } from './search.js';
+import { legEnd, landAt, WAYS } from './search.js';
 
 const ground = (put = {}) => ({ blockAt: (p) => { const name = put[`${p.x},${p.y},${p.z}`] ?? (p.y >= 0 ? 'air' : 'dirt'); return { name, boundingBox: /^(air|water|snow)$/.test(name) ? 'empty' : 'block' }; } });
 test('it digs in on flat firm ground, not on a treetop, a slope or beside water', () => {
@@ -15,6 +15,12 @@ test('it digs in on flat firm ground, not on a treetop, a slope or beside water'
 });
 test('it stays in from late afternoon to morning, and never through a day', () => {
   assert.deepEqual([500, 6000, 9000, 12600, 23600, 23950].map((t) => stayIn(t).stay), [false, false, true, true, true, false]);
+});
+test('a search stays on top of the land, whatever caves and trees there are', () => {
+  const at = (cols) => ({ blockAt: (p) => { const name = cols[p.y] ?? (p.y < 64 ? 'stone' : 'air'); return { name, boundingBox: /^(air|water|cave_air)$/.test(name) ? 'empty' : 'block' }; } });
+  assert.equal(landAt(at({ 20: 'cave_air', 21: 'cave_air', 70: 'spruce_leaves' }), 0, 0, 66), 64);
+  assert.equal(landAt(at({ 64: 'water', 63: 'water' }), 0, 0, 66), 64);
+  assert.equal(landAt({ blockAt: () => null }, 0, 0, 66), null);
 });
 test('a leg of a search goes the way that was asked, and turns by degrees', () => {
   const from = { x: 10, z: 10 };
