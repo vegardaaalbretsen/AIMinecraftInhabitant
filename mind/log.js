@@ -26,6 +26,8 @@ export const KINDS = new Set([
   'action_kept', 'death_place_visited',
   'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set',
   'safe_mode_entered', 'safe_mode_left',
+  // memory (phase 03a)
+  'first_impressions', 'taste_changed', 'taste_change_rejected', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written',
   // models
   'models_unavailable', 'models_available',
   // tests and the human
