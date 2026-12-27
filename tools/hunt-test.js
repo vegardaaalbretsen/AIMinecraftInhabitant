@@ -16,5 +16,12 @@ try {
   await wait(1500);
   for (const animal of ['chicken', 'sheep']) show(await runner.run('hunt', { animal }));
   if (!Object.values(bot.entities).some((e) => e.name === 'cow' && e.position.distanceTo(bot.entity.position) > 12)) { const r = await runner.run('hunt', { animal: 'cow' }); say(`${r.reason === 'needs_missing' ? 'PASS' : 'FAIL'} an animal with a name is left alone: ${r.missing ?? ''}`); }
-  for (const [what, direction] of (process.argv[4] ?? 'cow:east,rabbit:west').split(',').map((w) => w.split(':'))) { const r = await runner.run('search', { what, direction, distance: 100 }); show(r); if (r.ok) show(await runner.run('hunt', { animal: what })); }
+  // closed in for the night from bare ground, with a sword and nothing else, then out again
+  for (const dirt of [0, 12]) {
+    await rcon.command(`spreadplayers ${X} ${Z} 0 60 false ${NAME}`); await wait(4000); await rcon.command(`clear ${NAME} dirt`); if (dirt) await rcon.command(`give ${NAME} dirt ${dirt}`); await wait(400);
+    show(await runner.run('shelter', { until_light: process.argv[5] === 'night' })); await wait(300);
+    const q = bot.entity.position.floored(); say(`  closed in the game: ${bot.inhabitant && (await import('../body/src/agent/library/skills.js')).isSheltered(bot)}, health ${bot.health}`);
+    show(await runner.run('go_to', { x: q.x + 8, y: q.y + 1, z: q.z, distance: 4 }));
+  }
+  if (process.argv[4] !== '-') for (const [what, direction] of (process.argv[4] ?? 'cow:east,rabbit:west').split(',').map((w) => w.split(':'))) { const r = await runner.run('search', { what, direction, distance: 100 }); show(r); if (r.ok) show(await runner.run('hunt', { animal: what })); }
 } catch (e) { say(e.stack); } finally { await rcon.command('kill @e[type=cow,name=Pet]').catch(() => {}); quit(); rcon.close(); setTimeout(() => process.exit(), 600); }
