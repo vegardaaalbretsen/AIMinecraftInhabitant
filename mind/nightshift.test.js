@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
 import { Memory } from './memory.js';
 import { catchUp } from './remember.js';
-import { NightShift, checkLine } from './nightshift.js';
+import { NightShift, checkLine, withoutIds } from './nightshift.js';
 
 function life() {
   let where = { mc_day: 1, mc_time: 500, dimension: 'overworld', x: 10, y: 64, z: 20 };
@@ -82,4 +82,12 @@ test('a record without a day, long after, does not carry the first entry past th
   l.body('woke', {}); l.go({ mc_day: 2 }); l.body('woke', {}); l.go({ mc_day: null, mc_time: null }); l.body('test_note', {});
   await l.night.tick({ mc_day: 3, mc_time: 0 });
   assert.equal(l.night.nextDay(3, 0), 2);
+});
+
+test('ids repeated in the text are taken out, and an honest sum holds', () => {
+  assert.equal(withoutIds('Found spruce. (#53)'), 'Found spruce.'); assert.equal(withoutIds('Two tables (#55, #58 and #60) [#61].'), 'Two tables.');
+  const shown = new Map([7, 6].map((n, i) => [i, { id: i, kind: 'action_result', mc_day: 3, details: { gained: { raw_copper: n } } }]));
+  assert.equal(checkLine({ text: '13 raw copper.', event_ids: [0, 1] }, shown), null);
+  assert.match(checkLine({ text: '13 raw copper.', event_ids: [0] }, shown), /number 13/);
+  assert.match(checkLine({ text: '14 raw copper.', event_ids: [0, 1] }, shown), /number 14/);
 });

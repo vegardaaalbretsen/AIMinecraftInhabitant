@@ -35,6 +35,9 @@ export function eventLine(e) {
   return `#${e.id} day ${e.mc_day} time ${e.mc_time}${e.x == null ? '' : ` at ${Math.round(e.x)} ${Math.round(e.y)} ${Math.round(e.z)}`}: ${kind} ${s.length > 420 ? `${s.slice(0, 420)}...` : s}`;
 }
 
+/** A line without the event ids a model sometimes repeats in the text: they stand beside it already. */
+export const withoutIds = (text) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').trim();
+
 /** Why a line does not hold against the events it names, or null when it does. */
 export function checkLine({ text, event_ids: ids }, shown) {
   if (!String(text ?? '').trim()) return 'it is empty';
@@ -48,6 +51,12 @@ export function checkLine({ text, event_ids: ids }, shown) {
     for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, e.details]).matchAll(/-?\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0])) || 0); }
   }
   numbers.add(events.length);
+  // adding up is no invention: what the named events gave or cost in all, thing by thing
+  for (const way of ['gained', 'lost']) {
+    const sum = {};
+    for (const e of new Set(events)) for (const [k, v] of Object.entries(e.details?.[way] ?? {})) sum[k] = (sum[k] ?? 0) + v;
+    for (const v of Object.values(sum)) numbers.add(v);
+  }
   for (const m of text.matchAll(/(?<![\w.])(?:(?<!\w)-)?\d+(\.\d+)?/g)) if (!numbers.has(Number(m[0]))) return `the number ${m[0]} is not in those events`;
   // and so must the creatures it speaks of
   const all = { events: events.map(({ kind, details }) => ({ kind, ...details, reason: undefined, why: undefined, said: `${details.message ?? ''}` })) };
@@ -93,7 +102,7 @@ export class NightShift {
     const cause = [...shown.keys()].at(-1);
     const answer = await this.#ask(this.#dayMessages(day, shown), DAY_SCHEMA, 'day', cause);
     const reject = (what, l, problem) => this.log.append({ source: 'mind', kind: 'diary_line_rejected', details: { what, day, text: l.text, event_ids: l.event_ids, problem }, cause_id: cause });
-    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
+    const keep = (what, lines) => (Array.isArray(lines) ? lines : []).map((l) => ({ ...l, text: withoutIds(l.text) })).filter((l) => { const p = checkLine(l, shown); if (p) reject(what, l, p); return !p; });
     const diary = keep('diary', answer.diary); const insights = keep('insight', answer.insights); const episodes = keep('episode', answer.episodes); const self = keep('self', answer.self);
     if (!diary.length) throw new Error(`No line of the diary for day ${day} held`);
     const vectors = await this.embed(episodes.map((e) => e.text));

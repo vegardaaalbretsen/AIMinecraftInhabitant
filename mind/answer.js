@@ -1,7 +1,7 @@
 // Answers a question about the character's past from its memory alone, and only when the events it names bear it out.
 // Otherwise it does not remember. The Talker (prompt 04) will use this too.
 import { parseAnswer } from './prompts.js';
-import { checkLine, eventLine } from './nightshift.js';
+import { checkLine, eventLine, withoutIds } from './nightshift.js';
 import { LIVED } from './memory.js';
 
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['remembers', 'answer', 'event_ids'],
@@ -46,6 +46,7 @@ export async function answer({ memory, queue, character, question, where = null 
 
 # The question\n${question}` }] });
   const a = parseAnswer(res.text);
+  a.answer = withoutIds(a.answer);
   if (!a.remembers) return { remembers: false, answer: a.answer, event_ids: [] };
   const offered = new Set([...m.events.map((e) => e.id), ...m.facts.map((f) => f.event_id), ...m.episodes.flatMap((e) => e.event_ids), ...m.diary.flatMap((l) => l.event_ids)]);
   const problem = checkLine({ text: a.answer, event_ids: a.event_ids }, new Map([...offered].map((id) => [id, memory.log.get(id)])));
