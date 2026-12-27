@@ -7,7 +7,7 @@ import { inv, has, dist } from './helpers.js';
 import { canSeeEntity } from './perceive.js';
 import { entityMeta, customNameOf, itemName } from './things.js';
 
-const SEE = 24;
+const SEE = 32; // as far as it perceives creatures: what it is told of it can also act on
 const REACH = 3;
 const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
 /** What each animal eats from a player's hand, to be fed or bred. Game knowledge, the same for every player. */
@@ -42,6 +42,12 @@ export function seenAnimals(bot, kind, called = null) {
 }
 const target = (bot, a) => seenAnimals(bot, a.animal, a.called ?? null)[0] ?? null;
 const who = (a) => `a ${a.animal}${a.called ? ` called "${a.called}"` : ''} it can see`;
+/** What it would hunt: a grown one before a young one, never a player, and one with a name only when named. */
+const prey = (bot, a) => {
+  if (a.animal === 'player') return null;
+  const all = seenAnimals(bot, a.animal, a.called ?? null).filter((e) => a.called || !customNameOf(bot, e));
+  return all.find((e) => !isBaby(bot, e)) ?? all[0] ?? null;
+};
 const isBaby = (bot, e) => !!entityMeta(bot, e, 'baby');
 const woolOf = (bot, e) => { const w = Number(entityMeta(bot, e, 'wool') ?? 0); return { color: COLORS[w & 0x0f], sheared: !!(w & 0x10) }; };
 const firstItem = (bot, test) => bot.inventory.items().find(test) ?? null;
@@ -208,6 +214,22 @@ export const ANIMALS = {
       }
     },
     done: (bot, a) => !!a._babies && seenAnimals(bot, a.animal).some((e) => isBaby(bot, e) && !a._babies.has(e.id)),
+  },
+
+  hunt: {
+    description: 'Kill one animal it can see and pick up what it drops (meat, and what else that kind carries). With a name tag on it, only when it is asked for by that name.',
+    args: animalArgs,
+    timeout_s: 90, retry_when: ['sight', 'creatures'],
+    needs: (bot, a) => (prey(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}`]),
+    run: async (bot, a) => {
+      const e = prey(bot, a); a._killed = false;
+      const dead = (x) => { if (x?.id === e.id) a._killed = true; };
+      bot.on('entityDead', dead);
+      try { await skills.attackEntity(bot, e, true); await wait(400); } finally { bot.off('entityDead', dead); }
+      if (a._killed && !bot.interrupt_code) await skills.pickupNearbyItems(bot);
+      return { animal: a.animal, killed: a._killed };
+    },
+    done: (_bot, a) => a._killed === true,
   },
 
   shear: {

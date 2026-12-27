@@ -23,6 +23,7 @@ test('drives rise with time, fall with events, and are felt as strongly as the c
   const later = allNeeds(p(2), { log }); assert.equal(later.curiosity.level, 0.5); assert.equal(later.pride.level, 0.5); assert.equal(later.company.level, 0.33);
   assert.equal(allNeeds(p(2), { log, drives: { curiosity: 1.6, company: 0.3 } }).curiosity.level, 0.8);
   assert.equal(allNeeds(p(2, { bread: 8 }), { log, stored: { bread: 8, stone: 3 } }).supplies.level, 0.44);
+  const none = setup(); assert.match(allNeeds({ where: none.at(30) }, { log: none.log }).company.why, /does not remember/, 'what was never recorded is not claimed');
   assert.deepEqual(drivesOf({ pride: 9, company: 'no' }), { supplies: 1, curiosity: 1, pride: 1.7, company: 1 });
 });
 

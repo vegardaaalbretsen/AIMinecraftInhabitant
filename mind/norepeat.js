@@ -39,7 +39,7 @@ export class NoRepeat {
   record(skill, args, result, before, after = before) {
     const key = actionKey(skill, args, before);
     if (result.ok && LOOKING.has(skill)) {
-      const parts = ['inventory', 'sight', 'creatures', 'time'];
+      const parts = ['time']; // what comes into view later it perceives without turning round; creatures and kinds of blocks flicker in and out
       this.failed.set(actionKey(skill, args, after), { skill, args, reason: 'nothing_new', parts, sig: signature(after, parts), at: new Date().toISOString() });
       return;
     }

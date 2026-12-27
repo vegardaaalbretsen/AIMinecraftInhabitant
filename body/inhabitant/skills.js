@@ -23,6 +23,7 @@ import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { QUARRY_SKILLS } from './quarry.js';
+import { SEARCH_SKILLS } from './search.js';
 import { keepDry, mineDry } from './dry.js';
 import { collectOre, isOreName, oreBlock } from './vein.js';
 
@@ -271,6 +272,7 @@ export const SKILLS = {
   ...PHOTO_SKILLS,
   ...PROSPECT_SKILLS,
   ...QUARRY_SKILLS,
+  ...SEARCH_SKILLS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */
