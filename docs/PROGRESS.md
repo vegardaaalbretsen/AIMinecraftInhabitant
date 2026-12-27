@@ -4,6 +4,10 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- Found in the logs of 27 Dec, for the next restart of Halvor and Toto:
+  - Standing still, it stares: an enderman that walks into its gaze turns angry (Toto, 14:29). Let it look down when one is in view.
+  - `eat` calls rotten flesh `not_finished` although it was eaten.
+  - Most deaths are still at night, without a weapon, after leaving a closed hole or while looking for something in the dark. Better escapes did not help in the side-by-side test; what it carries and when it goes out are its own choices.
 - 03a (memory and first impressions), in progress on branch `phase_03a`, in `.claude/worktrees/phase_03a`:
   - Built and unit-tested: first impressions, tastes, facts, episodes, recall, night shift (diary, insights, Self page, chapters), `npm run ask`. Wired into the mind, not yet run in the game.
   - Being tried: the night shift with the real model on copies of both lives (`tools/night-trial.js`).
