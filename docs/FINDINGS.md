@@ -117,3 +117,4 @@ From NTNU's page, with its model table dated 23 October 2026.
 - **A search was a string of guesses.** Toto walked 34 times in one day to guessed places for a chicken, one model call each, with a look only on arrival. `search` walks one way with its eyes open.
 - **Grass grows over dirt.** A dirt wall level with the lawn turned into grass, so the design never stood and Halvor rebuilt it 10 times in a day. The builder counts dirt and grass as the same block.
 - **The rule against a second look let go by itself.** It compared the kinds of blocks and creatures in sight, which change every few seconds: 33 looks in a day, nearly all from one spot. It now holds until the light changes.
+- **Their holes for the night were open.** Digging in block by block, they believed they were sealed when they were not, and were bitten (Halvor from 20 to 4 health in one night). The body could do it whole all along, but only as a reflex. There is now `shelter`.
