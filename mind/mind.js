@@ -216,6 +216,16 @@ export class Mind {
     });
   }
 
+  /** The work it chose for the night is done and the night is not: the Director is asked for more, once for each piece of work. */
+  #nightWorkDone(p) {
+    const t = p.where?.mc_time; const m = this.state.plan?.meanwhile;
+    if (!m || t == null || t < EVENING || t > MORNING - 1800 || this.nightWorkTold === m || this.wakeDirector || this.directing) return;
+    const now = evaluateFinish(m.finish, p, this.#known(null));
+    if (!now.done) return;
+    this.nightWorkTold = m;
+    this.#wake(`the work chosen for when the project has to wait is done (${now.evidence}), and it is light again only in ${Math.round((MORNING - t) / 1200)} minutes`, this.state.last_result?.id ?? null, false);
+  }
+
   /** Whether it only sits still now. That can last a whole night, so the Director is not kept waiting for the end of it. */
   #resting() { return !!this.state.action && RESTING.has(this.state.action.skill); }
 
@@ -287,8 +297,9 @@ export class Mind {
           }
         }
         if (!problem && a.meanwhile?.finish) {
-          const f = cleanFinish(a.meanwhile.finish); const wrong = await this.body.unknownNames({ items: [f.item].filter(Boolean), blocks: [f.block].filter(Boolean) });
-          if (wrong.length) problem = `in meanwhile: ${wrong.map((w) => `there is nothing called "${w.name}" in the game${w.close.length ? `; there is ${w.close.join(', ')}` : ''}`).join('. ')}`;
+          const f = cleanFinish(a.meanwhile.finish); const bad = checkParts([a.meanwhile], false); const wrong = await this.body.unknownNames({ items: [f.item].filter(Boolean), blocks: [f.block].filter(Boolean) });
+          if (bad) problem = `in meanwhile, which has no design of its own: ${bad.replace(/^part 1:? ?/, '')}`;
+          else if (wrong.length) problem = `in meanwhile: ${wrong.map((w) => `there is nothing called "${w.name}" in the game${w.close.length ? `; there is ${w.close.join(', ')}` : ''}`).join('. ')}`;
           else if (!meanwhileMet && evaluateFinish(f, await this.#perceive(), this.#known(null)).done) { meanwhileMet = true; problem = 'the finish test of meanwhile is already met now, so there would be nothing to do'; }
         }
         if (!problem && !told) answer = a.keep_plan ? a : settled;
@@ -549,6 +560,7 @@ export class Mind {
       return;
     }
 
+    this.#nightWorkDone(p);
     const c = this.#following(p, project) ?? await this.#choose(p, project);
     if (c && this.reflex) {
       // the body began to save itself while this was being chosen: the choice is about a moment that has passed

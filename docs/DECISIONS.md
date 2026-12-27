@@ -107,3 +107,5 @@ The human saw both shut in by late afternoon, one of them in a cave, the other w
 - **They are told how long they sat still** in the last two days, when that is much.
 
 `collect` for logs now fells whole trees (`body/inhabitant/tree.js`), following the trunk as a vein of ore is followed. Before, it took the foot and the top, because the leaves hid the rest: 86 of 136 and 65 of 118 logs asked for.
+- **More work when the night work is done.** The Director is asked again, once for each piece of work, when its finish test holds and the night still lasts. On night 43 Halvor worked 48 s and waited 6 minutes. He was told he digs 25 blocks a minute; measured, it is about 70.
+- **Running from a creeper goes 20 blocks, not 12** (`combat.js`). It follows from 16, so it caught up each time, and the reflex cut Toto off 14 times in two minutes before he could close himself in. `tools/creeper-test.js`: closed in 7 of 7 times, mostly on the first or second try.
