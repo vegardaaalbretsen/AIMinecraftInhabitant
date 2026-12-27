@@ -23,6 +23,7 @@ test('a line holds only on events it was shown, with their numbers and creatures
   assert.match(checkLine({ text: 'It hurt.', event_ids: [] }, shown), /no events/);
   assert.match(checkLine({ text: 'It hurt.', event_ids: [8] }, shown), /not among/);
   assert.match(checkLine({ text: 'A spider took 6.', event_ids: [7] }, shown), /number 6/);
+  assert.match(checkLine({ text: 'At -1 2 3.', event_ids: [7] }, shown), /number -1/, 'the wrong side of zero is another place');
   assert.match(checkLine({ text: 'A creeper did it.', event_ids: [7] }, shown), /no creeper/);
 });
 
@@ -74,4 +75,11 @@ test('exact facts are read from events once, also those from before', () => {
   assert.deepEqual(l.memory.facts('place', 'chest at 1 2 3')[0].value, { bread: 4 });
   assert.equal(l.memory.facts('person', 'Ann').length, 1);
   assert.equal(l.memory.facts('place').some((f) => /furnace/.test(f.subject)), false, 'what failed is no place');
+});
+
+test('a record without a day, long after, does not carry the first entry past the days between', async () => {
+  const l = life(); l.says((req) => ({ ...empty, diary: [{ text: 'A day.', event_ids: [Number(req.messages[1].content.match(/#(\d+) day/)[1])] }] }));
+  l.body('woke', {}); l.go({ mc_day: 2 }); l.body('woke', {}); l.go({ mc_day: null, mc_time: null }); l.body('test_note', {});
+  await l.night.tick({ mc_day: 3, mc_time: 0 });
+  assert.equal(l.night.nextDay(3, 0), 2);
 });

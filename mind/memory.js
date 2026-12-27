@@ -91,10 +91,17 @@ export class Memory {
     for (const id of ids) {
       const e = Number.isInteger(id) ? this.log.get(id) : null;
       if (!e) return refuse(`event ${id} does not exist`);
-      if (used.has(id)) return refuse(`event ${id} has already changed this taste`);
-      if (!LIVED.has(e.kind)) return refuse(`event ${id} is a thought or a system record, not something that happened`);
-      if (!mentions(e.details, bare)) return refuse(`event ${id} has nothing to do with ${bare}`);
     }
+    // Of the events it names, only those that happened and have the thing in them count. One must be left.
+    const problems = [];
+    ids = ids.filter((id) => {
+      const e = this.log.get(id);
+      const p = used.has(id) ? `event ${id} has already changed this taste` : !LIVED.has(e.kind) ? `event ${id} is a thought or a system record, not something that happened`
+        : !mentions(e.details, bare) ? `event ${id} has nothing to do with ${bare}` : null;
+      if (p) problems.push(p);
+      return !p;
+    });
+    if (!ids.length) return refuse(problems[0]);
     const value = round(clamp(now.value + clamp(change, -TASTE_STEP, TASTE_STEP), -1, 1));
     this.#together(() => {
       const event = this.log.append({ source: 'mind', kind: 'taste_changed', details: { thing: now.thing, was: now.value, value, why, event_ids: ids }, cause_id: cause });

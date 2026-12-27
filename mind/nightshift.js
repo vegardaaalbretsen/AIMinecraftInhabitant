@@ -31,7 +31,8 @@ export function eventLine(e) {
   for (const k of ['ms', 'near', 'felt', 'details', 'finish', 'goal_id', 'missing']) delete d[k];
   for (const k of ['gained', 'lost']) if (d[k] && !Object.keys(d[k]).length) delete d[k];
   const s = JSON.stringify(d);
-  return `#${e.id} day ${e.mc_day} time ${e.mc_time}${e.x == null ? '' : ` at ${Math.round(e.x)} ${Math.round(e.y)} ${Math.round(e.z)}`}: ${e.kind} ${s.length > 420 ? `${s.slice(0, 420)}...` : s}`;
+  const kind = /^(goal|project)_set$/.test(e.kind) ? `${e.kind} (A PLAN, NOT DONE)` : e.kind;
+  return `#${e.id} day ${e.mc_day} time ${e.mc_time}${e.x == null ? '' : ` at ${Math.round(e.x)} ${Math.round(e.y)} ${Math.round(e.z)}`}: ${kind} ${s.length > 420 ? `${s.slice(0, 420)}...` : s}`;
 }
 
 /** Why a line does not hold against the events it names, or null when it does. */
@@ -44,10 +45,10 @@ export function checkLine({ text, event_ids: ids }, shown) {
   // numbers must come from those events: a count or a place is never made up or rounded
   const numbers = new Set();
   for (const e of events) {
-    for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, e.details]).matchAll(/\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0]))); }
+    for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, e.details]).matchAll(/-?\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0])) || 0); }
   }
   numbers.add(events.length);
-  for (const m of text.matchAll(/(?<![\w.])\d+(\.\d+)?/g)) if (!numbers.has(Number(m[0]))) return `the number ${m[0]} is not in those events`;
+  for (const m of text.matchAll(/(?<![\w.])(?:(?<!\w)-)?\d+(\.\d+)?/g)) if (!numbers.has(Number(m[0]))) return `the number ${m[0]} is not in those events`;
   // and so must the creatures it speaks of
   const all = { events: events.map(({ kind, details }) => ({ kind, ...details, reason: undefined, why: undefined, said: `${details.message ?? ''}` })) };
   for (const c of CREATURES) {
@@ -84,7 +85,9 @@ export class NightShift {
 
   async writeDay(day) {
     const from = (this.db.prepare('SELECT MAX(to_event) n FROM diary').get().n ?? 0) + 1;
-    const events = this.db.prepare('SELECT id FROM events WHERE id >= ? AND (mc_day <= ? OR mc_day IS NULL) ORDER BY id').all(from, day).map((r) => this.log.get(r.id));
+    // up to the first event of a later day: records without a day, such as a restart, must not carry it past that
+    const later = this.db.prepare('SELECT MIN(id) n FROM events WHERE id >= ? AND mc_day > ?').get(from, day).n ?? Number.MAX_SAFE_INTEGER;
+    const events = this.db.prepare('SELECT id FROM events WHERE id >= ? AND id < ? ORDER BY id').all(from, later).map((r) => this.log.get(r.id));
     const shown = new Map(events.filter((e) => e.mc_day != null && SHOWN.has(e.kind)).map((e) => [e.id, e]));
     const to = events.at(-1).id;
     const cause = [...shown.keys()].at(-1);
@@ -143,7 +146,9 @@ export class NightShift {
     const max_tokens = this.queue.config?.roles?.night_shift?.max_tokens ?? 24000;
     let problem;
     for (let i = 0; i < 2; i++) {
-      const res = await this.queue.call('night_shift', { messages, response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } }, max_tokens, temperature: 0.5 }, { event_id: cause });
+      // the same request again would only bring the same answer from the cache
+      const again = problem ? [...messages, { role: 'user', content: `Your last answer was not usable (${problem}). Think briefly and answer with the JSON only.` }] : messages;
+      const res = await this.queue.call('night_shift', { messages: again, response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } }, max_tokens, temperature: 0.5 }, { event_id: cause });
       try { return parseAnswer(res.text); } catch (e) { problem = e.message; this.log.append({ source: 'mind', kind: 'model_answer_invalid', details: { role: 'night_shift', problem }, cause_id: cause }); }
     }
     throw new Error(`The night shift gave no usable answer: ${problem}`);
