@@ -45,8 +45,14 @@ export function metIn(p) {
   for (const n of Object.keys(p?.inventory ?? {})) thingOrBlock(n);
   for (const e of p?.entities ?? []) { if (String(e.name).startsWith('item:')) thingOrBlock(e.name.slice(5)); else add('creature', e.name); }
   if (p?.biome) add('landscape', p.biome);
-  if (p?.raining != null) add('weather', p.raining ? 'rain' : 'clear');
+  if (p?.raining != null) add('weather', p.thundering ? 'thunder' : p.raining ? 'rain' : 'clear');
   return [...out];
+}
+
+/** A temperament within its bounds; anything missing or odd is neutral. */
+export function temperOf(t) {
+  const within = (v, lo, hi, other) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : other);
+  return { intensity: within(t?.intensity, 0.5, 1.5, NEUTRAL.intensity), warmth: within(t?.warmth, -1, 1, NEUTRAL.warmth) };
 }
 
 /** The birth seed a character sheet states. */

@@ -49,6 +49,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | Memory lives in extra tables of the same `life.db`; the log's tables and its schema version stay as they are | The old code can still open the file. Every memory points at its events |
 | 27 Dec 2026 | A first impression comes from birth seed and thing only. Temperament may scale how strongly and how warmly it feels about anything, never about one thing | Nobody, and no model, picks what it likes |
 | 27 Dec 2026 | Each line of the diary, each insight and each answer names its events, and code checks ids, numbers and creatures against them | A model checking a model would let the same mistakes through |
+| 27 Dec 2026 | The night shift uses `GLM-5.3-NVFP4-instant` with 32,000 tokens | The normal variant spent all 24,000 tokens on thinking for one of two days. The instant one still thinks, and took 3 to 7 minutes a call: slow, but under the 20 minutes a Minecraft day lasts |
 
 ## Open
 

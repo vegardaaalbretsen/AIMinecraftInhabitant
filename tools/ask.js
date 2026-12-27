@@ -20,7 +20,7 @@ const questions = file ? readFileSync(file, 'utf8').split(/\r?\n/).filter((l) =>
 if (!questions.length) { console.log('npm run ask -- <life> "question"'); process.exit(1); }
 const character = loadCharacter(as ?? life.character);
 const log = new EventLog(db ?? path.join(life.dataDir, 'life.db'), { lifeId: life?.name ?? 'copy' });
-const memory = new Memory({ log, seed: birthSeed(character.sheet) });
+const memory = new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper });
 const queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: process.env[config.idun.key_env] }), log });
 const last = log.db.prepare('SELECT mc_day, mc_time, dimension, x, y, z FROM events WHERE mc_day IS NOT NULL ORDER BY id DESC LIMIT 1').get();
 const answers = await Promise.all(questions.map((question) => answer({ memory, queue, character, question, where: last }).catch((e) => ({ answer: `(no answer: ${e.message})`, event_ids: [] }))));

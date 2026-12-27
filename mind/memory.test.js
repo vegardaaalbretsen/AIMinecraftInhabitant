@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EventLog } from './log.js';
 import { Memory, TASTE_STEP, mentions } from './memory.js';
-import { birthSeed, metIn, pull, thingNamed } from './impressions.js';
+import { birthSeed, metIn, pull, temperOf, thingNamed } from './impressions.js';
 
 const THINGS = JSON.parse(readFileSync(new URL('./things.json', import.meta.url), 'utf8'));
 const all = ['creature', 'block', 'item', 'landscape', 'weather'].flatMap((c) => THINGS[c].map((n) => `${c}:${n}`));
@@ -107,3 +107,13 @@ test('nothing is lost by a restart, and nothing can be deleted', () => {
 });
 
 test('the birth seed is read from the sheet', () => { assert.equal(birthSeed('- **Birth seed:** 1016'), 1016); assert.throws(() => birthSeed('nothing')); });
+
+test('a temperament stays within its bounds, and a missing one is neutral', () => {
+  assert.deepEqual(temperOf(null), { intensity: 1, warmth: 0 });
+  assert.deepEqual(temperOf({ intensity: 9, warmth: -4 }), { intensity: 1.5, warmth: -1 });
+  assert.deepEqual(temperOf({ intensity: 'x', warmth: 0.3 }), { intensity: 1, warmth: 0.3 });
+});
+
+test('a thunderstorm is met as thunder, not as rain', () => {
+  assert.deepEqual(metIn({ raining: true, thundering: true }), ['weather:thunder']);
+});

@@ -18,7 +18,7 @@ if (!file || !who || path.basename(file) === 'life.db') { console.log('Give a co
 const copy = `${file}.trial`; for (const x of ['', '-wal', '-shm']) rmSync(copy + x, { force: true }); copyFileSync(file, copy);
 const config = loadConfig(); loadEnv(process.env.ENV_FILE ?? path.join(ROOT, '.env'));
 let where = null; const log = new EventLog(copy, { lifeId: 'trial', where: () => where });
-const character = loadCharacter(who); const memory = new Memory({ log, seed: birthSeed(character.sheet) });
+const character = loadCharacter(who); const memory = new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper });
 const queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: process.env[config.idun.key_env] }), log });
 console.log('facts from its log:', catchUp(memory));
 // What it has met is only known from what its events name: enough for a trial.
