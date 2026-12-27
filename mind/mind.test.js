@@ -339,3 +339,16 @@ test('an action chosen while a reflex takes the body is dropped, and the Planner
   await until(() => did > 0);
   await mind.stop();
 });
+
+test('a finish test that is already met is asked again once', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let asked = 0;
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } }); body.perception.inventory.stuff = 9;
+  const queue = fakeQueue({ director: () => (++asked === 1 ? goalAnswer() : goalAnswer({ finish: { ...goalAnswer().finish, count: 20 } })), planner: () => act('eat') });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => kinds(log).includes('action_result'));
+  await mind.stop();
+  assert.equal(asked, 2);
+  assert.match(queue.calls.filter((c) => c.role === 'director')[1].req.messages.at(-1).content, /already met/);
+  assert.equal(log.recent(9, 'project_set').at(-1).details.finish.count, 20);
+  assert.equal(log.recent(9, 'project_finished').length, 0);
+});
