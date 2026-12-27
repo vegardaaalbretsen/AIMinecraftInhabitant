@@ -44,7 +44,7 @@ export function checkLine({ text, event_ids: ids }, shown) {
   // numbers must come from those events: a count or a place is never made up or rounded
   const numbers = new Set();
   for (const e of events) {
-    for (const m of JSON.stringify(e).matchAll(/\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0]))); }
+    for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, e.details]).matchAll(/\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0]))); }
   }
   numbers.add(events.length);
   for (const m of text.matchAll(/(?<![\w.])\d+(\.\d+)?/g)) if (!numbers.has(Number(m[0]))) return `the number ${m[0]} is not in those events`;

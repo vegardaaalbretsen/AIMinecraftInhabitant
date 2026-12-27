@@ -79,6 +79,7 @@ Create these in prompt 00 and keep this list correct.
 | `npm run capacity -- <lives>` | Samples memory and processor load of running lives |
 | `npm run window -- <life>` | A local web page that shows the goal, reason, project, step, action, needs, health, last events and the model queue |
 | `npm run check:trace -- <life>` | Checks the whole log: every action traces back to a goal, or to safe mode |
+| `npm run ask -- <life> "question"` | Asks a character about its past; prints the events behind the answer |
 | `npm run deaths -- <life>` | Deaths per real day, with the cause of each |
 | `npm run test:build -- <design> [--at x,z] [--kill-after s]` | Builds a test design from `tools/designs/` in the `skills` world, then photographs it for the build critic |
 | `npm run why -- <life> x y z` | Why is this block here: its part of the design, the action, the project and the goal |

@@ -4,6 +4,10 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- 03a (memory and first impressions), in progress on branch `phase_03a`, in `.claude/worktrees/phase_03a`:
+  - Built and unit-tested: first impressions, tastes, facts, episodes, recall, night shift (diary, insights, Self page, chapters), `npm run ask`. Wired into the mind, not yet run in the game.
+  - Being tried: the night shift with the real model on copies of both lives (`tools/night-trial.js`).
+  - Open: temperament colouring the pull has code but no values yet, so both characters use the neutral one; thunder is not perceived; the 30 questions; a week of diary read by the human.
 - Current prompt: 02c (fair mining and staying alive), merged into main on 27 Dec at the human's request, before its long measurements. Next: 03a.
 - Phase 02c, "Done when":
   - Ore hidden beside its tunnels: **passed**. Last run on the final code: 90 hidden ores, 0 known through stone, an unseen diamond refused, all 6 ores it passed noticed, a straight tunnel. That run listed 40 blocks as outside the tunnel because the test expected the old height; the test is corrected since, and not run again.
