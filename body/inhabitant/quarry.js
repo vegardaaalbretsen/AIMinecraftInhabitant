@@ -7,6 +7,7 @@ import * as skills from '../src/agent/library/skills.js';
 import Vec3 from 'vec3';
 import { inv } from './helpers.js';
 import { keepDry } from './dry.js';
+import { sink } from './inside.js';
 import { DIRS, PLUG, spot, solid, nameAt, buried, underRock, dryGround, lookForGround, toGround, step, clear, plugLeaks, torch, rememberDug, ownDigging, turnBackReason } from './prospect.js';
 
 const MINUTES = 12;
@@ -68,14 +69,15 @@ async function quarry(bot, a) {
   const whole = (d) => { const p = spot(bot).offset(d[0], 0, d[1]); return solid(bot, p) && solid(bot, p.offset(0, 1, 0)); };
 
   if (!inRock(bot, spot(bot))) {
-    const not = [];
-    if (!(await toFirmGround(bot, not))) return { got: got(), ended: 'it found no firm, dry ground near here to dig into' };
+    const not = []; const inside = skills.isSheltered(bot); // closed in: down from here, without opening it
+    if (inside) await sink(bot);
+    else if (!(await toFirmGround(bot, not))) return { got: got(), ended: 'it found no firm, dry ground near here to dig into' };
     let d = round.find(whole) ?? round[0]; let turns = 0;
     while (!stop() && !(ended = why()) && !inRock(bot, spot(bot))) {
       if ((await step(bot, d, -1)) === true) { rememberDug(bot, spot(bot)); turns = 0; continue; }
       if (++turns > 3) { // no way down here: another place
         not.push(spot(bot)); turns = 0;
-        if (not.length > 3 || !(await toFirmGround(bot, not))) { ended = 'the stairs could not go on'; break; }
+        if (inside || not.length > 3 || !(await toFirmGround(bot, not))) { ended = 'the stairs could not go on'; break; }
         continue;
       }
       d = round[(round.indexOf(d) + 1) % 4];
@@ -113,7 +115,7 @@ async function quarry(bot, a) {
 
 export const QUARRY_SKILLS = {
   quarry: {
-    description: 'Dig a large amount of stone (or what the ground is made of) in one go, for up to 12 minutes: stairs down until it is well inside the ground, the way in closed behind it, then a hall. Much faster and safer than collect for more than a few. item is what it should carry more of (cobblestone if left out), count how many more. Called again underground it goes on from there. To come out, go_to any place above: it digs its way.',
+    description: 'Dig a large amount of stone (or what the ground is made of) in one go, for up to 12 minutes: stairs down until it is well inside the ground, the way in closed behind it, then a hall. Much faster and safer than collect for more than a few. item is what it should carry more of (cobblestone if left out), count how many more. Called again underground it goes on from there, and called where it is closed in it starts down from inside, without going out. To come out, go_to any place above: it digs its way.',
     args: { count: 'number', item: 'string?' },
     timeout_s: 900, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {

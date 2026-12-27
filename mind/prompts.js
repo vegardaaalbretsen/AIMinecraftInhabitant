@@ -43,15 +43,19 @@ export const PLAN_SCHEMA = closed({
   plan: { type: 'array', items: closed({ what: text, finish: FINISH_SCHEMA }) },
 });
 
+/** How many actions may follow the chosen one without asking again. */
+export const MAX_THEN = 3;
+
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
   // The reason comes first: models fill the fields in order, and a reason written after the choice came out empty.
-  required: ['why', 'step', 'skill', 'args_json', 'impossible'],
+  required: ['why', 'step', 'skill', 'args_json', 'then', 'impossible'],
   properties: {
     why: { type: 'string', minLength: 3 },
     step: { type: 'string' },
     skill: { type: ['string', 'null'] },
     args_json: { type: 'string' },
+    then: { type: 'array', maxItems: MAX_THEN, items: closed({ skill: text, args_json: text }) },
     impossible: { type: ['string', 'null'] },
   },
 };
@@ -126,7 +130,7 @@ Use exact Minecraft names for items and blocks, without the "minecraft:" prefix.
 
 When the plan puts something up in the world, larger than a block or two, describe it in design. Its shape, its size and what it is made of are ${s.name}'s own choice, from its nature and how it feels about things. In it, design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
 
-How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. Health comes back by itself only while food is 18 or more of 20.
+How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. Health comes back by itself only while food is 18 or more of 20. Night is 9 of every 20 minutes: hostile creatures then come out above ground and in dark open caves, but not to where solid blocks close ${s.name} in, and work goes on there as by day. A plan can have parts for both.
 
 When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
 
@@ -171,6 +175,10 @@ export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
 
 You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. First write in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Health comes back by itself only while food is 18 or more of 20. Work in amounts that fit the project: when it takes many of something, get many at a time.
+
+In then, put up to ${MAX_THEN} actions that should follow at once when this one works out, in order, each with skill and args_json. You are asked again as soon as one does not finish, anything dangerous turns up, or the list is done. Only put there what does not depend on something still unknown, such as what a look or a search will find; otherwise leave it [].
+
+Night is 9 of every 20 minutes. Hostile creatures then come out above ground and in dark open caves. Where solid blocks close ${s.name} in on every side, none can come, and work goes on there as by day: crafting, smelting, digging on through rock.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 

@@ -165,6 +165,6 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
     const timer = setInterval(save, 30_000); timer.unref?.();
     bot.once?.('end', () => { clearInterval(timer); save(); });
   }
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, recalls: (p) => seen.get(keyOf(p)) ?? null, glance, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, seenAt: (x, y, z) => seen.get(`${bot.game?.dimension ?? ''}:${x},${y},${z}`), recalls: (p) => seen.get(keyOf(p)) ?? null, glance, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
   return known;
 }
