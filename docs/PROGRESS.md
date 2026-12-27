@@ -181,3 +181,14 @@ What changed and why is in `DECISIONS.md`. The first half night (5 minutes, both
 - **Still open:** both waited out the last 3 to 4 minutes once their night work was done; nothing asks the Director for more work then. One night is no proof: compare whole days with `gaps.mjs`.
 - The answers take a little longer (about 5 s when the Planner is asked), as it writes down its options first.
 - The 24 h count starts again at 22:23.
+
+### Weaknesses, from 21:23 to 22:04 UTC (two nights and a day, both lives; no deaths)
+
+The night work is asked for again when it is done, and running from a creeper goes far enough; live since 22:04 UTC. First night: Toto smelted his copper, was asked, and chose stone; then the Planner waited the last 3 to 4 minutes all the same. Halvor could not quarry: 4.5 health and no food, and `quarry` wants more than 9.
+
+1. **Hurt all the time, without armour.** Halvor went to 1.9 health and Toto to about 5. Neither has worn armour once. `defend` was refused 5 of 9 times while a monster was near, because it wants it in plain sight within 9 blocks.
+2. **Everything is carried.** Nothing was put in a chest. Halvor had about 160 things on him at 1.9 health, 394 blocks from the chest he had just placed.
+3. **Searching.** 39 searches, 6 finds, 23 of 71 minutes. Toto looked for sheep 11 times and found none. Both beds wait for this.
+4. **No food in reserve,** so health stays low, and low health stops the work.
+5. **The Planner still says that waiting costs nothing** near the end of a night, whatever work was chosen.
+6. **Small:** `build` was called three times without a design. Thunder on a clear day counted as night and cut two searches short (fixed; takes effect at the next restart).
