@@ -6,8 +6,6 @@
 import * as skills from '../src/agent/library/skills.js';
 import pf from 'mineflayer-pathfinder';
 import { inv, near, isNight } from './helpers.js';
-import { canSeeEntity } from './known.js';
-import { SEE_ENTITIES } from './perceive.js';
 import { entityMeta } from './things.js';
 
 export const WAYS = { north: [0, -1], north_east: [1, -1], east: [1, 0], south_east: [1, 1], south: [0, 1], south_west: [-1, 1], west: [-1, 0], north_west: [-1, -1] };
@@ -16,12 +14,11 @@ const TURNS = [0, 45, -45, 90, -90];
 const FAR = 160;      // blocks, unless it says otherwise
 const MINUTES = 4;
 
-/** Where the thing is, if it can see it now: a creature, an item on the ground, or a block. */
+/** Where the thing is, if it can see it: a creature, an item on the ground, or a block. bot.entities lists only what it sees or saw a moment ago (known.js). */
 export function inSight(bot, what) {
-  const head = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
   const found = Object.values(bot.entities)
-    .filter((e) => e !== bot.entity && e.position && e.position.distanceTo(bot.entity.position) <= SEE_ENTITIES)
-    .filter((e) => (e.name === 'item' ? dropped(e) : e.name) === what && canSeeEntity(bot, head, e))
+    .filter((e) => e !== bot.entity && e.position)
+    .filter((e) => (e.name === 'item' ? dropped(e) : e.name) === what)
     .sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position));
   const e = found.find((x) => !young(bot, x)) ?? found[0];
   const p = e ? e.position.floored() : (bot.registry.blocksByName[what] ? near(bot, what, 48)?.position : null);
@@ -61,6 +58,8 @@ async function search(bot, a) {
     }
     if (!ended && !moved) ended = 'there was no way on';
   }
+  // a creature moves on: go up to it, so it is still in sight when the next choice is made
+  if (a._found && !bot.registry.blocksByName[a.what] && !bot.interrupt_code) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(a._found.x, a._found.y, a._found.z, 10)); } catch { /* as close as it got */ } a._found = inSight(bot, a.what) ?? a._found; }
   const at = bot.entity.position.floored(); const walked = Math.round(bot.entity.position.xzDistanceTo(from));
   const told = a._found ? `saw ${a.what} at ${a._found.x} ${a._found.y} ${a._found.z}`
     : `${ended ?? 'cut off'}: did not find ${a.what} on ${walked} blocks ${a.direction}, from ${Math.floor(from.x)} ${Math.floor(from.z)} to ${at.x} ${at.z}${passed.size ? `; creatures it passed: ${[...passed].slice(0, 8).join(', ')}` : ''}`;

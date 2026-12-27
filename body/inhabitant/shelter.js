@@ -2,7 +2,7 @@
 // place block by block, and left the hole open more often than not. Whether and when to do it stays the Planner's choice.
 import * as skills from '../src/agent/library/skills.js';
 import Vec3 from 'vec3';
-import { inv, isNight, NIGHT_FROM } from './helpers.js';
+import { inv, NIGHT_FROM } from './helpers.js';
 
 const ENOUGH = 10; // blocks: a cell one wide and two high, closed all round on open ground
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,6 +11,15 @@ const soil = (bot) => (inv(bot).dirt ?? 0) + (inv(bot).grass_block ?? 0);
 const FIRM = /^(dirt|grass_block|podzol|coarse_dirt|rooted_dirt|mycelium|stone|deepslate|andesite|diorite|granite|tuff|sandstone|terracotta|\w+_terracotta|clay|mud|packed_mud|snow_block)$/;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const EVENING = 4000; // ticks before dark from which it stays in: with the night, just under 13 minutes
+
+const MORNING = 23900; // a little after a bed would wake it: by then the light is back
+
+/** What until_light means at a time of day: stay in, or how many ticks are left before it is worth staying in. */
+export function stayIn(t) {
+  if (t >= NIGHT_FROM && t < MORNING) return { stay: true, dark: true, toDark: 0 };
+  const toDark = t >= MORNING ? NIGHT_FROM + 24000 - t : NIGHT_FROM - t;
+  return { stay: toDark <= EVENING, dark: false, toDark };
+}
 
 /** Ground where a hole closes well: firm two deep and firm on every side, with room to stand. Not a treetop, a stair or a slope. */
 export function goodSpot(bot, p) {
@@ -44,15 +53,15 @@ async function shelter(bot, a) {
   while (!a._closed && !bot.interrupt_code && tried.length <= 3 && (await toGoodSpot(bot, tried))) a._closed = await skills.digIn(bot);
   if (!a._closed) { skills.log(bot, `Not closed in: it carries ${soil(bot)} dirt, and this spot may be uneven, wet or too hard to dig.`); return { ended: 'not closed in' }; }
   let ended = 'closed in';
-  const toDark = NIGHT_FROM - (bot.time?.timeOfDay ?? 0); const day = !isNight(bot);
-  if (a.until_light && day && toDark > EVENING) ended = `closed in, but dark is still ${Math.round(toDark / 1200)} minutes away, so it did not wait`;
+  const now = () => stayIn(bot.time?.timeOfDay ?? 0); const { stay, toDark } = now();
+  if (a.until_light && !stay) ended = `closed in, but dark is still ${Math.round(toDark / 1200)} minutes away, so it did not wait`;
   else if (a.until_light) {
-    let dark = !day;
+    let dark = now().dark;
     bot.modes.pause('unstuck'); // standing still is the point
     const health = bot.health;
     while (!bot.interrupt_code) {
-      dark ||= isNight(bot);
-      if (dark && !isNight(bot)) { ended = 'it is light'; break; }
+      dark ||= now().dark;
+      if (dark && !now().dark) { ended = 'it is light'; break; }
       if (!skills.isSheltered(bot)) { ended = 'the shelter was opened'; break; }
       if (bot.health < health - 1) { ended = 'something hurt it inside'; break; }
       await wait(500);
