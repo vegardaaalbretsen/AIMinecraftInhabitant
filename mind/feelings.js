@@ -64,18 +64,19 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   if (!log || p?.where?.mc_day == null) return out;
   const now = p.where.mc_day * DAY + (p.where.mc_time ?? 0);
   const since = (kinds) => {
-    const e = log.db.prepare(`SELECT mc_day, mc_time FROM events WHERE mc_day IS NOT NULL AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1`).get(...kinds)
-      ?? log.db.prepare('SELECT mc_day, mc_time FROM events WHERE mc_day IS NOT NULL ORDER BY id LIMIT 1').get();
-    return e ? Math.max(0, now - when(e)) / DAY : 0;
+    const e = log.db.prepare(`SELECT mc_day, mc_time FROM events WHERE mc_day IS NOT NULL AND kind IN (${kinds.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1`).get(...kinds);
+    return e ? Math.max(0, now - when(e)) / DAY : null;
   };
   const add = (k, raw, why) => { out[k] = { level: two(between(raw * (drives[k] ?? 1), 0, 1)), why }; };
   const all = { ...stored }; for (const [k, n] of Object.entries(p.inventory ?? {})) all[k] = (all[k] ?? 0) + n;
   const food = Object.entries(all).filter(([k]) => EDIBLE.test(k)).reduce((s, [, n]) => s + n, 0);
   const kinds = Object.keys(all).length;
   add('supplies', 1 - 0.5 * Math.min(1, food / 16) - 0.5 * Math.min(1, kinds / 16), `owns ${food} food and ${kinds} kinds of things, counting its chests`);
+  // what the log does not hold is not claimed: it is felt as half urgent, and said to be unknown
+  const drive = (k, d, days, said, never) => add(k, d == null ? 0.5 : d / days, d == null ? never : `${ago(d)} since it last ${said}`);
   const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);
-  const fresh = since(['first_impressions']); add('curiosity', fresh / 2, `${ago(fresh)} since it last came across anything new`);
-  const done = since(['project_finished', 'goal_finished']); add('pride', done / 2, `${ago(done)} since it last finished a piece of work`);
-  const met = since(['person_met', 'received']); add('company', met / 3, `${ago(met)} since it last saw anyone`);
+  drive('curiosity', since(['first_impressions']), 2, 'came across anything new', 'it remembers nothing new yet');
+  drive('pride', since(['project_finished', 'goal_finished']), 2, 'finished a piece of work', 'it remembers no finished work yet');
+  drive('company', since(['person_met', 'received']), 3, 'saw anyone', 'it does not remember seeing anyone'); 
   return out;
 }
