@@ -115,6 +115,7 @@ try {
       if (r.reason === 'needs_missing') { await runner.run('eat', {}); await wait(10_000); } // hurt or hungry: rest, as the Planner would
       if (seen.some((e) => e.kind === 'death')) { report.died = seen.filter((e) => e.kind === 'death').map((e) => e.details); break; }
       if (!r.ok) { const f = ['north', 'east', 'south', 'west'][report.trips.length % 4]; await runner.run('prospect', { way: 'tunnel', direction: f, y: p.y, length: 12, minutes: 3 }); }
+      if (/no dry ground/.test(r.details?.ended ?? '')) { const s = report.trips.length % 4; await runner.run('go_to', { x: p.x + [40, 0, -40, 0][s], y: p.y, z: p.z + [0, 40, 0, -40][s], distance: 6 }); await wait(3000); }
     }
     Object.assign(total, { raw_iron: has('raw_iron'), diamond: has('diamond'), coal: has('coal') });
     report.total = total; report.minutes = Math.round((Date.now() - Date.parse(report.started)) / 60_000);

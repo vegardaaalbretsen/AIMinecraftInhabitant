@@ -78,6 +78,23 @@ function underRock(bot, p) {
   return false;
 }
 
+/** Whether a spot is well inside the ground: at least four blocks of rock or soil overhead. Only there is it worth tunnelling. */
+export function buried(bot, p) {
+  if (!underRock(bot, p)) return false;
+  let cover = 0;
+  for (let dy = 2; dy <= 12; dy++) if (GROUND.test(nameAt(bot, p.offset(0, dy, 0)) ?? '') || ROCK.test(nameAt(bot, p.offset(0, dy, 0)) ?? '')) cover++;
+  return cover >= 4;
+}
+
+/** Ground to start digging from: no open water or lava within a few blocks, which would run into the stairs. */
+export function dryGround(bot, p) {
+  if (!onGround(bot, p)) return false;
+  for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) for (let dy = -2; dy <= 0; dy++) {
+    if (/water|lava/.test(nameAt(bot, p.offset(dx, dy, dz)) ?? '') && AIR.has(nameAt(bot, p.offset(dx, dy + 1, dz)))) return false;
+  }
+  return true;
+}
+
 async function torch(bot, trip) {
   const p = spot(bot);
   if (trip.torches.some((t) => t.distanceTo(p) < TORCH_EVERY) || !inv(bot).torch) return;
@@ -103,6 +120,7 @@ async function plugLeaks(bot, cells) {
     const p = c.offset(dx, dy, dz);
     const b = bot.blockAt(p, false);
     if (!b || !/water|lava/.test(b.name) || !canSeeBlockSide(bot, b)) continue;
+    if (!buried(bot, c)) return 'open'; // a lake or the sea, not a leak: never build out into it
     const plug = PLUG.find((n) => inv(bot)[n]);
     if (!plug || !(await skills.placeBlock(bot, plug, p.x, p.y, p.z, 'side', true))) return false;
   }
@@ -117,15 +135,15 @@ export function onGround(bot, p = spot(bot)) {
 /** Gets down to ground it can see, to start digging there. */
 async function toGround(bot) {
   for (let tries = 0; tries < 4 && !bot.interrupt_code; tries++) {
-    if (onGround(bot)) return true;
+    if (dryGround(bot, spot(bot))) return true;
     const me = spot(bot);
-    const spots = lookForGround(bot, 600).filter((p) => onGround(bot, p) && p.distanceTo(me) > 1).sort((x, y) => x.distanceTo(me) - y.distanceTo(me));
+    const spots = lookForGround(bot, 600).filter((p) => dryGround(bot, p) && p.distanceTo(me) > 1).sort((x, y) => x.distanceTo(me) - y.distanceTo(me));
     let went = false;
     for (const p of spots.slice(0, 3)) if ((went = await skills.goToPosition(bot, p.x, p.y, p.z, 1)) || bot.interrupt_code) break;
     // High in a tree the leaves hide the ground: climb down the way a player does, breaking a way out.
-    if (!went && !(await skills.goToSurface(bot))) return onGround(bot);
+    if (!went && !(await skills.goToSurface(bot))) break;
   }
-  return onGround(bot);
+  return dryGround(bot, spot(bot));
 }
 
 /** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level. Returns false when it has to stop, 'open' when the ground ends in open air. */
@@ -134,7 +152,8 @@ async function step(bot, d, dy) {
   const feet = me.offset(d[0], dy, d[1]);
   const cells = dy < 0 ? [feet.offset(0, 2, 0), feet.offset(0, 1, 0), feet] : [feet.offset(0, 1, 0), feet];
   for (const c of cells) if (!(await clear(bot, c)) || bot.interrupt_code) return false;
-  if (!(await plugLeaks(bot, cells))) return false;
+  const dry = await plugLeaks(bot, cells);
+  if (dry !== true) return dry;
   if (!solid(bot, feet.offset(0, -1, 0))) { // a hole ahead: bridge it, or stop at the edge
     // Only inside the ground. Out in the open, a missing floor means a slope or a cliff, not a hole in a tunnel.
     if (!underRock(bot, me) || !underRock(bot, feet)) return 'open';
@@ -208,11 +227,12 @@ async function prospect(bot, a) {
     const d = DIRS[a.direction] ?? DIRS[['south', 'west', 'north', 'east'][Math.round(((-bot.entity.yaw * 2) / Math.PI) + 6) % 4]] ?? DIRS.north;
     const target = a.y ?? spot(bot).y;
     const length = Math.min(100, Math.max(4, a.length ?? 32));
-    if (!onGround(bot) && !(await walking(() => toGround(bot))) && !a._found) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
+    if (!buried(bot, spot(bot)) && !dryGround(bot, spot(bot)) && !(await walking(() => toGround(bot))) && !a._found) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no dry ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
     how = 'tunnel';
     trip.way.push(spot(bot));
     let outside = 0;
-    while (!a._found && spot(bot).y > target && !bot.interrupt_code && !(why = turnBack())) {
+    // Down to the height asked for, and in any case until it is inside the ground: there is nothing to tunnel for at the surface.
+    while (!a._found && (spot(bot).y > target || !buried(bot, spot(bot))) && !bot.interrupt_code && !(why = turnBack())) {
       const went = await step(bot, d, -1);
       if (went === 'open') { // down a slope: walk to the next ground and dig on from there
         const down = ++outside <= 4 && await walking(() => toGround(bot));
@@ -229,12 +249,13 @@ async function prospect(bot, a) {
     for (let i = 1; i <= length && !why && !a._found && !bot.interrupt_code; i++) {
       if ((why = turnBack())) break;
       if ((await step(bot, d, 0)) !== true) { why = 'the tunnel could not go on'; break; }
+      if (!underRock(bot, spot(bot))) { why = 'the tunnel came out into the open'; break; }
       arrived(); await torch(bot, trip);
       if (newOre()) break;
       if (i % 4) continue;
       const main = spot(bot);
       for (const s of [[-d[1], d[0]], [d[1], -d[0]]]) { // a short branch to each side, then back
-        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if ((await step(bot, s, 0)) !== true) break; arrived(); newOre(); }
+        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if ((await step(bot, s, 0)) !== true || !underRock(bot, spot(bot))) break; arrived(); newOre(); }
         newOre(); // also what the last blocks it broke opened, when it could not step further
         if (a._found || bot.interrupt_code) break;
         await skills.goToPosition(bot, main.x + 0.5, main.y, main.z + 0.5, 0.5);
