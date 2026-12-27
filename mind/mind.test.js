@@ -380,6 +380,7 @@ test('a plan: what lies in its chest counts, the next part begins by itself, and
   assert.equal(directed, 1, 'the plan goes on without asking again');
   chest(body, log, 'opened', {}); body.perception.inventory.aa = 0; chest(body, log, 'closed', { aa: 300 }); // put away
   await until(() => log.recent(9, 'project_set').length >= 3);
+  await until(() => /worked on\nthe rest/.test(queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content)); // asked since then
   const said = queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content;
   assert.match(said, /1\. the first lot\n   DONE/); assert.match(said, /chest at 5 64 5.*300 aa/);
   body.perception.inventory = {}; body.event('death', { message: 'gone' });
@@ -550,4 +551,23 @@ test('what it does meanwhile is its own choice: the Planner is told it, and a ne
   mind.onHeartbeat({ where: { mc_day: 1, mc_time: 13000 } });
   await until(() => log.recent(50, 'action_chosen').some((e) => e.details.skill === 'eat')); await mind.stop();
   assert.equal(log.recent(50, 'plan_kept').at(-1).details.meanwhile.what, 'hum a tune');
+});
+
+test('when the work for the night is done before the night is, the Director is asked for more, once', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0;
+  const work = (item) => ({ what: `get ${item}`, finish: fin('has_item', { item, count: 1 }) });
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } }); body.perception = { ...body.perception, inventory: {}, is_day: false, where: { ...body.perception.where, mc_time: 15000 } };
+  const queue = fakeQueue({ director: () => (n++ ? { ...keepAnswer(), meanwhile: work('second') } : { ...goalAnswer(), meanwhile: work('first') }), planner: () => act('eat') });
+  const mind = start({ log, queue, body, timing: { directorGapMs: 0 } }); await until(() => log.recent(50, 'action_chosen').length > 1);
+  assert.equal(log.recent(50, 'director_woke').length, 1);
+  body.perception.inventory = { first: 1 }; await until(() => log.recent(50, 'plan_kept').length === 1); const seen = log.recent(500, 'action_chosen').length;
+  await until(() => log.recent(500, 'action_chosen').length > seen + 2); await mind.stop();
+  assert.equal(log.recent(50, 'director_woke').length, 2); assert.match(log.recent(50, 'director_woke').at(-1).details.trigger, /is done .*light again/);
+});
+test('the work for the night cannot end with a design being built: it has none', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0;
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') }); const call = queue.call.bind(queue);
+  queue.call = async (role, req, o) => { const r = await call(role, req, o); if (req.response_format?.json_schema?.name !== 'plan') return r; return { text: JSON.stringify({ ...goalAnswer(), meanwhile: { what: 'm', finish: n++ ? fin('has_item', { item: 'x', count: 1 }) : fin('built') } }) }; };
+  const mind = start({ log, queue, body: new FakeBody({ skills: { eat: () => ({ ok: true }) } }) }); await until(() => log.recent(50, 'plan_set').length === 1); await mind.stop();
+  assert.match(log.recent(50, 'model_answer_invalid')[0].details.problem, /in meanwhile/); assert.equal(log.recent(50, 'plan_set')[0].details.meanwhile.finish.item, 'x');
 });

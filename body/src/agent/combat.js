@@ -218,7 +218,8 @@ export const combat = {
             const distance = bot.entity.position.distanceTo(enemy.position);
             if (creeper && flees && !has_shield && (distance < 5 || (near_creeper.metadata?.[16] ?? -1) > 0))
                 return { owner: 'self_preservation', message: 'A creeper! Getting away from it.', run: async () => {
-                    await skills.avoidEnemies(agent.bot, 12, 8);
+                    // a creeper follows from 16 blocks: running 12 brought it back within seconds, over and over
+                    await skills.avoidEnemies(agent.bot, 20, 15);
                 } };
             if (enemy.name !== 'creeper' && distance < 3.4 && now - combat.strike_at >= 600) {
                 combat.strike_at = now;
