@@ -103,10 +103,12 @@ try {
       if (has('cobblestone') < placedBefore) console.log(`  used ${placedBefore - has('cobblestone')} cobblestone`);
       const p = bot.entity.position.floored();
       console.log(`prospect to y ${y}, now at ${p.x} ${p.y} ${p.z}, health ${Math.round(bot.health)}, food ${bot.food}: ${say(r)}`);
+      // Everything it knows of, not only what this trip calls new: it may have seen ore before the trip began.
+      const known = {};
+      for (const q of bot.findBlocks({ matching: (b) => /iron_ore|diamond_ore/.test(b?.name ?? ''), maxDistance: 32, count: 64 })) { const n = bot.blockAt(q, false)?.name; if (n) known[n] = (known[n] ?? 0) + 1; }
       const trip = { y, ok: r.ok, reason: r.reason, seconds: Math.round(r.ms / 1000), ...r.details, at: [p.x, p.y, p.z], health: bot.health, collected: {} };
-      for (const [name, f] of Object.entries(r.details?.found ?? {})) {
-        if (!/iron|diamond/.test(name)) continue;
-        const c = await runner.run('collect', { block: name.replace('deepslate_', '').replace('_ore', ''), count: f.count });
+      for (const [name, count] of Object.entries(known)) {
+        const c = await runner.run('collect', { block: name.replace('deepslate_', '').replace('_ore', ''), count });
         trip.collected[name] = { gained: c.gained, reason: c.reason }; console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''}`);
       }
       report.trips.push(trip);

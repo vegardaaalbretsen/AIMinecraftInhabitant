@@ -168,6 +168,11 @@ async function prospect(bot, a) {
     }
     return a._found > 0;
   };
+  // A walk can be long. Ore it sees on the way ends the walk there, not only once it has arrived.
+  const walking = async (walk) => {
+    const look = setInterval(() => { if (newOre() && bot.entity.onGround) bot.pathfinder.setGoal(null); }, 1000);
+    try { return await walk(); } finally { clearInterval(look); }
+  };
   const arrived = () => { const p = spot(bot); a._moved += p.distanceTo(trip.way.at(-1)); trip.way.push(p); };
   let how = null; let why = null; let gone = false;
 
@@ -192,7 +197,8 @@ async function prospect(bot, a) {
       const next = todo.shift();
       if (!next) { why = how ? 'it saw all of the cave it could reach' : null; break; }
       been.push(next);
-      const ok = await skills.goToPosition(bot, next.x, next.y, next.z, 2);
+      const ok = await walking(() => skills.goToPosition(bot, next.x, next.y, next.z, 2));
+      if (a._found) { how = 'cave'; arrived(); break; }
       if (ok) { how = 'cave'; arrived(); misses = 0; } else if (++misses >= 5) { why = how ? 'it could not get further into the cave' : null; break; }
     }
   }
@@ -202,14 +208,16 @@ async function prospect(bot, a) {
     const d = DIRS[a.direction] ?? DIRS[['south', 'west', 'north', 'east'][Math.round(((-bot.entity.yaw * 2) / Math.PI) + 6) % 4]] ?? DIRS.north;
     const target = a.y ?? spot(bot).y;
     const length = Math.min(100, Math.max(4, a.length ?? 32));
-    if (!onGround(bot) && !(await toGround(bot))) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
+    if (!onGround(bot) && !(await walking(() => toGround(bot))) && !a._found) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
     how = 'tunnel';
     trip.way.push(spot(bot));
     let outside = 0;
-    while (spot(bot).y > target && !bot.interrupt_code && !(why = turnBack())) {
+    while (!a._found && spot(bot).y > target && !bot.interrupt_code && !(why = turnBack())) {
       const went = await step(bot, d, -1);
       if (went === 'open') { // down a slope: walk to the next ground and dig on from there
-        if (++outside > 4 || !(await toGround(bot))) { why = 'the ground ends in open air here'; break; }
+        const down = ++outside <= 4 && await walking(() => toGround(bot));
+        if (a._found) { arrived(); break; }
+        if (!down) { why = 'the ground ends in open air here'; break; }
         const ahead = spot(bot).offset(d[0], 0, d[1]);
         if (open(bot, ahead) && !(await skills.goToPosition(bot, ahead.x + 0.5, ahead.y - 1, ahead.z + 0.5, 1))) { why = 'the ground ends in open air here'; break; }
         arrived(); continue;
