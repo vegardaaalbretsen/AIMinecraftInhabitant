@@ -22,6 +22,7 @@ import { CONTAINER_SKILLS } from './containers.js';
 import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
+import { keepDry, mineDry } from './dry.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -61,7 +62,7 @@ export const SKILLS = {
       if (!block(a.block) && !['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(a.block)) return [`a block called ${a.block}`];
       return near(bot, collectTargets(bot, a.block).types, 64) ? [] : [`a ${a.block} it has seen nearby`];
     },
-    run: (bot, a) => skills.collectBlock(bot, a.block, a.count ?? 1),
+    run: (bot, a) => { const go = () => skills.collectBlock(bot, a.block, a.count ?? 1); return mineDry(a.block) ? keepDry(bot, go) : go(); },
     done: (bot, a, before) => {
       const { drops } = collectTargets(bot, a.block);
       const now = inv(bot);

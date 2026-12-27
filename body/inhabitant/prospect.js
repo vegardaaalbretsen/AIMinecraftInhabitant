@@ -10,6 +10,7 @@ import * as skills from '../src/agent/library/skills.js';
 import Vec3 from 'vec3';
 import { inv } from './helpers.js';
 import { canSeeBlockSide } from './known.js';
+import { keepDry } from './dry.js';
 
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 const ROCK = /stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|_ore$|obsidian|magma|amethyst|netherrack|basalt|blackstone|sculk/;
@@ -319,7 +320,7 @@ export const PROSPECT_SKILLS = {
       if (bot.health <= 9) miss.push('more health');
       return miss;
     },
-    run: prospect,
+    run: (bot, a) => keepDry(bot, () => prospect(bot, a)),
     done: (_bot, a) => a._found > 0 || a._moved >= 8,
   },
 };
