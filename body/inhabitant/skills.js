@@ -14,6 +14,7 @@ import { isHostile } from '../src/agent/library/mobs.js';
 import { perceive } from './perceive.js';
 import Vec3 from 'vec3';
 
+import { bedWays, placeBed } from './bed.js';
 import { inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
@@ -150,9 +151,10 @@ export const SKILLS = {
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
       // What stands there is only said when it can be seen; otherwise it walks up and finds out.
       if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
+      if (a.block.endsWith('_bed') && at && dist(bot, at.position) < 24 && !miss.length && !bedWays(bot, at.position).length) miss.push(`a second free block beside ${a.x} ${a.y} ${a.z}: a bed takes two, end to end`);
       return miss;
     },
-    run: (bot, a) => skills.placeBlock(bot, a.block, a.x, a.y, a.z, 'bottom', true),
+    run: (bot, a) => (a.block.endsWith('_bed') ? placeBed(bot, a.block, new Vec3(a.x, a.y, a.z)) : skills.placeBlock(bot, a.block, a.x, a.y, a.z, 'bottom', true)),
     done: (bot, a) => {
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
       const base = a.block.replace(/^(.*)_(torch)$/, '$2');
