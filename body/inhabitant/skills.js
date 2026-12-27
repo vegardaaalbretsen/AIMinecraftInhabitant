@@ -23,13 +23,13 @@ import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { keepDry, mineDry } from './dry.js';
-import { collectOre, isOreName } from './vein.js';
+import { collectOre, isOreName, oreBlock } from './vein.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
-function collectTargets(bot, name) {
+export function collectTargets(bot, name) {
   const types = [name];
-  if (['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(name)) types.push(`${name}_ore`);
-  if (name.endsWith('ore')) types.push(`deepslate_${name}`);
+  if (['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(name)) types.push(oreBlock(name));
+  for (const t of [...types]) if (t.endsWith('_ore') && !t.startsWith('deepslate_')) types.push(`deepslate_${t}`); // also when asked for `diamond`: deep down there is no other
   if (name === 'dirt') types.push('grass_block');
   if (name === 'cobblestone') types.push('stone');
   const drops = new Set([name]);
@@ -65,7 +65,7 @@ export const SKILLS = {
     },
     run: async (bot, a) => {
       if (isOreName(a.block)) {
-        const name = a.block.replace(/^deepslate_/, ''); // one vein can run through both kinds of rock
+        const name = oreBlock(a.block);
         return (a._vein = await keepDry(bot, () => collectOre(bot, name, collectTargets(bot, name).types, a.count)));
       }
       const go = () => skills.collectBlock(bot, a.block, a.count ?? 1);

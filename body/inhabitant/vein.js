@@ -7,6 +7,12 @@ const touching = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Ma
 
 export const isOreName = (name) => /_ore$/.test(name) || ['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone', 'ancient_debris'].includes(name);
 
+/** The ore block for a name: `diamond`, `deepslate_diamond_ore` -> `diamond_ore`. One vein can run through both kinds of rock. */
+export function oreBlock(name) {
+  const n = name.replace(/^deepslate_/, '').replace(/^lapis_lazuli/, 'lapis');
+  return n.endsWith('_ore') || n === 'ancient_debris' ? n : `${n}_ore`;
+}
+
 /** Splits the ore it knows of into the vein that hangs together with `from`, and the rest. */
 export function splitVein(from, known) {
   const vein = []; let rest = [...known]; let edge = [...from];

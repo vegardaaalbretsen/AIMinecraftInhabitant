@@ -23,7 +23,7 @@ const left = async () => { let n = 0; for (const [x, y, z, b] of VEIN) if (/pass
 const show = async (what, r) => log(`${what}: ${r.ok ? 'ok' : r.reason} gained ${JSON.stringify(r.gained)} ${JSON.stringify(r.details ?? {})}, ${Math.round(r.ms / 1000)} s; vein blocks left in the world: ${await left()}`);
 try {
   await show('collect iron, count 1', await runner.run('collect', { block: 'iron', count: 1 }));
-  await show('collect iron, no count', await runner.run('collect', { block: 'iron_ore' }));
+  await show('collect iron, no count', await runner.run('collect', { block: 'iron' }));
   log('the other ore is still there:', /passed/i.test(await cmd(`execute if block ${X + 1} ${Y + 2} ${Z + 3} iron_ore`)));
 } catch (e) { log(e.stack); } finally {
   await cmd(`forceload remove ${X} ${Z} ${X + 20} ${Z + 14}`); quit(); rcon.close(); setTimeout(() => process.exit(), 500);

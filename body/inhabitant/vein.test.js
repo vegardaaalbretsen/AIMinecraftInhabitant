@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { collectOre, isOreName, splitVein } from './vein.js';
+import { collectOre, isOreName, oreBlock, splitVein } from './vein.js';
+import { collectTargets } from './skills.js';
 
 const v = (x, y = 0, z = 0) => new Vec3(x, y, z);
 
@@ -45,4 +46,13 @@ test('it steps up to the hole to see ore that does not show from where it stands
   const goTo = async (_b, x, y, z) => { walks.push([x, y, z]); leaned = true; };
   assert.deepEqual(await collectOre(bot, 'iron', ['iron_ore'], undefined, { collect, goTo }), { mined: 2, left_of_vein: 0 });
   assert.deepEqual(walks[0], [0, 0, 0]);
+});
+
+test('asked for diamond or iron, ore in deepslate counts too', () => {
+  const bot = { registry: { blocksByName: {}, items: {} } };
+  assert.ok(collectTargets(bot, 'diamond').types.includes('deepslate_diamond_ore'));
+  assert.ok(collectTargets(bot, 'iron_ore').types.includes('deepslate_iron_ore'));
+  assert.ok(collectTargets(bot, 'lapis_lazuli').types.includes('deepslate_lapis_ore'));
+  assert.deepEqual(['iron', 'deepslate_gold_ore', 'lapis_lazuli', 'ancient_debris'].map(oreBlock), ['iron_ore', 'gold_ore', 'lapis_ore', 'ancient_debris']);
+  assert.deepEqual(collectTargets(bot, 'oak_log').types, ['oak_log']);
 });

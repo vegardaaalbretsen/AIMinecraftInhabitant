@@ -111,7 +111,7 @@ try {
         for (let vein = 1; vein <= 6; vein++) { // vein by vein, as long as it knows of one and gets it
           const c = await runner.run('collect', { block: name });
           (trip.collected[name] ??= []).push({ gained: c.gained, reason: c.reason, ...c.details });
-          console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''} mined ${c.details?.mined}, left of the vein ${c.details?.left_of_vein}`);
+          console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''} mined ${c.details?.mined}, left of the vein ${c.details?.left_of_vein}${c.missing ? ` missing ${c.missing}` : ''}`);
           if (!c.ok) break;
         }
       }
