@@ -12,6 +12,9 @@ const CHAPTER_DAYS = 7;
 const CREATURES = JSON.parse(readFileSync(new URL('./things.json', import.meta.url), 'utf8')).creature;
 const SHOWN = new Set([...LIVED, 'goal_set', 'project_set', 'project_failed', 'taste_changed', 'person_met']);
 
+/** What the program did to an action, not what happened in its life: a lost connection, a restart. */
+const NOT_LIVED = new Set(['body_gone', 'stopped', 'replaced', 'error']);
+
 const line = { type: 'object', additionalProperties: false, required: ['text', 'event_ids'], properties: { text: { type: 'string' }, event_ids: { type: 'array', items: { type: 'integer' } } } };
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 const list = (items) => ({ type: 'array', items });
@@ -97,7 +100,7 @@ export class NightShift {
     // up to the first event of a later day: records without a day, such as a restart, must not carry it past that
     const later = this.db.prepare('SELECT MIN(id) n FROM events WHERE id >= ? AND mc_day > ?').get(from, day).n ?? Number.MAX_SAFE_INTEGER;
     const events = this.db.prepare('SELECT id FROM events WHERE id >= ? AND id < ? ORDER BY id').all(from, later).map((r) => this.log.get(r.id));
-    const shown = new Map(events.filter((e) => e.mc_day != null && SHOWN.has(e.kind)).map((e) => [e.id, e]));
+    const shown = new Map(events.filter((e) => e.mc_day != null && SHOWN.has(e.kind) && !NOT_LIVED.has(e.details?.reason)).map((e) => [e.id, e]));
     const to = events.at(-1).id;
     const cause = [...shown.keys()].at(-1);
     const answer = await this.#ask(this.#dayMessages(day, shown), DAY_SCHEMA, 'day', cause);
@@ -153,11 +156,12 @@ export class NightShift {
 
   async #ask(messages, schema, name, cause) {
     const max_tokens = this.queue.config?.roles?.night_shift?.max_tokens ?? 24000;
+    const effort = this.queue.config?.roles?.night_shift?.reasoning_effort;
     let problem;
     for (let i = 0; i < 2; i++) {
       // the same request again would only bring the same answer from the cache
       const again = problem ? [...messages, { role: 'user', content: `Your last answer was not usable (${problem}). Think briefly and answer with the JSON only.` }] : messages;
-      const res = await this.queue.call('night_shift', { messages: again, response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } }, max_tokens, temperature: 0.5 }, { event_id: cause });
+      const res = await this.queue.call('night_shift', { messages: again, response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } }, max_tokens, temperature: 0.5, ...(effort ? { reasoning_effort: effort } : {}) }, { event_id: cause });
       try { return parseAnswer(res.text); } catch (e) { problem = e.message; this.log.append({ source: 'mind', kind: 'model_answer_invalid', details: { role: 'night_shift', problem }, cause_id: cause }); }
     }
     throw new Error(`The night shift gave no usable answer: ${problem}`);

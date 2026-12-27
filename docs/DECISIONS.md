@@ -49,7 +49,12 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | Memory lives in extra tables of the same `life.db`; the log's tables and its schema version stay as they are | The old code can still open the file. Every memory points at its events |
 | 27 Dec 2026 | A first impression comes from birth seed and thing only. Temperament may scale how strongly and how warmly it feels about anything, never about one thing | Nobody, and no model, picks what it likes |
 | 27 Dec 2026 | Each line of the diary, each insight and each answer names its events, and code checks ids, numbers and creatures against them | A model checking a model would let the same mistakes through |
-| 27 Dec 2026 | The night shift uses `GLM-5.3-NVFP4-instant` with 32,000 tokens | The normal variant spent all 24,000 tokens on thinking for one of two days. The instant one still thinks, and took 3 to 7 minutes a call: slow, but under the 20 minutes a Minecraft day lasts |
+| 27 Dec 2026 | The night shift uses `GLM-5.3-NVFP4` with `reasoning_effort: low` | Without it each call took 3 to 7 minutes, and one ran out of tokens before it wrote a word |
+| 27 Dec 2026 | The Director thinks with `reasoning_effort: low` | The same real question took 4 s instead of 94 s, and the one answer compared was as much in character. They stood still waiting for it about a quarter of the time |
+| 27 Dec 2026 | A second look from the same place at the same things is blocked, and there is a `wait` skill | Halvor looked around 76 times at a tree without a trunk: looking always succeeds, and it was also the only way to wait |
+| 27 Dec 2026 | After five minutes without anything new carried, reached or made, the Director is woken with the facts | The code tells, the Director decides. It never gives a project up by itself |
+| 27 Dec 2026 | An action chosen while a reflex took the body is dropped, and the Planner looks again afterwards | It was about a moment that had passed; 8 of the 9 such choices since 02c were to flee, while already fleeing |
+| 27 Dec 2026 | Longer escapes, digging in at night and paths round creepers are not merged (branch `escape_try`) | Side by side on the same platform (`tools/escape-test.js`) both versions died in 1 of 12 rounds, and the new one lost more health |
 
 ## Open
 
