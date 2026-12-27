@@ -36,7 +36,7 @@ export function eventLine(e) {
 }
 
 /** A line without the event ids a model sometimes repeats in the text: they stand beside it already. */
-export const withoutIds = (text) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').trim();
+export const withoutIds = (text) => String(text ?? '').replace(/\s*[([]\s*#\d+(?:[\s,;]+(?:and\s+)?#?\d+)*\s*[)\]]/g, '').replace(/(?:[\s,;]*#\d+)+\s*$/, '').trim();
 
 /** Why a line does not hold against the events it names, or null when it does. */
 export function checkLine({ text, event_ids: ids }, shown) {
