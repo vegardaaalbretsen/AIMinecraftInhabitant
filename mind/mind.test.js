@@ -502,3 +502,13 @@ test('the exact input of a decision is saved before it, and gives the same reque
   assert.deepEqual(choiceMessages(e.details), queue.calls[0].req.messages.slice(0, 2));
   assert.ok(!queue.calls.some((c) => /choice_input/.test(c.req.messages[1].content)));
 });
+
+test('mending the same building over and over is not progress: the Director is told', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const survey = () => ({ questions: [], loaded: true, total: 40, right: 40, parts: {}, needs: {}, clear: 0, built: true });
+  const body = new FakeBody({ survey, skills: { build: () => ({ ok: true, details: { placed: 1 } }) } });
+  const design = { design_json: '{"kind":"k"}', x: 1, y: 64, z: 2, facing: 'south' };
+  const queue = fakeQueue({ director: () => goalAnswer({ design, plan: planOf(['get well', fin('health_at_least', { count: 30 })], ['put it up', fin('built')]) }), planner: () => act('build') });
+  const mind = start({ log, queue, body, timing: { ...FAST, stallMs: 60 } });
+  await until(() => kinds(log).includes('project_stalled')); await mind.stop();
+});

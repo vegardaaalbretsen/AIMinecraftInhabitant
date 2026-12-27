@@ -431,7 +431,7 @@ export class Mind {
   }
 
   /** Starts the watch on progress anew. */
-  #fresh() { this.progress = { at: Date.now(), seen: new Set() }; }
+  #fresh() { this.progress = { at: Date.now(), seen: new Set(), right: this.survey?.right ?? 0 }; }
 
   /**
    * Whether anything comes of the project, read from the game: it carries something it has not carried before, is
@@ -442,7 +442,9 @@ export class Mind {
     const w = p?.where ?? {};
     const news = [`has ${Object.entries(p?.inventory ?? {}).sort().join(' ')}`, `at ${Math.floor(w.x / 8)} ${Math.floor(w.y / 8)} ${Math.floor(w.z / 8)}`].filter((k) => !this.progress.seen.has(k));
     for (const k of news) this.progress.seen.add(k);
-    if (news.length || (result.ok && !CHANGES_NOTHING.has(skill))) { this.progress.at = Date.now(); return; }
+    // mending what stood already is no progress: more of the design has to stand than ever before
+    const right = this.survey?.right ?? 0; const more = right > this.progress.right; if (more) this.progress.right = right;
+    if (news.length || (skill === 'build' && this.state.plan?.design ? more : result.ok && !CHANGES_NOTHING.has(skill))) { this.progress.at = Date.now(); return; }
     if (skill === 'wait' && result.ok) { this.progress.at += result.ms ?? 0; return; }
     const project = this.state.project;
     if (project?.state !== 'open' || this.directing || this.state.safe_since || Date.now() - this.progress.at < this.timing.stallMs) return;
