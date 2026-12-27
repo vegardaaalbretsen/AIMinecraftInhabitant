@@ -104,10 +104,24 @@ export function dryGround(bot, p) {
   return true;
 }
 
+// Where it has dug its own stairs and tunnels, as long as this program runs. They are no caves to discover.
+const DUG = new Set();
+const dugKey = (bot, x, y, z) => `${bot.username}|${bot.game?.dimension}|${x},${y},${z}`;
+export function rememberDug(bot, p) { DUG.add(dugKey(bot, p.x, p.y, p.z)); }
+/** Whether a spot lies in, or within r blocks of, something it dug itself. */
+export function ownDigging(bot, p, r = 2) {
+  for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) if (DUG.has(dugKey(bot, p.x + dx, p.y + dy, p.z + dz))) return true;
+  return false;
+}
+
+/** Trouble that is a reason to walk back out. Anything else ends the trip where it stands, and the next one goes on from there. */
+export const mustGoBack = (why) => ['hurt', 'hungry, with nothing to eat', 'its pockets are full', 'no pickaxe left'].includes(why);
+
 async function torch(bot, trip) {
   const p = spot(bot);
   if (trip.torches.some((t) => t.distanceTo(p) < TORCH_EVERY) || !inv(bot).torch) return;
   if (!underRock(bot, p)) return;
+  if (bot.findBlocks({ matching: (b) => /torch$/.test(b?.name ?? ''), maxDistance: TORCH_EVERY - 1, count: 1 }).length) return; // lit already, on an earlier trip
   if (await skills.placeTorchHere(bot)) { trip.torches.push(p); trip.lit++; }
 }
 
@@ -214,7 +228,7 @@ async function prospect(bot, a) {
       if (newOre()) break;
       const inside = underRock(bot, spot(bot));
       for (const p of lookForGround(bot)) {
-        if (!underRock(bot, p) || been.some((b) => b.distanceTo(p) < 7) || todo.some((b) => b.distanceTo(p) < 5)) continue;
+        if (!underRock(bot, p) || ownDigging(bot, p) || been.some((b) => b.distanceTo(p) < 7) || todo.some((b) => b.distanceTo(p) < 5)) continue;
         if (!inside && ROCK.test(nameAt(bot, p.offset(0, -1, 0)) ?? '') === false) continue; // an overhang of trees or grass is no cave
         todo.push(p);
       }
@@ -233,12 +247,17 @@ async function prospect(bot, a) {
 
   // ---- no cave: stairs down, then a tunnel with branches
   if (!how && !a._found && !bot.interrupt_code && !why && a.way !== 'cave') {
-    const d = DIRS[a.direction] ?? DIRS[['south', 'west', 'north', 'east'][Math.round(((-bot.entity.yaw * 2) / Math.PI) + 6) % 4]] ?? DIRS.north;
+    // The direction it was given. Else the way it faces, or the next one round that it has not dug already.
+    const facing = Math.round(((-bot.entity.yaw * 2) / Math.PI) + 6) % 4;
+    const round = [0, 1, 3, 2].map((k) => DIRS[['south', 'west', 'north', 'east'][(facing + k) % 4]]).filter(Boolean);
+    const at = spot(bot);
+    const d = DIRS[a.direction] ?? round.find((s) => ![-1, 0, 1].some((dy) => ownDigging(bot, at.offset(2 * s[0], dy, 2 * s[1]), 0))) ?? round[0] ?? DIRS.north;
     const target = a.y ?? spot(bot).y;
     const length = Math.min(100, Math.max(4, a.length ?? 32));
     if (!buried(bot, spot(bot)) && !dryGround(bot, spot(bot)) && !(await walking(() => toGround(bot))) && !a._found) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no dry ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
     how = 'tunnel';
-    trip.way.push(spot(bot));
+    trip.way.push(spot(bot)); rememberDug(bot, spot(bot));
+    const dug = () => { arrived(); rememberDug(bot, spot(bot)); };
     let outside = 0;
     // Down to the height asked for, and in any case until it is inside the ground: there is nothing to tunnel for at the surface.
     while (!a._found && (spot(bot).y > target || !buried(bot, spot(bot))) && !bot.interrupt_code && !(why = turnBack())) {
@@ -252,19 +271,19 @@ async function prospect(bot, a) {
         arrived(); continue;
       }
       if (!went) { why = 'the stairs could not go on'; break; }
-      arrived(); await torch(bot, trip);
+      dug(); await torch(bot, trip);
       if (newOre()) break;
     }
     for (let i = 1; i <= length && !why && !a._found && !bot.interrupt_code; i++) {
       if ((why = turnBack())) break;
       if ((await step(bot, d, 0)) !== true) { why = 'the tunnel could not go on'; break; }
       if (!underRock(bot, spot(bot))) { why = 'the tunnel came out into the open'; break; }
-      arrived(); await torch(bot, trip);
+      dug(); await torch(bot, trip);
       if (newOre()) break;
       if (i % 4) continue;
       const main = spot(bot);
       for (const s of [[-d[1], d[0]], [d[1], -d[0]]]) { // a short branch to each side, then back
-        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if ((await step(bot, s, 0)) !== true || !underRock(bot, spot(bot))) break; arrived(); newOre(); }
+        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if ((await step(bot, s, 0)) !== true || !underRock(bot, spot(bot))) break; dug(); newOre(); }
         newOre(); // also what the last blocks it broke opened, when it could not step further
         if (a._found || bot.interrupt_code) break;
         await skills.goToPosition(bot, main.x + 0.5, main.y, main.z + 0.5, 0.5);
@@ -273,8 +292,8 @@ async function prospect(bot, a) {
     if (!why && !a._found) why = 'the tunnel is as long as it should be';
   }
 
-  // ---- back along its own way, unless it found something: then it stays to look
-  if (!a._found && how && !bot.interrupt_code) {
+  // ---- back along its own way, but only when it is in trouble
+  if (!a._found && how && mustGoBack(why) && !bot.interrupt_code) {
     for (const p of trip.way.slice(0, -1).reverse().filter((_, i, all) => i % 6 === 5 || i === all.length - 1)) {
       if (bot.interrupt_code) break;
       gone = await skills.goToPosition(bot, p.x, p.y, p.z, 2);
@@ -289,7 +308,7 @@ async function prospect(bot, a) {
 
 export const PROSPECT_SKILLS = {
   prospect: {
-    description: 'Look for what the ground holds: walk into a cave it can see from here, or dig stairs down to height y and a tunnel with side branches from there. Lights the way with torches it carries, stops when it sees ore it had not seen before, and otherwise turns back in time and returns to where it began. way: cave or tunnel (left out: a cave if there is one, else a tunnel). direction, y, length: for the tunnel. minutes: how long at most (8, never over 9). ' + ORE_HEIGHTS,
+    description: 'Look for what the ground holds: walk into a cave it can see from here, or dig stairs down to height y and a tunnel with side branches from there. Lights the way with torches it carries, stops when it sees ore it had not seen before, and walks back to where it began only when hurt, hungry, out of pickaxes or with full pockets; otherwise it stays where it got to, and calling it again goes on from there. way: cave or tunnel (left out: a cave if there is one, else a tunnel). direction, y, length: for the tunnel. minutes: how long at most (8, never over 9). ' + ORE_HEIGHTS,
     args: { way: 'string?', direction: 'string?', y: 'number?', length: 'number?', minutes: 'number?' },
     timeout_s: 900, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {
