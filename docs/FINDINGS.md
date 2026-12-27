@@ -64,6 +64,7 @@ From NTNU's page, with its model table dated 23 October 2026.
 
 - The address is `https://llm.hpc.ntnu.no/v1`, in the OpenAI format. It can be reached only from NTNU's network or VPN.
 - 10 parallel requests per key. The number can change with load.
+- **`GLM-5.3-NVFP4-instant` reasons all the same** when asked for a long answer (24,000 to 32,000 tokens, 27 Dec 2026), and so does GLM-5.3 with `enable_thinking: false`. `reasoning_effort: "low"` does work: 84 characters of reasoning instead of 26,000.
 - Models with a name ending in `-instant` have reasoning turned off. The main table lists none, so ask the API which models exist.
 - NTNU does not store API calls, so this project has to.
 - **IDUN answers an identical request from a cache.** On 26 December 2026 the same request sent five times took 3.0 s (GLM-5.3) or 9.3 s (Kimi-K2.6) the first time, then about 46 ms every time after, with identical token counts. Checked in `data/_measure/life.db`. Speed measurements must send a different request each call, and a replay test that repeats a request may get the old answer instead of a new sample.

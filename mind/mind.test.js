@@ -324,3 +324,18 @@ test('while something comes of it, nobody is disturbed; and the thinking time co
   assert.equal(log.recent(50, 'project_stalled').length, 0);
   assert.equal(queue.calls.find((c) => c.role === 'director').req.reasoning_effort, 'low');
 });
+
+test('an action chosen while a reflex takes the body is dropped, and the Planner looks again afterwards', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let did = 0; let n = 0;
+  const body = new FakeBody({ skills: { eat: () => { did++; return { ok: true }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') });
+  const call = queue.call.bind(queue); let mind;
+  queue.call = async (role, req, o) => { if (role === 'planner' && ++n === 1) mind.onBodyEvent('reflex_started', { reflex: 'self_preservation' }); return call(role, req, o); };
+  mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => log.recent(9, 'action_blocked').length === 1);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(did, 0, 'the reflex keeps the body'); assert.equal(n, 1, 'and nobody chooses meanwhile');
+  mind.onBodyEvent('reflex_finished', { reflex: 'self_preservation', said: 'away' });
+  await until(() => did > 0);
+  await mind.stop();
+});

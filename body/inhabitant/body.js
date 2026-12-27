@@ -10,7 +10,6 @@ import { whereIs } from './interface.js';
 import { installKnown } from './known.js';
 import { installDatapackRecipes } from './recipes.js';
 import { installLeashes } from './animals.js';
-import { roundCreepers } from './creepers.js';
 import { installSocial } from './social.js';
 import { installContainerWatch } from './containers.js';
 
@@ -35,8 +34,6 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   const { createRunner } = await import('./runner.js');
   const { perceive } = await import('./perceive.js');
   const { describeSkills } = await import('./skills.js');
-  const { hostilesSeen } = await import('./helpers.js');
-  roundCreepers((b) => hostilesSeen(b, 32).filter((e) => e.name === 'creeper'));
 
   const bot = initBot(name);
   onBot(bot);

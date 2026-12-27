@@ -155,7 +155,7 @@ export const combat = {
         // a busy bot is only taken off its work for that once it is hit or the enemy is close
         // (being cornered changes nothing here: fists do not get a bot out of that corner)
         const outmatched = skills.outmatched(bot, enemy) &&
-            (agent.isIdle() || hurt || bot.entity.position.distanceTo(enemy.position) < (enemy.name === 'creeper' ? 8 : 6)); // (inhabitant) a creeper covers the last two blocks before the reflex has the body running
+            (agent.isIdle() || hurt || bot.entity.position.distanceTo(enemy.position) < 6);
         const bow_answer = !near_creeper && skills.canShoot(bot) && skills.archersInSight(bot, 24).length > 0;
         // (y2a) not to a blaze that hangs over a drop: isClearPath calls a bridge built out to it a way, and the
         // bot left the bridge it was on to build one toward the blaze
@@ -206,7 +206,7 @@ export const combat = {
                 : bot.health < skills.RETREAT_HEALTH ? `Too hurt to fight, getting away from the ${enemy.name}!`
                 : `No way to get to the ${enemy.name} that is shooting at me, getting out of its sight!`;
             return { owner: 'self_preservation', message: why, run: async () => {
-                const escaped = await skills.avoidEnemies(agent.bot, enemy === far_shooter ? 44 : 24, 45); // (inhabitant) 15 seconds ended most escapes with the enemy still behind it
+                const escaped = await skills.avoidEnemies(agent.bot, enemy === far_shooter ? 44 : 24, outmatched && agent.isIdle() ? 30 : 15);
                 // with nowhere to run, fighting is all that is left. not for a bot with nothing to fight with:
                 // it goes on keeping out of sight and out of reach
                 if (!escaped && !outmatched && !unreachable_archer) combat.cornered_until = Date.now() + 30000;

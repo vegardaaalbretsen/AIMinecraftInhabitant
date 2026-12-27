@@ -272,6 +272,11 @@ export class Mind {
     }
 
     const c = await this.#choose(p, project);
+    if (c && this.reflex) {
+      // the body began to save itself while this was being chosen: the choice is about a moment that has passed
+      this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `the ${this.reflex.name} reflex has the body` }, c.id);
+      return;
+    }
     if (c) await this.#act(c.skill, c.args, c.id, p);
   }
 
@@ -324,7 +329,7 @@ export class Mind {
     const block = this.norepeat.blocked(a.skill, args, p);
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
-      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: 'Blocked: it just failed here and nothing has changed.' });
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
       return null;
     }
     return { id: chosenId, skill: a.skill, args };

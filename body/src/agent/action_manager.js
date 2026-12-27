@@ -151,8 +151,7 @@ export class ActionManager {
                 if (fighting() && !actionLabel.startsWith('mode:')) {
                     const is_combat = actionLabel === 'action:attack';
                     const waited_from = Date.now();
-                    // (inhabitant) an escape is not cut short: at 8 seconds a chosen action walked him back into the creeper
-                    const max_wait = is_combat ? 2500 : this.currentActionLabel === 'mode:self_preservation' ? 50000 : 8000;
+                    const max_wait = is_combat ? 2500 : 8000;
                     while (fighting() && !this.agent.bot?.interrupt_code && Date.now() - waited_from < max_wait) {
                         if (is_combat && !this.agent.bot?.shielding_creeper) break;
                         await new Promise(resolve => setTimeout(resolve, 100));
