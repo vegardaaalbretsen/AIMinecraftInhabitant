@@ -97,7 +97,7 @@ export class Mind {
   restore() {
     if (this.memory) catchUp(this.memory);
     this.possessions.restore([...this.log.recent(2000, 'container_seen'), ...this.log.recent(200, 'loss_noticed')].sort((a, b) => a.id - b.id));
-    this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited')].sort((a, b) => a.id - b.id));
+    this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited'), ...this.log.recent(12, 'death_place_empty')].sort((a, b) => a.id - b.id));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
     this.state.goals = goalsFrom(GOAL_EVENTS.flatMap((k) => this.log.recent(1000, k)).sort((a, b) => a.id - b.id));
     const goal = this.state.goals.current; this.state.goals = this.state.goals.open;
@@ -714,6 +714,7 @@ export class Mind {
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored() });
     this.state.mood = mood(this.log, p.where, { intensity, drives });
     for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
+    for (const d of this.deaths.empty(p)) this.#record('death_place_empty', { x: d.x, y: d.y, z: d.z }, null);
     for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);
     return p;
   }
