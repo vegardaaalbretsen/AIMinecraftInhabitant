@@ -13,6 +13,7 @@ const AIR = new Set(['air', 'cave_air', 'void_air']);
 const MAX_REMEMBERED = 200_000;
 const SEE_ENTITY = 64;      // blocks: beyond this it notices no creature
 const KEEP_NOTICED = 3000;  // ms: a creature that just slipped behind a tree is not forgotten at once
+const GLANCE = 5;          // blocks: how far it notices things without stopping to look
 const RECHECK = 150;        // ms: how long one look at a creature counts
 const DROP_NOTICED = 30_000; // ms: how long it knows of the drops of a block it broke itself
 // Too common to be worth keeping over a restart.
@@ -66,8 +67,11 @@ export function canSeeEntity(bot, head, e) {
   return false;
 }
 
-/** @param {any} bot @param {{file?:string|null}} [o] file: where notable blocks are kept over a restart */
-export function installKnown(bot, { file = null } = {}) {
+/**
+ * @param {any} bot
+ * @param {{file?:string|null, eyes?:boolean}} [o] file: where notable blocks are kept over a restart; eyes: keep looking all the time
+ */
+export function installKnown(bot, { file = null, eyes = false } = {}) {
   /** "dimension:x,y,z" -> block name when last seen */
   const seen = new Map();
   if (file && existsSync(file)) { try { for (const [k, v] of Object.entries(JSON.parse(readFileSync(file, 'utf8')))) seen.set(k, v); } catch { /* start with an empty memory */ } }
@@ -142,10 +146,25 @@ export function installKnown(bot, { file = null } = {}) {
   let raw = bot.entities ?? {}; let guarded = guard(raw);
   Object.defineProperty(bot, 'entities', { configurable: true, enumerable: true, get: () => guarded, set: (v) => { raw = v; guarded = guard(raw); looks.clear(); } });
 
+  // Its eyes are open while it walks and digs: what comes into view close by is noticed then, not only when it stops
+  // to look around. Without this it walked past ore in the wall of its own tunnel.
+  const glance = () => {
+    if (!bot.entity?.position) return;
+    const me = headOf(bot).floored();
+    for (let x = -GLANCE; x <= GLANCE; x++) for (let y = -GLANCE; y <= GLANCE; y++) for (let z = -GLANCE; z <= GLANCE; z++) {
+      const b = bot.blockAt(me.offset(x, y, z), false);
+      if (b && !AIR.has(b.name) && !COMMON.test(b.name)) known(b);
+    }
+  };
+  if (eyes) {
+    const timer = setInterval(glance, 300); timer.unref?.();
+    bot.once?.('end', () => clearInterval(timer));
+  }
+
   if (file) {
     const timer = setInterval(save, 30_000); timer.unref?.();
     bot.once?.('end', () => { clearInterval(timer); save(); });
   }
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, recalls: (p) => seen.get(keyOf(p)) ?? null, glance, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
   return known;
 }

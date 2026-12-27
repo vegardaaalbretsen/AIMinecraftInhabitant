@@ -194,6 +194,7 @@ async function prospect(bot, a) {
       const main = spot(bot);
       for (const s of [[-d[1], d[0]], [d[1], -d[0]]]) { // a short branch to each side, then back
         for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if (!(await step(bot, s, 0))) break; arrived(); newOre(); }
+        newOre(); // also what the last blocks it broke opened, when it could not step further
         if (a._found || bot.interrupt_code) break;
         await skills.goToPosition(bot, main.x + 0.5, main.y, main.z + 0.5, 0.5);
       }

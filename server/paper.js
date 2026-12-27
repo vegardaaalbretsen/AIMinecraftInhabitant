@@ -136,7 +136,8 @@ export async function rconFor(server, life) {
 
 /** Starts Java and resolves once the server says Done. Output goes to the console. */
 export function launch(server, life, jar, { onLine } = {}) {
-  const args = [`-Xms${server.memory_mb}M`, `-Xmx${server.memory_mb}M`, '-jar', jar, '--nogui'];
+  const mb = life.memory_mb ?? server.memory_mb;
+  const args = [`-Xms${mb}M`, `-Xmx${mb}M`, '-jar', jar, '--nogui'];
   const child = spawn(server.java, args, { cwd: life.dir, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: !process.stdout.isTTY });
   writeFileSync(path.join(life.dir, 'server.pid'), String(child.pid));
   const ready = new Promise((resolve, reject) => {

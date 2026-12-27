@@ -95,3 +95,10 @@ From NTNU's page, with its model table dated 23 October 2026.
 - **The camera draws chunks in a worker.** Wait for `viewer.world.waitForChunksToRender()` before rendering, or a building across a chunk border comes out cut in half.
 - **Photos from inside water** turn everything blue. `photograph` stands only on dry, open ground.
 - **The build critic** (`GLM-5.3-Flash`) takes images (`npm run vision:check`). It names what it sees well ("a small oak cabin with a gabled roof", "a small grey stone brick tower with a crenellated top") but also counts what the picture cannot show, and calls a round tower made of blocks square.
+
+## Found in phase 02c (27 December 2026)
+
+- **What hurt it was unknown.** Of the health Halvor and Toto lost, the largest share had no known cause (about 38 points while collecting). The server does say: the `damage_event` packet names the kind of damage and who did it, and the names of the kinds come once in `registry_data` while joining.
+- **Anti-xray hides ore only in chunks as they are sent.** Ore set with a command while the bot is near reaches it in the clear. The sight filter held in that case too (86 hidden ores in its data, 0 known).
+- **`bot.findBlocks` reads whole chunk sections,** so even a search within 5 blocks takes about 30 ms. Reading those blocks one by one takes 0.8 ms.
+- **Listing `bot.entities` is how all of Mindcraft finds creatures,** so one wrapped list covers it. Looking up by id must stay open, because Mineflayer handles packets that way.

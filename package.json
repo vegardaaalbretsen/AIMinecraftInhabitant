@@ -15,6 +15,7 @@
     "measure": "node --disable-warning=ExperimentalWarning tools/measure.js",
     "test:clock": "node --disable-warning=ExperimentalWarning tools/clock-test.js",
     "test:skills": "node --disable-warning=ExperimentalWarning tools/skill-test.js",
+    "test:mining": "node --disable-warning=ExperimentalWarning tools/mining-test.js",
     "vision:check": "node --disable-warning=ExperimentalWarning tools/vision-check.js",
     "test:build": "node --disable-warning=ExperimentalWarning tools/build-test.js",
     "why": "node --disable-warning=ExperimentalWarning tools/why.js",

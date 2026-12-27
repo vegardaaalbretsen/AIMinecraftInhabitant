@@ -1,0 +1,34 @@
+{
+  "started": "2026-12-27T10:01:49.034Z",
+  "what": "hidden",
+  "runs": [
+    {
+      "ores": 88,
+      "enclosed_ore_in_the_bots_data": 0,
+      "known_through_stone": 0,
+      "asked_for_unseen_ore": "a diamond it has seen nearby",
+      "glance_ms": 0.8,
+      "ore_passed": 7,
+      "ore_passed_unnoticed": [],
+      "ore_it_reported": 7,
+      "calls": 7,
+      "last": {
+        "ok": true,
+        "ended": "it saw ore it had not seen before",
+        "found": {
+          "iron_ore": {
+            "count": 1,
+            "nearest": {
+              "x": 28,
+              "y": 185,
+              "z": 16
+            }
+          }
+        }
+      },
+      "blocks_dug": 56,
+      "dug_outside_its_tunnel": [],
+      "reached_x": 20
+    }
+  ]
+}

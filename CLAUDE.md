@@ -83,4 +83,6 @@ Create these in prompt 00 and keep this list correct.
 | `npm run test:build -- <design> [--at x,z] [--kill-after s]` | Builds a test design from `tools/designs/` in the `skills` world, then photographs it for the build critic |
 | `npm run why -- <life> x y z` | Why is this block here: its part of the design, the action, the project and the goal |
 | `npm run vision:check` | Checks that the build critic's model can see a picture (one call) |
+| `npm run test:mining -- hidden` | Ore hidden beside its tunnel, in the `mining` world: it must not know of it, and must notice what it passes (start `npm run server -- mining` first) |
+| `npm run test:mining -- find` | Prospects in natural terrain until it has iron and diamonds (25 min at most) |
 | `npm run test:skills` | Tests the skills 10 times each, plus once stopped halfway, in the `skills` world (about 20 min; start `npm run server -- skills` first) |
