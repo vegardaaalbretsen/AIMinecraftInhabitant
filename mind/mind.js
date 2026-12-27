@@ -26,7 +26,7 @@ const REFLEX_WAIT_MS = 60_000;
 const RECENT_MS = 60_000; // what the body felt this lately is told to the Planner
 // Already an answer to danger: asking again in the middle would only cut it short.
 /** What can succeed for ever without anything coming of it. */
-const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat']);
+const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat', 'search']);
 /** Kept for a person or a replay; a decision is not made from it. */
 const NOT_TOLD = new Set(['heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
 const STRONG = 0.5; // a first impression this strong is a discovery

@@ -294,7 +294,7 @@ test('after a death the Planner knows the place, the cause and what was dropped,
   assert.match(again.deaths.describe({ x: 0, y: 64, z: 0, dimension: 'overworld', mc_day: 1 })[0], /slain by Spider\. It dropped there: bread x3/);
 });
 
-test('a second look from the same place at the same things is blocked until something changes', async () => {
+test('a second look from the same place is blocked, whatever flickers in and out of sight, until the light changes', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' }); let looks = 0; let n = 0;
   const body = new FakeBody({ skills: { look_around: () => { looks++; return { ok: true }; } } });
   const queue = fakeQueue({ director: () => goalAnswer(), planner: () => { n++; return act('look_around'); } });
@@ -302,6 +302,8 @@ test('a second look from the same place at the same things is blocked until some
   await until(() => n >= 4);
   assert.equal(looks, 1); assert.equal(log.recent(50, 'action_blocked')[0].details.failed_because, 'nothing_new');
   body.perception.blocks.new_block = { count: 1, nearest: { x: 1, y: 60, z: 1, distance: 3 } };
+  const m = n; await until(() => n >= m + 4); assert.equal(looks, 1);
+  body.perception.is_day = !body.perception.is_day;
   await until(() => looks === 2);
   await mind.stop();
 });

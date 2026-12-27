@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { survey, nextItem, planFor } from './builder.js';
+import { matches } from './place.js';
 
 /** A flat world with its top ground block at y 64; blocks put in it are remembered. */
 function world(put = {}) {
@@ -18,6 +19,11 @@ function world(put = {}) {
 const design = { kind: 'building', purpose: 'a test', footprint: { shape: 'rect', width: 5, depth: 5 }, floors: 1, wall_height: 3, roof: { shape: 'flat', battlements: false }, roof_access: false,
   materials: { walls: 'cobblestone', floor: 'cobblestone', foundation: 'cobblestone', roof: 'cobblestone', door: 'oak_door' }, symmetry: 'none', openings: [{ type: 'door', wall: 'front', at: 'center' }], decoration: [] };
 const site = { design, x: 0, y: 64, z: 0, facing: 'south' };
+
+test('dirt that grass has grown over still counts as dirt', () => {
+  const soil = { block: 'dirt' }; const b = (name) => ({ name, getProperties: () => ({ snowy: false }) });
+  assert.ok(matches(b('grass_block'), soil)); assert.ok(matches(b('dirt'), { block: 'grass_block' })); assert.ok(!matches(b('stone'), soil));
+});
 
 test('a survey counts what the design takes, what stands and what is in the way', () => {
   const bot = world({ '1,65,1': 'stone', '2,66,-2': 'stone' });

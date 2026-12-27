@@ -263,11 +263,11 @@ export function formatResult(r) {
   const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
     ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
   return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
-    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.ok && r.details?.told ? `, ${r.details.told}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
 }
 
 export function formatBlocked(b) {
-  if (b.reason === 'nothing_new') return `- ${b.skill}: it has just looked from here, and nothing in sight has changed since`;
+  if (b.reason === 'nothing_new') return `- ${b.skill}: it has looked from here already; what has come into sight since is in what it perceives. Other places show other things`;
   if (b.by) return `- ${b.skill} ${JSON.stringify(b.args)}: cut off by the ${b.by} reflex; the danger is still near, so not again for a while, wherever it stands`;
   return `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`;
 }

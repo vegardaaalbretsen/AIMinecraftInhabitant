@@ -19,9 +19,12 @@ const solid = (b) => !!b && b.boundingBox === 'block' && !USES.test(b.name);
 /** The name of the item that places this block. */
 export const itemFor = (block) => block.replace(/_wall_(torch|sign|banner|head|skull)$/, '_$1').replace(/^wall_torch$/, 'torch');
 
+/** Grass spreads over dirt in the light and dies where it is covered: the same block to a builder, or it never gets done. */
+const SOIL = new Set(['dirt', 'grass_block']);
+
 /** Whether the block in the world is what the design wants there: the same block, with the states it names. */
 export function matches(block, want) {
-  if (!block || block.name !== want.block) return false;
+  if (!block || !(block.name === want.block || (SOIL.has(block.name) && SOIL.has(want.block)))) return false;
   const props = block.getProperties?.() ?? {};
   for (const [k, v] of Object.entries(want.props ?? {})) if (k in props && String(props[k]) !== String(v)) return false;
   return true;
