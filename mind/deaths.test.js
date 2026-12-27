@@ -24,3 +24,13 @@ test('it notices once that it came back, and forgets old places', () => {
   assert.match(d.describe(where)[0], /been back/);
   assert.equal(d.describe({ ...where, mc_day: 20 }).length, 0);
 });
+
+test('standing where it died and seeing none of its things, it knows they are gone, also after a restart', () => {
+  let now = 1000; const d = new Deaths(() => now); const w = { x: 10, y: 60, z: 10, dimension: 'overworld', mc_day: 1 };
+  d.died({ carried: { coal: 3 } }, w); now += 60_000;
+  const at = (x, entities = []) => ({ where: { ...w, x }, health: 20, entities });
+  assert.equal(d.empty(at(20)).length, 0, 'too far away to tell'); assert.equal(d.empty(at(11, [{ name: 'item:coal' }])).length, 0, 'it still lies there');
+  assert.equal(d.empty(at(11)).length, 1); assert.equal(d.empty(at(11)).length, 0); assert.match(d.describe(w)[0], /saw nothing of its things/);
+  const again = new Deaths(() => now); again.restore([{ kind: 'death', real_time: new Date(1000).toISOString(), ...w, details: { carried: { coal: 3 } } }, { kind: 'death_place_empty', details: { x: 10, y: 60, z: 10 } }]);
+  assert.match(again.describe(w)[0], /saw nothing of its things/);
+});
