@@ -4,7 +4,16 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- Current prompt: 02b merged into main on 27 Dec. Next: 02c (fair mining and staying alive), on a new branch.
+- Current prompt: 02c (fair mining and staying alive), merged into main on 27 Dec at the human's request, before its long measurements. Next: 03a.
+- Phase 02c, "Done when":
+  - Ore hidden beside its tunnels: **passed**. Last run on the final code: 90 hidden ores, 0 known through stone, an unseen diamond refused, all 6 ores it passed noticed, a straight tunnel. That run listed 40 blocks as outside the tunnel because the test expected the old height; the test is corrected since, and not run again.
+  - Iron and diamonds by exploring: **passed in two parts**. Exploring from the surface near x 2000 it mined whole iron veins and saw diamonds many times, but a bug refused deepslate ore by its item name. With the fix, put back in that same cave by the test, it mined 2 diamonds and 10 iron in a minute. One unbroken trip from the surface to a mined diamond has not been seen.
+  - Dies less often: **not measured yet**. Before, on the old code: 5 deaths in 7.5 hours in the game (Halvor 3, Toto 2) = about 16 per real day. After: count with `npm run deaths -- dev` and `-- toto`, only from the restart on the new code.
+  - Recovers from every death by itself: **not shown on the new code yet**.
+  - 24 hours with all skills: **not run yet**. It starts when the human restarts Halvor and Toto on the board.
+- Built in 02c but only unit-tested, not seen in the game with a mind: danger that reaches the Planner in the middle of an action, who attacked, remembered death places and lost things, the hours until dark, ore heights in the Planner's prompt.
+- Known weak spots after 02c: ore at the bottom of deep water costs about 40 s before it is left; after a restart it can take its own old tunnel for a cave; the self_preservation reflex fired once in the water test at full health and air, cause unknown; stalagmites hurt it (3 to 5 health) in dripstone caves; `find` ran in peaceful, so it says nothing about monsters.
+- Tests in the `mining` world: `npm run test:mining -- hidden|find`, `node tools/water-test.js`, `node tools/vein-test.js`.
 - Control board (27 Dec, asked for by the human, branch `board`): `npm run board`, http://127.0.0.1:8080. Start and stop buttons, terminals and the mind window for every server and person.
   - Checked in the real game on `test` with Probe, by clicking the page in a headless Chrome: start both (Probe in the world after 22 s), a server command, stop and start Probe, stop people and server (world saved, exit code 0). Server and Probe kept running when the board process was killed, and the new board found them.
   - Not tried in the game: a life with a mind (Halvor, Toto) started from the board, and the low-memory question (unit test only).

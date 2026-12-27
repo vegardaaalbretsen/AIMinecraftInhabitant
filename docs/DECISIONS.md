@@ -39,6 +39,12 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | The build critic is advisory. The builder repairs only what the block check finds; when a repair run finds nothing, the critique is logged and the building accepted | The camera draws stairs unreliably and the critic counts what a picture cannot show. Repair rounds on its word alone changed nothing |
 | 27 Dec 2026 | Test designs for the builder live in `tools/designs/` and are given to the test bot with /give for materials | The human approved /give in tests. Gathering materials for three houses would test mining, not building |
 | 27 Dec 2026 | A control board (`tools/board/`) starts servers and lives as separate processes that outlive it, and stops them only with the clean stop. It cannot send anything to a mind. Its own logs are in `data/_board/` | The human wants buttons instead of commands. A life must survive the board closing (rule 11), and only the human's click starts one |
+| 27 Dec 2026 | No fresh 24-hour run on the old code before 02c. The "before" number is what the log held when 02c began: 4 deaths in about 5.1 hours in the game (Halvor 3, Toto 1), about 19 per real day | The human's choice. Four deaths is a small number, so the comparison is rough |
+| 27 Dec 2026 | When danger or hurt comes during an action, the Planner is asked at once while the action goes on, at most every 8 s. The same answer carries on (`action_kept`); another one replaces the action | The deaths show danger logged and the Planner not asked. The Planner answers in about 2 s; standing still for that would be worse. Only the Planner chooses (rule 3) |
+| 27 Dec 2026 | Walling itself in stays a reflex. The Planner is told it is closed in and decides when to come out | It keeps it alive; the choice to leave is the Planner's |
+| 27 Dec 2026 | Night, distance home, places it died and what it dropped are told as facts. Nothing sends it home or back to its things | Rules 1, 3 and 4 |
+| 27 Dec 2026 | The Planner is told at what heights every ore lies (from the game's own world generation data), in alphabetical order. The Director is not | The human asked for this knowledge. It is how to do something, not what to want: a list of ores in the Director's prompt could steer its goals |
+| 27 Dec 2026 | Mining is tested in a throwaway world `mining` (port 25570, 1 GB) with bot `Digger` | It fits beside `dev` on this laptop |
 
 ## Open
 

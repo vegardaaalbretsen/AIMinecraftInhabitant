@@ -1,0 +1,108 @@
+{
+  "started": "2026-12-27T11:08:57.207Z",
+  "what": "find",
+  "trips": [
+    {
+      "y": 16,
+      "ok": true,
+      "seconds": 1,
+      "way": "cave",
+      "found": {
+        "deepslate_diamond_ore": {
+          "count": 1,
+          "nearest": {
+            "x": 1947,
+            "y": -5,
+            "z": 53
+          }
+        },
+        "deepslate_redstone_ore": {
+          "count": 1,
+          "nearest": {
+            "x": 1946,
+            "y": -11,
+            "z": 54
+          }
+        },
+        "deepslate_iron_ore": {
+          "count": 1,
+          "nearest": {
+            "x": 1947,
+            "y": -5,
+            "z": 54
+          }
+        }
+      },
+      "walked": 3,
+      "torches": 0,
+      "ended": "it saw ore it had not seen before",
+      "entrance": {
+        "x": 1965,
+        "y": -11,
+        "z": 49
+      },
+      "back_at_entrance": false,
+      "at": [
+        1964,
+        -11,
+        46
+      ],
+      "health": 20,
+      "collected": {
+        "diamond": [
+          {
+            "gained": {
+              "diamond": 1
+            },
+            "mined": 1,
+            "left_of_vein": 0
+          },
+          {
+            "gained": {
+              "diamond": 1
+            },
+            "mined": 1,
+            "left_of_vein": 0
+          },
+          {
+            "reason": "needs_missing"
+          }
+        ],
+        "iron": [
+          {
+            "gained": {
+              "raw_iron": 4,
+              "cobbled_deepslate": 1
+            },
+            "mined": 4,
+            "left_of_vein": 0
+          },
+          {
+            "gained": {
+              "raw_iron": 1,
+              "cobblestone": 1
+            },
+            "mined": 1,
+            "left_of_vein": 0
+          },
+          {
+            "gained": {
+              "raw_iron": 5
+            },
+            "mined": 5,
+            "left_of_vein": 0
+          },
+          {
+            "reason": "needs_missing"
+          }
+        ]
+      }
+    }
+  ],
+  "total": {
+    "raw_iron": 10,
+    "diamond": 2,
+    "coal": 0
+  },
+  "minutes": 1
+}

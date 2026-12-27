@@ -1,5 +1,6 @@
 // What the character can perceive right now: only what a player standing in its place could see or feel.
 import { whereIs } from './interface.js';
+import { canSeeEntity } from './known.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
 const WOOL = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
@@ -77,7 +78,8 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
     is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, sleeping: !!bot.isSleeping,
     in_water: !!me.isInWater, on_ground: !!me.onGround,
-    roof: roofAbove(bot), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
+    roof: roofAbove(bot), walled_in: walledIn(bot),
+    effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
     biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,
     held: bot.heldItem?.name ?? null,
     armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
@@ -96,17 +98,13 @@ function roofAbove(bot) {
   return null;
 }
 
-/** Whether nothing solid stands between its eyes and the middle or the head of the entity. */
-export function canSeeEntity(bot, head, e) {
-  const h = e.height ?? 1;
-  for (const target of [e.position.offset(0, h * 0.9, 0), e.position.offset(0, h * 0.5, 0)]) {
-    const dir = target.minus(head);
-    const range = dir.norm();
-    if (range < 1) return true;
-    const hit = safe(() => bot.world.raycast(head, dir.normalize(), range, (b, iter) => !!iter.intersect(b.shapes, b.position)));
-    if (!hit) return true;
-  }
-  return false;
+/** Whether solid blocks close it in on every side and above, as after its reflex walled it in. */
+function walledIn(bot) {
+  const p = bot.entity.position.offset(0, 0.01, 0).floored();
+  const solid = (x, y, z) => bot.blockAt(p.offset(x, y, z), false)?.boundingBox === 'block';
+  return solid(0, 2, 0) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([x, z]) => solid(x, 0, z) && solid(x, 1, z));
 }
+
+export { canSeeEntity };
 
 function safe(fn) { try { return fn(); } catch { return undefined; } }

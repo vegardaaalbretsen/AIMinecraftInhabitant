@@ -230,3 +230,59 @@ test('the mind waits for a reflex to finish and tells the Planner what it did', 
   assert.match(prompt, /self_preservation reflex took over and said: "Nothing to fight a creeper with/);
   assert.match(prompt, /cut off by the self_preservation reflex/);
 });
+
+/** A mind whose go_to runs until it is stopped, as the real body's does. */
+function walking(planner, over = {}) {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  let end; let stops = 0;
+  const body = new FakeBody({ skills: {
+    go_to: () => new Promise((r) => { end = r; }), flee: () => ({ ok: true }), look_around: () => ({ ok: true }),
+  } });
+  const stop = body.link.stop.bind(body.link);
+  body.link.stop = () => { stops++; end?.({ ok: false, reason: 'stopped' }); return stop(); };
+  const queue = fakeQueue({ director: () => goalAnswer(), planner });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: [...SKILLS, { name: 'flee', args: {}, description: 'test', timeout_s: 5 }], timing: { ...FAST, alertGapMs: 0, ...over } }).start();
+  return { log, body, queue, mind, end: (r) => end(r), stops: () => stops };
+}
+const promptOf = (c) => c.req.messages[1].content;
+
+test('danger during an action: the Planner is asked at once, and its new choice replaces the action', async () => {
+  const w = walking((q) => (/# Running now/.test(promptOf(q.calls.at(-1))) ? act('flee') : act('go_to', { x: 9, y: 64, z: 9 })));
+  await until(() => w.mind.state.action?.skill === 'go_to');
+  w.body.event('danger', { creature: 'spider', distance: 8, x: 1, y: 64, z: 1 });
+  await until(() => w.log.recent(50, 'action_result').some((e) => e.details.skill === 'flee'));
+  w.body.crash(); await w.mind.stop(50);
+  const results = w.log.recent(50, 'action_result').map((e) => `${e.details.skill}:${e.details.reason ?? 'ok'}`);
+  assert.deepEqual(results.slice(0, 2), ['go_to:stopped', 'flee:ok']);
+  assert.match(promptOf(w.queue.calls.find((c) => /# Running now/.test(promptOf(c)))), /a spider came into sight, 8 blocks away/);
+  assert.equal(traceActions(w.log).untraced.length, 0);
+});
+
+test('danger during an action: the Planner may carry on, and the action is not disturbed', async () => {
+  const w = walking(() => act('go_to', { x: 9, y: 64, z: 9 }));
+  await until(() => w.mind.state.action?.skill === 'go_to');
+  w.body.event('damaged', { amount: 2, health: 18, cause: 'magic', by: 'witch', from: 'north' });
+  await until(() => kinds(w.log).includes('action_kept'));
+  assert.equal(w.stops(), 0);
+  assert.match(promptOf(w.queue.calls.at(-1)), /lost 2 health \(magic\) by a witch to the north, 18 left/);
+  w.end({ ok: true });
+  await until(() => kinds(w.log).includes('action_result'));
+  w.body.crash(); await w.mind.stop(50);
+  assert.equal(w.log.recent(50, 'action_chosen').length <= 2, true);
+});
+
+test('after a death the Planner knows the place, the cause and what was dropped, also after a restart', async () => {
+  const w = walking(() => act('look_around'));
+  await until(() => kinds(w.log).includes('action_result'));
+  const where = { x: 500, y: 70, z: 0, dimension: 'overworld', mc_day: 1, mc_time: 900 };
+  for (const details of [{ message: 'Testa was slain by Spider' }, { carried: { bread: 3 } }]) {
+    w.log.append({ source: 'body', kind: 'death', details, where });
+    w.body.link.receive({ type: 'event', kind: 'death', details, where });
+  }
+  const n = w.queue.calls.length;
+  await until(() => w.queue.calls.slice(n + 1).some((c) => c.role === 'planner' && /slain by Spider\. It dropped there: bread x3/.test(promptOf(c))));
+  w.body.crash(); await w.mind.stop(50);
+  const again = new Mind({ log: w.log, queue: w.queue, body: new FakeBody().link, character, skills: SKILLS, timing: FAST });
+  again.restore();
+  assert.match(again.deaths.describe({ x: 0, y: 64, z: 0, dimension: 'overworld', mc_day: 1 })[0], /slain by Spider\. It dropped there: bread x3/);
+});

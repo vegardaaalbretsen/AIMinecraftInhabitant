@@ -132,11 +132,12 @@ export function createControl(config, deps = {}) {
     busy.set(key, what);
   };
 
-  function askMemory(answers) {
-    const need = config.server.memory_mb + SPARE_MB;
+  function askMemory(name, answers) {
+    const mb = config.lives[name].memory_mb ?? config.server.memory_mb;
+    const need = mb + SPARE_MB;
     const free = Math.round(d.freeMb());
     if (free >= need || answers.memory) return;
-    throw new Ask(`Only ${(free / 1024).toFixed(1)} GB of memory is free, and a server reserves ${(config.server.memory_mb / 1024).toFixed(1)} GB. The computer may become slow. Closing Chrome tabs or another server helps.`,
+    throw new Ask(`Only ${(free / 1024).toFixed(1)} GB of memory is free, and a server reserves ${(mb / 1024).toFixed(1)} GB. The computer may become slow. Closing Chrome tabs or another server helps.`,
       [{ label: 'Start anyway', add: { memory: true } }]);
   }
 
@@ -146,7 +147,7 @@ export function createControl(config, deps = {}) {
     const state = await serverState(name);
     if (state !== 'stopped') throw new Error(`The server "${name}" is ${state}`);
     if (d.isJava(readText(path.join(d.resolve(name).dir, 'server.pid')))) throw new Error(`The server "${name}" is still starting or saving. Try again in a moment.`);
-    askMemory(answers);
+    askMemory(name, answers);
     if (busy.has(`server:${name}`) || launched('server', name)) throw new Error(`The server "${name}" is already starting`);
     launch('server', name, 'server/start.js');
   }

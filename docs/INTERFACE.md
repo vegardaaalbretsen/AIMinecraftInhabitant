@@ -27,7 +27,7 @@ Each event is `{type: 'event', kind, details, where}`. `where` is `{mc_day, mc_t
 | `connected`, `spawned`, `disconnected`, `kicked` | The connection |
 | `death`, `respawned` | It died, and came back. A death is reported twice: once on its own, once with the chat line that names the cause. |
 | `slept`, `woke`, `phantom_seen` | Sleep and phantoms |
-| `damaged` | It lost health. Hits within 2 seconds are summed. Details: amount, health, food, and what was close by. |
+| `damaged` | It lost health. Hits within 1 second are summed. Details: amount, health, food, what was close by, and what a player would feel: the `cause`, `by` whom and `from` which side. |
 | `danger` | A hostile creature came into sight within 16 blocks. Each creature is reported at most once a minute. |
 | `reflex_started`, `reflex_finished` | A reflex (`self_preservation`, `self_defense` or `unstuck`) took over. This includes digging in and walling itself in. `reflex_finished` carries what the reflex said, such as "Nothing to fight a creeper with, getting away!". The mind does not choose while a reflex runs, tells the Planner what the reflex did, and blocks an action a danger reflex cut off for 90 seconds, wherever it stands. |
 | `mode_interrupted`, `reflex_gave_up`, `blocked_command` | As in phase 00 |
@@ -90,6 +90,7 @@ Added in phase 02a. None is tied to a trait or a mood; the Planner just has more
 | `pick_up {item}` | Walks to an item lying on the ground that it can see | It carries more of it |
 | `build {design, x, y, z, facing}` | Phase 02b builder (`body/inhabitant/build/`): compiles the design, clears and levels the site, lays the foundation, places every block the way it faces, with scaffolding, then checks and repairs. Reports `block_placed` for each block. Run again to carry on | Every block of the design is in place, the spots that must be empty are, and no scaffolding is left |
 | `photograph {x, y, z, distance?}` | Mindcraft's camera, from a dry open spot | The picture is saved in `data/<life>/photos` |
+| `prospect {way?, direction?, y?, length?, minutes?}` | Phase 02c (`body/inhabitant/prospect.js`): walks into a cave it can see, else digs stairs down to `y` and a tunnel with side branches. Lights the way, turns back in time | It saw ore it had not seen before, or moved at least 8 blocks. `details` says what it found, why it ended and whether it is back at the entrance |
 | `look_in {x, y, z}` | Opens a chest or barrel it has seen and closes it again | It saw inside |
 
 Dyeing blocks (wool, carpet, glass, terracotta, concrete powder) uses `craft`. The name tag recipe comes from the world's datapack (`server/datapack`), and the body learns it from the same file.
@@ -103,9 +104,15 @@ The mind logs `loss_noticed {what, …, missing}` (`mind/possessions.js`) when a
 
 ## Fair play: only what it has seen
 
-All block searches in Mindcraft go through `bot.findBlocks`. `body/inhabitant/known.js` wraps it, so a block only matches if the bot can see it now or saw it there before. Air is exempt, because looking for free space reveals nothing.
+`body/inhabitant/known.js` is the one place that answers "could a player have noticed this?".
 
-- A block counts as visible if one of its sides touches air or a see-through block, and a ray from the bot's eyes to its centre hits it first. This rule is strict: a block that is only partly visible may be missed.
+- All block searches go through `bot.findBlocks`, which it wraps: a block only matches if the bot can see it now or saw it there before. Air is exempt, because looking for free space reveals nothing.
+- Creatures and things are found by listing `bot.entities`, which it wraps too: the list holds only what is in sight now or was in the last 3 seconds, and the drops of blocks it broke itself. Players are listed, and the skills check sight for them.
+- It glances at everything within 5 blocks three times a second, so it notices what it walks past.
+- Notable blocks it has seen are kept in `data/<life>/known.json` over a restart.
+- Limits: the path finder knows the terrain it walks through, and a block that vanished out of sight is forgotten at once.
+
+- A block counts as visible if a look from the bot's eyes reaches one of its open sides. Leaves and solid blocks stop a look; glass, water and plants do not.
 - Creatures and players count only when they are in the line of sight (`perceive.js`).
 
 ## What it perceives
@@ -116,6 +123,8 @@ All block searches in Mindcraft go through `bot.findBlocks`. `body/inhabitant/kn
 - `health`, `food`, `saturation`, `oxygen`
 - `is_day`, `raining`, `sleeping`, `in_water`, `on_ground`
 - `roof`: the first solid block over its head, or `null`
+- `walled_in`: solid blocks on every side and overhead
+- `effects`: such as Poison
 - `light`, `biome`
 - `held`, `armor`, `inventory`, `empty_slots`
 - `blocks`: each block kind it knows within 24 blocks, with a count and the nearest one

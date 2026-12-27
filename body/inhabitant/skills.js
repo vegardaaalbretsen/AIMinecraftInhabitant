@@ -21,12 +21,15 @@ import { SOCIAL } from './social.js';
 import { CONTAINER_SKILLS } from './containers.js';
 import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
+import { PROSPECT_SKILLS } from './prospect.js';
+import { keepDry, mineDry } from './dry.js';
+import { collectOre, isOreName, oreBlock } from './vein.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
-function collectTargets(bot, name) {
+export function collectTargets(bot, name) {
   const types = [name];
-  if (['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(name)) types.push(`${name}_ore`);
-  if (name.endsWith('ore')) types.push(`deepslate_${name}`);
+  if (['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(name)) types.push(oreBlock(name));
+  for (const t of [...types]) if (t.endsWith('_ore') && !t.startsWith('deepslate_')) types.push(`deepslate_${t}`); // also when asked for `diamond`: deep down there is no other
   if (name === 'dirt') types.push('grass_block');
   if (name === 'cobblestone') types.push('stone');
   const drops = new Set([name]);
@@ -53,15 +56,23 @@ export const SKILLS = {
     done: (bot, a) => dist(bot, new Vec3(a.x, a.y, a.z)) <= (a.distance ?? 2) + 1.5,
   },
   collect: {
-    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop.',
+    description: 'Mine or pick up blocks of one kind that it has seen, and the items they drop. For ore: leave count out to take the whole vein, also what shows up behind it; with a count it stops at that many items.',
     args: { block: 'string', count: 'number?' },
     timeout_s: 300, retry_when: ['sight'],
     needs: (bot, a) => {
       if (!block(a.block) && !['coal', 'diamond', 'emerald', 'iron', 'gold', 'lapis_lazuli', 'redstone'].includes(a.block)) return [`a block called ${a.block}`];
       return near(bot, collectTargets(bot, a.block).types, 64) ? [] : [`a ${a.block} it has seen nearby`];
     },
-    run: (bot, a) => skills.collectBlock(bot, a.block, a.count ?? 1),
+    run: async (bot, a) => {
+      if (isOreName(a.block)) {
+        const name = oreBlock(a.block);
+        return (a._vein = await keepDry(bot, () => collectOre(bot, name, collectTargets(bot, name).types, a.count)));
+      }
+      const go = () => skills.collectBlock(bot, a.block, a.count ?? 1);
+      return mineDry(a.block) ? keepDry(bot, go) : go();
+    },
     done: (bot, a, before) => {
+      if (a._vein && !a.count && a._vein.left_of_vein > 0) return false;
       const { drops } = collectTargets(bot, a.block);
       const now = inv(bot);
       return drops.reduce((s, d) => s + (now[d] ?? 0) - (before[d] ?? 0), 0) >= (a.count ?? 1);
@@ -74,8 +85,9 @@ export const SKILLS = {
     needs: (bot, a) => {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
       if (!b) return [`the block at ${a.x} ${a.y} ${a.z} to be loaded`];
+      // Asked before anything else: a refusal must not tell it what is behind a wall.
+      if (bot.inhabitant?.canSeeSpot && !bot.inhabitant.canSeeSpot(b.position)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
       if (['air', 'cave_air', 'void_air', 'water', 'lava'].includes(b.name)) return [`a block at ${a.x} ${a.y} ${a.z} (it is ${b.name})`];
-      if (!bot.inhabitant?.known?.(b)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
       if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
       return [];
     },
@@ -122,7 +134,8 @@ export const SKILLS = {
       const miss = [];
       if (!has(bot, a.block)) miss.push(`a ${a.block} in its inventory`);
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
-      if (at && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
+      // What stands there is only said when it can be seen; otherwise it walks up and finds out.
+      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
       return miss;
     },
     run: (bot, a) => skills.placeBlock(bot, a.block, a.x, a.y, a.z, 'bottom', true),
@@ -228,6 +241,7 @@ export const SKILLS = {
   ...CONTAINER_SKILLS,
   ...BUILD_SKILLS,
   ...PHOTO_SKILLS,
+  ...PROSPECT_SKILLS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */
