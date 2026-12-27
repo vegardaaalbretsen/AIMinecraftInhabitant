@@ -13,6 +13,8 @@ import { canSeeBlockSide } from './known.js';
 
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 const ROCK = /stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|_ore$|obsidian|magma|amethyst|netherrack|basalt|blackstone|sculk/;
+/** What a hill is made of: rock, and the soil on top of it. Not trees, snow layers, or anything built. */
+const GROUND = /^(stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|grass_block|mud|sand|red_sand|sandstone|red_sandstone|terracotta|\w+_terracotta|snow_block|netherrack|basalt|blackstone|\w+_ore)$/;
 const PLUG = ['cobblestone', 'cobbled_deepslate', 'dirt', 'stone', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack'];
 const DIRS = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const TORCH_EVERY = 8;
@@ -107,7 +109,26 @@ async function plugLeaks(bot, cells) {
   return true;
 }
 
-/** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level. Returns false when it has to stop. */
+/** Whether it stands on the ground itself, with ground below that too: not on a tree, a roof or a ledge. */
+export function onGround(bot, p = spot(bot)) {
+  return [1, 2, 3].every((dy) => GROUND.test(nameAt(bot, p.offset(0, -dy, 0)) ?? ''));
+}
+
+/** Gets down to ground it can see, to start digging there. */
+async function toGround(bot) {
+  for (let tries = 0; tries < 4 && !bot.interrupt_code; tries++) {
+    if (onGround(bot)) return true;
+    const me = spot(bot);
+    const spots = lookForGround(bot, 600).filter((p) => onGround(bot, p) && p.distanceTo(me) > 1).sort((x, y) => x.distanceTo(me) - y.distanceTo(me));
+    let went = false;
+    for (const p of spots.slice(0, 3)) if ((went = await skills.goToPosition(bot, p.x, p.y, p.z, 1)) || bot.interrupt_code) break;
+    // High in a tree the leaves hide the ground: climb down the way a player does, breaking a way out.
+    if (!went && !(await skills.goToSurface(bot))) return onGround(bot);
+  }
+  return onGround(bot);
+}
+
+/** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level. Returns false when it has to stop, 'open' when the ground ends in open air. */
 async function step(bot, d, dy) {
   const me = spot(bot);
   const feet = me.offset(d[0], dy, d[1]);
@@ -115,6 +136,8 @@ async function step(bot, d, dy) {
   for (const c of cells) if (!(await clear(bot, c)) || bot.interrupt_code) return false;
   if (!(await plugLeaks(bot, cells))) return false;
   if (!solid(bot, feet.offset(0, -1, 0))) { // a hole ahead: bridge it, or stop at the edge
+    // Only inside the ground. Out in the open, a missing floor means a slope or a cliff, not a hole in a tunnel.
+    if (!underRock(bot, me)) return 'open';
     const plug = PLUG.find((n) => inv(bot)[n]);
     if (!plug || !(await skills.placeBlock(bot, plug, feet.x, feet.y - 1, feet.z, 'side', true))) return false;
   }
@@ -179,21 +202,31 @@ async function prospect(bot, a) {
     const d = DIRS[a.direction] ?? DIRS[['south', 'west', 'north', 'east'][Math.round(((-bot.entity.yaw * 2) / Math.PI) + 6) % 4]] ?? DIRS.north;
     const target = a.y ?? spot(bot).y;
     const length = Math.min(100, Math.max(4, a.length ?? 32));
+    if (!onGround(bot) && !(await toGround(bot))) return { way: 'none', found: {}, walked: Math.round(a._moved), torches: 0, ended: 'it found no ground here to dig into', entrance: { x: entrance.x, y: entrance.y, z: entrance.z }, back_at_entrance: true };
     how = 'tunnel';
+    trip.way.push(spot(bot));
+    let outside = 0;
     while (spot(bot).y > target && !bot.interrupt_code && !(why = turnBack())) {
-      if (!(await step(bot, d, -1))) { why = 'the stairs could not go on'; break; }
+      const went = await step(bot, d, -1);
+      if (went === 'open') { // down a slope: walk to the next ground and dig on from there
+        if (++outside > 4 || !(await toGround(bot))) { why = 'the ground ends in open air here'; break; }
+        const ahead = spot(bot).offset(d[0], 0, d[1]);
+        if (open(bot, ahead) && !(await skills.goToPosition(bot, ahead.x + 0.5, ahead.y - 1, ahead.z + 0.5, 1))) { why = 'the ground ends in open air here'; break; }
+        arrived(); continue;
+      }
+      if (!went) { why = 'the stairs could not go on'; break; }
       arrived(); await torch(bot, trip);
       if (newOre()) break;
     }
     for (let i = 1; i <= length && !why && !a._found && !bot.interrupt_code; i++) {
       if ((why = turnBack())) break;
-      if (!(await step(bot, d, 0))) { why = 'the tunnel could not go on'; break; }
+      if ((await step(bot, d, 0)) !== true) { why = 'the tunnel could not go on'; break; }
       arrived(); await torch(bot, trip);
       if (newOre()) break;
       if (i % 4) continue;
       const main = spot(bot);
       for (const s of [[-d[1], d[0]], [d[1], -d[0]]]) { // a short branch to each side, then back
-        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if (!(await step(bot, s, 0))) break; arrived(); newOre(); }
+        for (let k = 0; k < 4 && !a._found && !bot.interrupt_code; k++) { if ((await step(bot, s, 0)) !== true) break; arrived(); newOre(); }
         newOre(); // also what the last blocks it broke opened, when it could not step further
         if (a._found || bot.interrupt_code) break;
         await skills.goToPosition(bot, main.x + 0.5, main.y, main.z + 0.5, 0.5);

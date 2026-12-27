@@ -91,12 +91,15 @@ try {
     await cmd('time set day');
     const X = opt('--x', 0); const Z = opt('--z', 0);
     await cmd(`forceload add ${X} ${Z}`); await wait(3000);
-    await cmd(`spreadplayers ${X} ${Z} 0 60 false ${NAME}`); await wait(4000); await kit();
+    const at = argv.includes('--at') ? argv[argv.indexOf('--at') + 1].split(',') : null; // --at x,y,z: begin exactly there
+    await cmd(at ? `tp ${NAME} ${at.join(' ')}` : `spreadplayers ${X} ${Z} 0 60 false ${NAME}`); await wait(4000); await kit();
     const has = (n) => bot.inventory.items().filter((i) => i.name === n).reduce((s, i) => s + i.count, 0);
     let y = 20;
     while (Date.now() < until && !(has('raw_iron') >= 3 && has('diamond') >= 1)) {
       if (has('raw_iron') >= 3) y = -54;
+      const placedBefore = has('cobblestone');
       const r = await runner.run('prospect', { y, length: 60, minutes: 6 });
+      if (has('cobblestone') < placedBefore) console.log(`  used ${placedBefore - has('cobblestone')} cobblestone`);
       const p = bot.entity.position.floored();
       console.log(`prospect to y ${y}, now at ${p.x} ${p.y} ${p.z}, health ${Math.round(bot.health)}, food ${bot.food}: ${say(r)}`);
       const trip = { y, ok: r.ok, reason: r.reason, seconds: Math.round(r.ms / 1000), ...r.details, at: [p.x, p.y, p.z], health: bot.health, collected: {} };
@@ -106,6 +109,7 @@ try {
         trip.collected[name] = { gained: c.gained, reason: c.reason }; console.log(`  collect ${name}: ${JSON.stringify(c.gained)} ${c.reason ?? ''}`);
       }
       report.trips.push(trip);
+      if (r.reason === 'needs_missing') { await runner.run('eat', {}); await wait(10_000); } // hurt or hungry: rest, as the Planner would
       if (seen.some((e) => e.kind === 'death')) { report.died = seen.filter((e) => e.kind === 'death').map((e) => e.details); break; }
       if (!r.ok) { const f = ['north', 'east', 'south', 'west'][report.trips.length % 4]; await runner.run('prospect', { way: 'tunnel', direction: f, y: p.y, length: 12, minutes: 3 }); }
     }

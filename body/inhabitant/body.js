@@ -2,6 +2,7 @@
 // It uses Mindcraft's bot setup, reflexes and modes, but not Mindcraft's Agent: no model, no prompts,
 // no hello message, no narration, no /skin command, and no chat unless the mind says something.
 import path from 'node:path';
+import pathfinderPkg from 'mineflayer-pathfinder';
 import { ROOT } from '../../config/load.js';
 import { setSettings } from '../src/agent/settings.js';
 import { MODES } from './modes.js';
@@ -22,6 +23,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
     bot_view_distance: 8, narrate_behavior: false, block_place_delay: 0,
     allow_insecure_coding: false, init_message: '', blocked_actions: [],
   });
+  noLongDrops();
   installDatapackRecipes(version); // before Mineflayer and Mindcraft read the recipes
   // Imported after the settings are in place: mcdata reads them when it loads.
   const { initBot } = await import('../src/utils/mcdata.js');
@@ -181,6 +183,21 @@ function reportDamageAndDanger(bot, emit, isHostile, perceive) {
     for (const [id, t] of told) if (now - t > 300_000) told.delete(id);
   }, 1000);
   bot.once('end', () => clearInterval(timer));
+}
+
+/**
+ * The path finder takes a drop of any height when it expects to land in water. It missed the water and fell 19
+ * blocks (20 health to 4). Now a drop into water is held to the same height as any other: 4 blocks.
+ */
+function noLongDrops() {
+  const proto = pathfinderPkg.Movements.prototype;
+  if (proto.noLongDrops) return;
+  const land = proto.getLandingBlock; // every way down asks this one: stepping off an edge, and digging out its own floor
+  proto.getLandingBlock = function (node, dir) {
+    const b = land.call(this, node, dir);
+    return b?.position && node.y - b.position.y > this.maxDropDown ? null : b;
+  };
+  proto.noLongDrops = true;
 }
 
 /** The side something is on, as a compass direction. */

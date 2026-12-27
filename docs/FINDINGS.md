@@ -102,3 +102,5 @@ From NTNU's page, with its model table dated 23 October 2026.
 - **Anti-xray hides ore only in chunks as they are sent.** Ore set with a command while the bot is near reaches it in the clear. The sight filter held in that case too (86 hidden ores in its data, 0 known).
 - **`bot.findBlocks` reads whole chunk sections,** so even a search within 5 blocks takes about 30 ms. Reading those blocks one by one takes 0.8 ms.
 - **Listing `bot.entities` is how all of Mindcraft finds creatures,** so one wrapped list covers it. Looking up by id must stay open, because Mineflayer handles packets that way.
+- **The path finder dropped any height into water.** It expected water below a ledge, missed it, and fell 19 blocks (20 health to 4). Stepping off an edge and digging out its own floor both ask `Movements.getLandingBlock`, so `noLongDrops` in `body.js` limits it there to the usual 4 blocks.
+- **A tunnel has to start on the ground.** On a treetop the prospect skill cut stairs into the tree and bridged the air with cobblestone (seen by the human). It now gets down to ground it can see first, and bridges a missing floor only under rock.
