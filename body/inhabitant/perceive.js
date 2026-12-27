@@ -76,7 +76,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
   return {
     where: whereIs(bot),
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
-    is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, sleeping: !!bot.isSleeping,
+    is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, thundering: !!bot.isRaining && bot.thunderState > 0, sleeping: !!bot.isSleeping,
     in_water: !!me.isInWater, on_ground: !!me.onGround,
     roof: roofAbove(bot), walled_in: walledIn(bot),
     effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,

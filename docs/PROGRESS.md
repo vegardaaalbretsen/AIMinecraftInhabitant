@@ -10,6 +10,16 @@ Update this before you stop, so the next session can continue without asking.
   - Known weak spots: nights at a building site. Skeletons break off `build`, the reflex walls it in with dirt, and it has no armour or shield. The build itself took 69 s once nothing disturbed it.
   - Not seen yet: a plan of a real life (Halvor, Toto) carried through, and materials fetched from a chest for a build.
 - `/time set` resets the day count, which tiredness, deaths and chests are dated by. It happened in `dev` on 27 Dec at 17:50 (day 28 to day 0) and was put back with `/time add`. Use `/time add` to skip a night. Events logged in between say day 0.
+- Found in the logs of 27 Dec (Halvor and Toto restarted 15:57 with the fixes for `build` in its own words, endermen and `eat`); still open:
+  - Most deaths are still at night, without a weapon, after leaving a closed hole or while looking for something in the dark. Better escapes did not help in the side-by-side test; what it carries and when it goes out are its own choices.
+- 03a (memory and first impressions), in progress on branch `phase_03a`, in `.claude/worktrees/phase_03a`:
+  - Built and unit-tested: first impressions, tastes, facts, episodes, recall, night shift (diary, insights, Self page, chapters), `npm run ask`. Wired into the mind, not yet run in the game.
+  - Being tried: the night shift with the real model on copies of both lives (`tools/night-trial.js`).
+  - The night shift wrote all 14 days of Halvor and 13 of Toto on copies, about half a minute a day, with two chapters for each. It is not yet read by the human.
+  - 30 questions to a copy of Toto about days 1-7 of 13, 18 with answers from the log and 12 about things that never happened: 29 right, 1 "I do not remember", none wrong. The human's own 30 questions are still to come.
+  - Weak spot: the check reads numbers in digits. A number in words ("a hundred and five"), or a wrong claim without number or creature, can pass.
+  - Temperament values are in `characters/<id>.temper.json`, read from the sheets by `tools/temper.js`. The human has not confirmed them.
+  - Open: a run in the game; the 30 questions by the human; a week of diary read by the human.
 - Current prompt: 02c (fair mining and staying alive), merged into main on 27 Dec at the human's request, before its long measurements. Next: 03a.
 - Phase 02c, "Done when":
   - Ore hidden beside its tunnels: **passed**. Last run on the final code: 90 hidden ores, 0 known through stone, an unseen diamond refused, all 6 ores it passed noticed, a straight tunnel. That run listed 40 blocks as outside the tunnel because the test expected the old height; the test is corrected since, and not run again.

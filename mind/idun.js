@@ -22,7 +22,8 @@ export class IdunTransport {
     const res = await fetch(`${this.baseUrl}/embeddings`, { method: 'POST', headers: this.headers, body: JSON.stringify(body), signal });
     if (!res.ok) throw new HttpError(res.status, await res.text());
     const j = await res.json();
-    return { dimensions: j.data?.[0]?.embedding?.length ?? 0, count: j.data?.length ?? 0, usage: j.usage ?? null };
+    const vectors = (j.data ?? []).sort((a, b) => a.index - b.index).map((d) => d.embedding.map((v) => Math.round(v * 1e5) / 1e5));
+    return { vectors, dimensions: j.data?.[0]?.embedding?.length ?? 0, count: j.data?.length ?? 0, usage: j.usage ?? null };
   }
 
   /** Streams a chat completion. Calls onFirstToken when the first text or reasoning arrives. */

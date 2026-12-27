@@ -18,6 +18,8 @@
     "test:mining": "node --disable-warning=ExperimentalWarning tools/mining-test.js",
     "vision:check": "node --disable-warning=ExperimentalWarning tools/vision-check.js",
     "test:build": "node --disable-warning=ExperimentalWarning tools/build-test.js",
+    "memory": "node --disable-warning=ExperimentalWarning tools/memory.js",
+    "ask": "node --disable-warning=ExperimentalWarning tools/ask.js",
     "why": "node --disable-warning=ExperimentalWarning tools/why.js",
     "capacity": "node tools/capacity.js",
     "board": "node --disable-warning=ExperimentalWarning tools/board/board.js",

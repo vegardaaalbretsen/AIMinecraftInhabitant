@@ -11,7 +11,7 @@ const { ModelQueue } = await import('../mind/queue.js'); const { IdunTransport }
 const [minutes = '40', X = '-1500', Z = '1500', file = path.join(ROOT, 'data', `plan-test-${Date.now()}.db`)] = process.argv.slice(2);
 const c = loadConfig(); const life = lifeConfig(c, 'dev'); const NAME = 'Planter'; loadEnv(process.env.ENV_FILE);
 const rcon = await rconFor((await from('config/load.js')).loadConfig().server, (await from('config/load.js')).lifeConfig(c, 'dev')); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const sheet = `- **Name:** ${NAME}\n- **What is it like?** Calm, practical and thorough. It finishes what it begins and does not wander.\n- **What does it want?** One small stone hut to live in: one room of 5 by 5 with a door, walls 3 high, a floor and a flat roof, all of cobblestone. Nothing else.`;
+const sheet = `- **Name:** ${NAME}\n- **Birth seed:** 1\n- **What is it like?** Calm, practical and thorough. It finishes what it begins and does not wander.\n- **What does it want?** One small stone hut to live in: one room of 5 by 5 with a door, walls 3 high, a floor and a flat roof, all of cobblestone. Nothing else.`;
 process.chdir(path.join(ROOT, 'body')); const { startBody } = await import('../body/inhabitant/body.js');
 let bot = null; const link = new BodyLink(); const log = new EventLog(file, { lifeId: 'plan-test', where: () => whereIs(bot) });
 const say = console.log; console.log = () => {};

@@ -12,6 +12,10 @@ import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
+import { Memory } from './memory.js';
+import { birthSeed, metIn } from './impressions.js';
+import { catchUp, metBefore } from './remember.js';
+import { NightShift } from './nightshift.js';
 import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, parseAnswer } from './prompts.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +40,10 @@ export class Mind {
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
     this.deaths = new Deaths();
+    // A character without a birth seed is a test's; it has no first impressions to feel.
+    this.memory = /Birth seed/.test(character?.sheet ?? '') ? new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper }) : null;
+    this.night = this.memory && new NightShift({ memory: this.memory, queue, character });
+    this.peopleMet = new Map(); // name -> the Minecraft day it was last noted
     /** What the body felt lately: {at, kind, text}. */
     this.felt = [];
     /** Danger or hurt that came while an action was running, until the Planner has been asked about it. */
@@ -81,6 +89,7 @@ export class Mind {
 
   /** After a restart, continue the same life: take the newest goal, project and home from the log. */
   restore() {
+    if (this.memory) catchUp(this.memory);
     this.possessions.restore([...this.log.recent(2000, 'container_seen'), ...this.log.recent(200, 'loss_noticed')].sort((a, b) => a.id - b.id));
     this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited')].sort((a, b) => a.id - b.id));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
@@ -139,6 +148,7 @@ export class Mind {
     if (day == null) return;
     if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
     this.lastDay = day;
+    if (this.night && this.running && this.queue.state !== 'unavailable') this.night.tick(h.where);
   }
 
   // ---------------------------------------------------------------- the loop
@@ -579,9 +589,23 @@ export class Mind {
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
     this.state.needs = computeNeeds(p, { lastSleptDay: this.lastSleptDay });
+    this.#remember(p);
     for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
     for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);
     return p;
+  }
+
+  /** Saves what it meets for the first time and whom it sees, then the facts in whatever has happened since. */
+  #remember(p) {
+    if (!this.memory) return;
+    if (!this.memory.known.size) this.memory.meet(metBefore(this.log)); // a life older than its memory
+    this.memory.meet(metIn(p));
+    for (const e of p.entities ?? []) {
+      if (e.kind !== 'player' || this.peopleMet.get(e.name) === p.where?.mc_day) continue;
+      this.peopleMet.set(e.name, p.where?.mc_day);
+      this.#record('person_met', { name: e.name, x: e.x, y: e.y, z: e.z });
+    }
+    catchUp(this.memory);
   }
 
   /** Holds the plan's design against the world. From too far away the last measurement stands. */
