@@ -166,3 +166,10 @@ Built: places of its own, the cost of a death, one goal per want, four memories 
 4. **Nothing piles up.** Halvor carried 67 things on the morning of day 31 and 6 on day 37. 17 and 9 deaths by the log's death messages, no armour, and nothing in chests that he remembered.
 5. **Restarts.** 14 in the day, all for updates.
 6. **Not shown:** that tastes or sheets cause choices (the replay test).
+
+### Gaps 1 and 2 worked on, live since 21:21 (27 December 2026)
+
+- **Standing still:** from a result to the next choice went from 7.4 and 7.9 s (median, 21 and 22 minutes before) to 2.3 and 3.1 s (first 7 minutes after, 13 and 20 choices). When the Planner is asked it is 4.5 and 6.3 s; an action it had listed follows after 0.3 s. A small sample, mostly in daylight.
+- **Working while closed in:** `tools/night-work-test.js` crafted, cooked and got 21 cobblestone without going out (one full pass, the last part near dawn).
+- **Nights:** the Director is now asked at nightfall. On the first night both were asked and both chose to sit it out: Halvor had 16 health, almost nothing carried and no pickaxe seen in his plan; Toto was at about half health. So no night has been used for work yet.
+- **Next:** leave both running without updates, then compare with `gaps.mjs` numbers: deaths per day, things carried each morning, food eaten, nights with work. Untouched: food, armour, the replay test, the 24 h run (its count starts again at 21:21).
