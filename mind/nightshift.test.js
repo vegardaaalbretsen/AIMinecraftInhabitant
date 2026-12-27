@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventLog } from './log.js';
+import { Memory } from './memory.js';
+import { catchUp } from './remember.js';
+import { NightShift, checkLine } from './nightshift.js';
+
+function life() {
+  let where = { mc_day: 1, mc_time: 500, dimension: 'overworld', x: 10, y: 64, z: 20 };
+  const log = new EventLog(':memory:', { lifeId: 't', where: () => where });
+  const memory = new Memory({ log, seed: 1016 }); const asked = []; let answer = null;
+  const queue = { call: async (role, req) => { asked.push({ role, req }); if (role === 'embedding') return { vectors: req.input.map((_, i) => [1, i]) }; return { text: JSON.stringify(typeof answer === 'function' ? answer(req) : answer) }; } };
+  const night = new NightShift({ memory, queue, character: { name: 'Nn', sheet: 'x' } });
+  const body = (kind, details) => log.append({ source: 'body', kind, details });
+  return { log, memory, night, asked, body, go: (w) => { where = { ...where, ...w }; }, says: (a) => { answer = a; } };
+}
+const empty = { diary: [], episodes: [], insights: [], taste_changes: [], self: [] };
+
+test('a line holds only on events it was shown, with their numbers and creatures', () => {
+  const e = { id: 7, kind: 'damaged', mc_day: 3, mc_time: 40, x: 1, y: 2, z: 3, details: { amount: 5, by: 'spider' } };
+  const shown = new Map([[7, e]]);
+  assert.equal(checkLine({ text: 'A spider took 5 from me on day 3.', event_ids: [7] }, shown), null);
+  assert.match(checkLine({ text: 'It hurt.', event_ids: [] }, shown), /no events/);
+  assert.match(checkLine({ text: 'It hurt.', event_ids: [8] }, shown), /not among/);
+  assert.match(checkLine({ text: 'A spider took 6.', event_ids: [7] }, shown), /number 6/);
+  assert.match(checkLine({ text: 'A creeper did it.', event_ids: [7] }, shown), /no creeper/);
+});
+
+test('from dusk it writes the day; what does not hold is left out and logged', async () => {
+  const l = life(); l.memory.meet(['creature:spider']);
+  const bit = l.body('damaged', { amount: 5, by: 'spider', health: 15 });
+  l.says({ diary: [{ text: 'A spider. 5 gone.', event_ids: [bit] }, { text: 'I built a castle.', event_ids: [] }], episodes: [{ text: 'A spider hurt it.', importance: 0.6, event_ids: [bit] }],
+    insights: [{ text: 'Spiders bite.', event_ids: [bit] }, { text: 'Zombies burn.', event_ids: [bit] }], taste_changes: [{ thing: 'spider', change: -0.2, why: 'it bit', event_ids: [bit] }, { thing: 'cow', change: 0.2, why: 'x', event_ids: [bit] }], self: [] });
+  assert.equal(l.night.tick({ mc_day: 1, mc_time: 11999 }), null, 'not before dusk');
+  await l.night.tick({ mc_day: 1, mc_time: 12000 });
+  const d = l.log.db.prepare('SELECT * FROM diary').all();
+  assert.equal(d.length, 1); assert.equal(JSON.parse(d[0].lines).length, 1); assert.equal(JSON.parse(d[0].insights).length, 1);
+  assert.equal(l.log.recent(9, 'diary_line_rejected').length, 2); assert.equal(l.log.recent(9, 'taste_change_rejected').length, 1); assert.equal(l.log.recent(9, 'taste_changed').length, 1);
+  assert.equal(l.memory.recall({ text: 'spider' })[0].event_ids[0], bit);
+  assert.match(l.log.db.prepare('SELECT text FROM self_pages').get().text, /spider/);
+  assert.equal(l.night.tick({ mc_day: 1, mc_time: 13000 }), null, 'once a day');
+});
+
+test('what happens after dusk goes into the next entry, and days it missed are caught up oldest first', async () => {
+  const l = life(); l.says((req) => ({ ...empty, diary: [{ text: 'A day.', event_ids: [Number(req.messages[1].content.match(/#(\d+) day/)[1])] }] }));
+  l.body('woke', {}); await l.night.tick({ mc_day: 1, mc_time: 12500 });
+  l.go({ mc_time: 18000 }); const late = l.body('danger', { creature: 'zombie' });
+  l.go({ mc_day: 2 }); l.body('woke', {}); l.go({ mc_day: 3 }); l.body('woke', {});
+  assert.equal(l.night.nextDay(4, 0), 2);
+  await l.night.tick({ mc_day: 4, mc_time: 0 });
+  assert.match(l.asked.at(-1).req.messages[1].content, new RegExp(`#${late} day 1`));
+  assert.equal(l.night.nextDay(4, 0), 3);
+});
+
+test('seven days become one chapter that points at its days', async () => {
+  const l = life();
+  l.says((req) => (/Merge/.test(req.messages[0].content) ? { lines: [{ text: 'A week.', days: [1, 7] }, { text: 'Not mine.', days: [99] }] } : { ...empty, diary: [{ text: 'A day.', event_ids: [Number(req.messages[1].content.match(/#(\d+) day/)[1])] }] }));
+  for (let d = 1; d <= 7; d++) { l.go({ mc_day: d }); l.body('woke', {}); await l.night.tick({ mc_day: d, mc_time: 12000 }); }
+  const c = l.log.db.prepare('SELECT * FROM chapters').all();
+  assert.equal(c.length, 1); assert.deepEqual([c[0].from_day, c[0].to_day, JSON.parse(c[0].lines).length], [1, 7, 1]);
+});
+
+test('when the models fail nothing is lost and it tries again later', async () => {
+  const l = life(); l.body('woke', {}); l.night.queue = { call: async () => { throw new Error('down'); } };
+  await l.night.tick({ mc_day: 1, mc_time: 12000 });
+  assert.equal(l.night.tick({ mc_day: 1, mc_time: 12100 }), null); assert.equal(l.night.nextDay(1, 12200), 1);
+});
+
+test('exact facts are read from events once, also those from before', () => {
+  const l = life();
+  l.body('container_seen', { block: 'chest', x: 1, y: 2, z: 3, when: 'closed', contents: { bread: 4 } }); l.body('death', { message: 'Nn fell' }); l.body('received', { from: 'Ann', item: 'bread', count: 2 });
+  l.body('action_result', { ok: false, skill: 'place', reason: 'needs_missing', args: { block: 'furnace', x: 1, y: 1, z: 1 } });
+  assert.ok(catchUp(l.memory) >= 4); assert.equal(catchUp(l.memory), 0);
+  assert.deepEqual(l.memory.facts('place', 'chest at 1 2 3')[0].value, { bread: 4 });
+  assert.equal(l.memory.facts('person', 'Ann').length, 1);
+  assert.equal(l.memory.facts('place').some((f) => /furnace/.test(f.subject)), false, 'what failed is no place');
+});
