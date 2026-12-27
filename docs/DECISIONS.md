@@ -38,6 +38,7 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | The builder keeps no progress file. Building again compiles the same design at the same place, skips what is already right and does the rest | The design and its place are in the log already. Comparing with the world survives a kill, a crash or a stop the same way (the tower was finished after its process was killed) |
 | 27 Dec 2026 | The build critic is advisory. The builder repairs only what the block check finds; when a repair run finds nothing, the critique is logged and the building accepted | The camera draws stairs unreliably and the critic counts what a picture cannot show. Repair rounds on its word alone changed nothing |
 | 27 Dec 2026 | Test designs for the builder live in `tools/designs/` and are given to the test bot with /give for materials | The human approved /give in tests. Gathering materials for three houses would test mining, not building |
+| 27 Dec 2026 | A control board (`tools/board/`) starts servers and lives as separate processes that outlive it, and stops them only with the clean stop. It cannot send anything to a mind. Its own logs are in `data/_board/` | The human wants buttons instead of commands. A life must survive the board closing (rule 11), and only the human's click starts one |
 
 ## Open
 

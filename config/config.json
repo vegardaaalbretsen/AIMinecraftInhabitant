@@ -65,9 +65,10 @@
     "test2": { "port": 25566, "rcon_port": 25576, "bot_name": "Probe2" },
     "test3": { "port": 25567, "rcon_port": 25577, "bot_name": "Probe3" },
     "dev": { "port": 25568, "rcon_port": 25578, "bot_name": "HalvorDev", "character": "A", "mind": true, "window_port": 8090 },
-    "skills": { "port": 25569, "rcon_port": 25579, "bot_name": "Tester" },
+    "skills": { "port": 25569, "rcon_port": 25579, "bot_name": "Tester", "person": false },
     "toto": { "world": "dev", "bot_name": "Toto", "character": "B", "mind": true, "window_port": 8091 }
   },
+  "board": { "port": 8080 },
   "supervisor": {
     "restart_delays_ms": [2000, 5000, 15000, 30000, 60000],
     "healthy_after_s": 60

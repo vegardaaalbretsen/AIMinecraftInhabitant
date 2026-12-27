@@ -137,6 +137,7 @@ async function main() {
       env: { ...process.env, INHABITANT_BODY: JSON.stringify({ host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version, life: life.name }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       execArgv: ['--disable-warning=ExperimentalWarning'],
+      windowsHide: !process.stdout.isTTY, // started by the control board: open no extra window
     });
     status.body_pid = child.pid;
     status.body_started_at = new Date(bodyStartedAt).toISOString();
