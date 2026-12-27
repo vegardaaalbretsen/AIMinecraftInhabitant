@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile, frame } from './compile.js';
-import { checkDesign } from './design.js';
+import { checkDesign, tidyDesign } from './design.js';
 import { blockInfo } from './info.js';
 
 const info = blockInfo('1.21.11');
@@ -96,4 +96,17 @@ test('paths, walls and fences follow the ground', () => {
   assert.equal(fence.columns.filter((c) => c.block === 'oak_fence_gate').length, 1);
   const wall = compile({ kind: 'wall', points: [[0, 0], [4, 0], [4, 4]], height: 2, material: 'cobblestone_wall' }, at, info);
   assert.equal(wall.columns.length, 9);
+});
+
+test('an answer in its own words is taken when it can mean one thing, and every question says where the answer goes', () => {
+  const said = { kind: 'building', purpose: 'a test shelter', footprint: 'rect', width: 5, depth: 5, floors: 1, wall_height: 2, roof: { type: 'flat', battlements: false, roof_access: false },
+    materials: { walls: 'cobblestone', floor: 'cobblestone', foundation: 'cobblestone', roof: 'cobblestone', door: 'oak_door' }, symmetry: 'none', openings: [{ kind: 'door', wall: 'front', position: 'center' }], decoration: [] };
+  const copy = structuredClone(said);
+  assert.deepEqual(compile(said, at, info).questions, []);
+  assert.deepEqual(said, copy, 'the design it was given is left as it was');
+  assert.deepEqual(tidyDesign({ ...said, roof: 'flat' }).roof, { shape: 'flat' });
+  assert.ok(compile({ ...said, roof: 'something nice' }, at, info).questions.some((q) => /roof: \{shape:/.test(q)), 'it does not guess');
+  assert.ok(compile({ ...said, openings: 'one doorway' }, at, info).questions.some((q) => /openings: a list/.test(q)), 'words where a list belongs are asked about, not an error');
+  assert.ok(compile({ ...said, materials: { ...said.materials, door: 'dirt' } }, at, info).questions.some((q) => /not a door/.test(q)));
+  for (const q of checkDesign({ kind: 'building', openings: [{}] })) assert.match(q, /\(.*[a-z_]+.*\)/, q);
 });
