@@ -21,6 +21,7 @@ import { SOCIAL } from './social.js';
 import { CONTAINER_SKILLS } from './containers.js';
 import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
+import { PROSPECT_SKILLS } from './prospect.js';
 
 /** The blocks collectBlock also takes for a name, and the items they drop. Same rules as Mindcraft's collectBlock. */
 function collectTargets(bot, name) {
@@ -74,8 +75,9 @@ export const SKILLS = {
     needs: (bot, a) => {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
       if (!b) return [`the block at ${a.x} ${a.y} ${a.z} to be loaded`];
+      // Asked before anything else: a refusal must not tell it what is behind a wall.
+      if (bot.inhabitant?.canSeeSpot && !bot.inhabitant.canSeeSpot(b.position)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
       if (['air', 'cave_air', 'void_air', 'water', 'lava'].includes(b.name)) return [`a block at ${a.x} ${a.y} ${a.z} (it is ${b.name})`];
-      if (!bot.inhabitant?.known?.(b)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
       if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
       return [];
     },
@@ -122,7 +124,8 @@ export const SKILLS = {
       const miss = [];
       if (!has(bot, a.block)) miss.push(`a ${a.block} in its inventory`);
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
-      if (at && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
+      // What stands there is only said when it can be seen; otherwise it walks up and finds out.
+      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
       return miss;
     },
     run: (bot, a) => skills.placeBlock(bot, a.block, a.x, a.y, a.z, 'bottom', true),
@@ -228,6 +231,7 @@ export const SKILLS = {
   ...CONTAINER_SKILLS,
   ...BUILD_SKILLS,
   ...PHOTO_SKILLS,
+  ...PROSPECT_SKILLS,
 };
 
 /** Checks the arguments against a skill's declared types. Returns what is wrong, or null. */

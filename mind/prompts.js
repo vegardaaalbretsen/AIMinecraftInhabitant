@@ -72,6 +72,9 @@ ${formatNeeds(s.needs)}
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
 
+# Where ${s.name} died before
+${formatDeaths(s.deaths)}
+
 # What happened recently (oldest first)
 ${formatEvents(s.recent)}`;
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
@@ -79,7 +82,7 @@ ${formatEvents(s.recent)}`;
 
 /**
  * @param {{name:string, sheet:string, goal:object, project:object, step:string|null, needs:object, perception:object,
- *          results:object[], blocked:object[], skills:object[], home:object|null}} s
+ *          results:object[], blocked:object[], skills:object[], home:object|null, felt?:string[], deaths?:string[], during?:{skill:string, args:object, seconds:number}|null}} s
  */
 export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
@@ -88,7 +91,7 @@ You hold one action at a time. Pick the one that best moves the current project 
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
-If the project cannot be done from here, set skill to null, args_json to "{}", and say why in impossible. Otherwise set impossible to null. Answer with JSON only.`;
+${s.during ? `${s.name} is in the middle of an action now, and something has just happened. The action goes on while you think. To carry on with it, give the same skill with exactly the same arguments. Anything else stops it and takes its place.\n\n` : ''}If the project cannot be done from here, set skill to null, args_json to "{}", and say why in impossible. Otherwise set impossible to null. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
@@ -107,6 +110,12 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
+
+${s.during ? `# Running now\n${s.during.skill} ${JSON.stringify(s.during.args)}, for ${s.during.seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
+${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
+
+# Where ${s.name} died before
+${formatDeaths(s.deaths)}
 
 # Last actions and results (oldest first)
 ${s.results.length ? s.results.map(formatResult).join('\n') : 'None yet.'}
@@ -131,15 +140,29 @@ export function formatPerception(p, home) {
   const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}`);
   return [
-    `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${p.is_day ? 'day' : 'night'})${p.raining ? ', raining' : ''}.`,
-    `Health ${p.health}/20, food ${p.food}/20${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}. ${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
-    home ? `Home: the bed at ${home.x} ${home.y} ${home.z}.` : 'No home yet.',
+    `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${p.is_day ? 'day' : 'night'}${untilDark(w.mc_time)})${p.raining ? ', raining' : ''}.`,
+    `Health ${p.health}/20, food ${p.food}/20${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? 'It is closed in: solid blocks on every side and overhead, so nothing can reach it and it must dig to get out. ' : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
+    home ? `Home: the bed at ${home.x} ${home.y} ${home.z}${w.x == null ? '' : `, ${Math.round(Math.hypot(w.x - home.x, w.y - home.y, w.z - home.z))} blocks away${walk(Math.hypot(w.x - home.x, w.z - home.z))}`}.` : 'No home yet.',
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].join('\n');
+}
+
+/** How long until the light changes. A Minecraft day is 20 minutes; hostile creatures come out from about 13000 to 23500. */
+function untilDark(t) {
+  if (t == null) return '';
+  const minutes = (ticks) => Math.max(1, Math.round(ticks / 1200));
+  return t < 13000 ? `, dark in about ${minutes(13000 - t)} minutes` : t < 23500 ? `, light again in about ${minutes(23500 - t)} minutes` : '';
+}
+/** A walk takes about a quarter of a second for each block. */
+const walk = (blocks) => (blocks < 60 ? '' : `, about ${Math.max(1, Math.round(blocks / 4.3 / 60))} minutes on foot`);
+
+function formatDeaths(lines) {
+  if (!lines?.length) return 'Nowhere yet.';
+  return `${lines.join('\n')}\nThings dropped on the ground vanish after five minutes with someone nearby; while nobody is near, that time stands still.`;
 }
 
 export function formatResult(r) {

@@ -7,6 +7,7 @@ import { writeFileSync, renameSync } from 'node:fs';
 import { needs as computeNeeds } from './needs.js';
 import { checkFinish, cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { NoRepeat } from './norepeat.js';
+import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
@@ -15,6 +16,9 @@ import { DIRECTOR_SCHEMA, PLANNER_SCHEMA, directorMessages, plannerMessages, par
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
 const REFLEX_WAIT_MS = 60_000;
+const RECENT_MS = 60_000; // what the body felt this lately is told to the Planner
+// Already an answer to danger: asking again in the middle would only cut it short.
+const ANSWERS_DANGER = new Set(['defend', 'flee']);
 
 /**
  * @param {{log:import('./log.js').EventLog, queue:any, body:import('./body_link.js').BodyLink,
@@ -24,9 +28,16 @@ const REFLEX_WAIT_MS = 60_000;
 export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
-    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, ...timing };
+    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
+    this.deaths = new Deaths();
+    /** What the body felt lately: {at, kind, text}. */
+    this.felt = [];
+    /** Danger or hurt that came while an action was running, until the Planner has been asked about it. */
+    this.alert = null;
+    this.lastAlertAt = 0;
+    this.next = null; // what the Planner chose instead, while the old action was still running
     /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
     this.reflex = null;
     this.lastReflex = null;
@@ -64,6 +75,7 @@ export class Mind {
   /** After a restart, continue the same life: take the newest goal, project and home from the log. */
   restore() {
     this.possessions.restore(this.log.recent(2000, 'container_seen'));
+    this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited')].sort((a, b) => a.id - b.id));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
     const goal = last('goal_set');
     const project = last('project_set');
@@ -86,7 +98,10 @@ export class Mind {
   // ---------------------------------------------------------------- events
 
   onBodyEvent(kind, details, where) {
+    if (kind === 'danger' || kind === 'damaged') this.#feel(kind, details);
     if (kind === 'death') {
+      this.deaths.died(details, where);
+      this.alert = null; this.next = null; this.felt = [];
       this.#wake(`${this.character.name} died${details?.message ? `: ${details.message}` : ''}`, this.#lastId('death'), true);
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
@@ -155,6 +170,7 @@ export class Mind {
     const messages = directorMessages({
       name: this.character.name, sheet: this.character.sheet, trigger: trigger.why,
       current: { goal: this.state.goal, project: this.state.project }, needs: this.state.needs, perception: p, home: this.state.home,
+      deaths: this.deaths.describe(p.where),
       recent: this.log.recent(40).filter((e) => !['heartbeat'].includes(e.kind)).slice(-30),
     });
     let answer = null; let problem = null;
@@ -212,6 +228,10 @@ export class Mind {
 
   async #planAndAct() {
     await this.#reflexDone();
+    if (this.next) { // chosen while the last action was still running
+      const n = this.next; this.next = null;
+      if (Date.now() - n.at < 10_000 && this.state.project?.id === n.project) { await this.#act(n.skill, n.args, n.id, n.perception); return; }
+    }
     this.#mode('planner_thinking');
     const p = await this.#perceive();
     const project = this.state.project;
@@ -224,34 +244,50 @@ export class Mind {
       return;
     }
 
+    const c = await this.#choose(p, project);
+    if (c) await this.#act(c.skill, c.args, c.id, p);
+  }
+
+  /**
+   * Asks the Planner for the next action and logs it. With `during`, an action is still running and the Planner may
+   * carry on with it. Returns null when there is nothing new to do.
+   */
+  async #choose(p, project, during = null) {
     const blocked = this.norepeat.list(p);
     const res = await this.queue.call('planner', {
       messages: plannerMessages({
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, project, step: this.state.step?.text ?? null,
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
     }, { event_id: this.state.step?.id ?? project.id });
 
     let a;
-    try { a = parseAnswer(res.text); } catch (e) { this.#record('model_answer_invalid', { role: 'planner', problem: `not JSON: ${e.message}` }, project.id); await this.#pause(this.timing.retryMs); return; }
+    try { a = parseAnswer(res.text); } catch (e) { this.#record('model_answer_invalid', { role: 'planner', problem: `not JSON: ${e.message}` }, project.id); if (!during) await this.#pause(this.timing.retryMs); return null; }
 
     if (a.impossible) {
+      if (during) return null; // not the moment to give up a project: it is asked again when the action ends
       const id = this.#record('project_failed', { project: project.project, why: String(a.impossible) }, project.id);
       this.state.project = { ...project, state: 'failed' };
       this.#wake(`the Planner found the project "${project.project}" cannot be done: ${a.impossible}`, id, true);
-      return;
+      return null;
     }
     let args;
     try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
     if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
     if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
       this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
-      await this.#pause(this.timing.retryMs);
-      return;
+      if (!during) await this.#pause(this.timing.retryMs);
+      return null;
     }
 
+    if (during && a.skill === during.skill && sameArgs(args, during.args)) {
+      this.#record('action_kept', { skill: a.skill, args, why: String(a.why ?? '') }, during.id);
+      return null;
+    }
+    if (during && !this.state.action) return null; // it ended by itself in the meantime; the next turn looks afresh
     const stepText = String(a.step ?? '').trim() || '(no step given)';
     if (!this.state.step || this.state.step.text !== stepText) {
       const id = this.#record('step_set', { step: stepText }, project.id);
@@ -262,18 +298,69 @@ export class Mind {
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
       this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: 'Blocked: it just failed here and nothing has changed.' });
-      return;
+      return null;
     }
-    await this.#act(a.skill, args, chosenId, p);
+    return { id: chosenId, skill: a.skill, args };
+  }
+
+  // ---------------------------------------------------------------- danger while acting
+
+  #feel(kind, details) {
+    const now = Date.now();
+    this.felt.push({ at: now, text: feltText(kind, details) });
+    if (this.felt.length > 12) this.felt.shift();
+    if (this.state.action && !this.reflex && !ANSWERS_DANGER.has(this.state.action.skill)) { this.alert = { kind, at: now }; this.alerted?.(); }
+  }
+
+  #recentlyFelt() {
+    const now = Date.now();
+    this.felt = this.felt.filter((f) => now - f.at < RECENT_MS);
+    return this.felt.map((f) => `${Math.round((now - f.at) / 1000)} s ago: ${f.text}`);
+  }
+
+  /**
+   * Waits for the running action. When danger or hurt comes meanwhile, the Planner is asked at once whether to carry
+   * on, while the action keeps going: standing still to think would be worse. If it chooses something else, the
+   * running action is stopped and the new one follows. A reflex that takes over ends the action by itself.
+   */
+  async #watch(running, action) {
+    let result = null; let failed = null;
+    const ended = running.then((r) => { result = r; }, (e) => { failed = e; });
+    while (!result && !failed) {
+      if (!this.alert) {
+        await Promise.race([ended, new Promise((r) => { this.alerted = r; })]);
+        this.alerted = null;
+        continue;
+      }
+      const hold = this.lastAlertAt + this.timing.alertGapMs - Date.now();
+      if (hold > 0) { await Promise.race([ended, sleep(hold)]); continue; }
+      this.alert = null;
+      if (this.reflex || !this.running || this.state.safe_since || this.queue.state === 'unavailable' || this.state.project?.state !== 'open') continue;
+      this.lastAlertAt = Date.now();
+      const project = this.state.project;
+      const ask = (async () => {
+        const p = await this.#perceive();
+        const c = await this.#choose(p, project, { ...action, seconds: Math.round((Date.now() - Date.parse(action.started_at)) / 1000) });
+        return c && { ...c, at: Date.now(), project: project.id, perception: p };
+      })().catch(() => null); // no answer: the action goes on
+      const c = await Promise.race([ask, ended.then(() => null)]);
+      if (!c || result || failed || this.reflex) continue;
+      this.next = c;
+      try { await this.body.stop(); } catch { /* it is over already */ }
+    }
+    if (failed) throw failed;
+    return result;
   }
 
   async #act(skill, args, chosenId, before) {
-    this.state.action = { id: chosenId, skill, args, started_at: new Date().toISOString() };
+    const action = { id: chosenId, skill, args, started_at: new Date().toISOString() };
+    this.state.action = action;
+    this.alert = null;
     this.#mode('acting');
     const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
     let result;
     const sent = skill === 'build' ? { ...args, _build_id: chosenId } : args;
-    try { result = await this.body.doSkill(skill, sent, timeout); }
+    try { result = await this.#watch(this.body.doSkill(skill, sent, timeout), action); }
     catch (e) {
       result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
     }
@@ -337,6 +424,7 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
     this.state.needs = computeNeeds(p, { lastSleptDay: this.lastSleptDay });
+    for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
     for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);
     return p;
   }
@@ -390,6 +478,15 @@ export function safeChore(p, home, { wentHome = false, lastLook = 0, now = Date.
   return null;
 }
 const FOODS = /^(apple|golden_apple|bread|cookie|melon_slice|sweet_berries|glow_berries|carrot|golden_carrot|baked_potato|beetroot|beetroot_soup|mushroom_stew|rabbit_stew|pumpkin_pie|dried_kelp|cooked_(beef|porkchop|chicken|mutton|rabbit|cod|salmon)|beef|porkchop|mutton|rabbit|cod|salmon|potato)$/;
+
+const sameArgs = (a, b) => { const s = (o) => JSON.stringify(Object.entries(o ?? {}).filter(([, v]) => v != null).sort()); return s(a) === s(b); };
+
+/** What the body felt, in words. */
+function feltText(kind, d = {}) {
+  if (kind === 'danger') return `a ${d.creature} came into sight, ${d.distance} blocks away, at ${d.x} ${d.y} ${d.z}`;
+  const who = d.by ? ` by a ${d.by}${d.from ? ` to the ${d.from}` : ''}` : '';
+  return `it lost ${d.amount} health${d.cause ? ` (${String(d.cause).replace(/_/g, ' ')})` : ''}${who}, ${d.health} left${d.in_water ? ', in water' : ''}${d.on_fire ? ', on fire' : ''}`;
+}
 
 /** A result without the long body log, for the event log and the prompts. */
 function compact(r) {
