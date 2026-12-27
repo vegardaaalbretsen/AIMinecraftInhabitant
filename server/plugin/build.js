@@ -26,9 +26,9 @@ export function ensurePlugin(server, life) {
   const out = path.join(HERE, 'build');
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  execFileSync(exe('javac'), ['--release', '21', '-nowarn', '-d', out, '-cp', libs.join(path.delimiter), ...sources.filter((s) => s.endsWith('.java'))], { stdio: 'pipe' });
+  execFileSync(exe('javac'), ['--release', '21', '-nowarn', '-d', out, '-cp', libs.join(path.delimiter), ...sources.filter((s) => s.endsWith('.java'))], { stdio: 'pipe', windowsHide: true });
   copyFileSync(path.join(HERE, 'plugin.yml'), path.join(out, 'plugin.yml'));
   mkdirSync(path.dirname(target), { recursive: true });
-  execFileSync(exe('jar'), ['--create', '--file', target, '-C', out, '.'], { stdio: 'pipe' });
+  execFileSync(exe('jar'), ['--create', '--file', target, '-C', out, '.'], { stdio: 'pipe', windowsHide: true });
   return 'built';
 }

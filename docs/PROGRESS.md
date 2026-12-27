@@ -5,6 +5,9 @@ Update this before you stop, so the next session can continue without asking.
 ## Now
 
 - Current prompt: 02b merged into main on 27 Dec. Next: 02c (fair mining and staying alive), on a new branch.
+- Control board (27 Dec, asked for by the human, branch `board`): `npm run board`, http://127.0.0.1:8080. Start and stop buttons, terminals and the mind window for every server and person.
+  - Checked in the real game on `test` with Probe, by clicking the page in a headless Chrome: start both (Probe in the world after 22 s), a server command, stop and start Probe, stop people and server (world saved, exit code 0). Server and Probe kept running when the board process was killed, and the new board found them.
+  - Not tried in the game: a life with a mind (Halvor, Toto) started from the board, and the low-memory question (unit test only).
 - Idea from the human for later (27 Dec): the character thinks "I want this kind of house" in its own words, and a design step turns that wish into a design (the build guide) that the builder follows. The builder is ready for it: a design is a description, and whatever is left open comes back as questions. The wish and every answer must come from the character (rules 1 and 4); the design step adds nothing of its own. Decide where it fits (with tastes in 03a/03b) before building it.
 - Fixed after the human's look on 27 Dec: the tower had no way between floors (now a ladder, and a question when a design with floors has none); the builder got stuck on the ladder (it now holds sneak there and breaks blocks within reach, 15 s at most); fences and walls now rise where the ground drops. Four sheep stayed in the test pen, but that ground drops only one block, so a steep slope is not tested yet.
 - Phase 02b, standing in the `skills` world (front faces south, the corner given is the front-left one):

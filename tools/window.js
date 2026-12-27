@@ -4,15 +4,13 @@
 import http from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig, lifeConfig } from '../config/load.js';
 
-const config = loadConfig();
-const life = lifeConfig(config, process.argv[2] || 'dev');
-const port = life.window_port ?? 8090;
-const readJson = (f) => { try { return JSON.parse(readFileSync(path.join(life.dataDir, f), 'utf8')); } catch { return null; } };
-
-function snapshot() {
+/** Everything the page shows about one life. The control board uses it too. */
+export function snapshot(life) {
+  const readJson = (f) => { try { return JSON.parse(readFileSync(path.join(life.dataDir, f), 'utf8')); } catch { return null; } };
   const mind = readJson('mind.json');
   const status = readJson('status.json');
   let events = []; let calls = [];
@@ -35,10 +33,10 @@ function snapshot() {
   return { life: life.name, mind, status, events, model_calls_last_hour: byRole, now: new Date().toISOString() };
 }
 
-const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mind window</title>
 <style>
-:root{--bg:#f6f5f1;--fg:#1d1d1b;--muted:#6b6a64;--card:#fff;--line:#e2e0d8;--accent:#2f6b4f;--warn:#a5532b}
+:root{color-scheme:light dark;--bg:#f6f5f1;--fg:#1d1d1b;--muted:#6b6a64;--card:#fff;--line:#e2e0d8;--accent:#2f6b4f;--warn:#a5532b}
 @media (prefers-color-scheme:dark){:root{--bg:#171715;--fg:#ecebe6;--muted:#9a988f;--card:#22221f;--line:#34332f;--accent:#7cc39c;--warn:#e39a6f}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px}
@@ -68,7 +66,7 @@ td.k{white-space:nowrap;font-weight:600} code{font-size:12px;word-break:break-wo
 const esc=(s)=>String(s??'').replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=(id)=>document.getElementById(id);
 async function tick(){
-  let s; try{ s=await (await fetch('/api/state')).json(); }catch{ $('sub').textContent='window server not answering'; return; }
+  let s; try{ s=await (await fetch('api/state')).json(); }catch{ $('sub').textContent='window server not answering'; return; }
   const m=s.mind||{}, st=s.status||{};
   $('title').textContent='Mind window: '+s.life;
   $('sub').innerHTML='mode <span class="pill">'+esc(m.mode||'no mind')+'</span> · body '+esc(st.state||'?')+(m.safe_since?' · <b class="bad">SAFE MODE since '+esc(m.safe_since)+'</b>':'')+' · updated '+esc(m.updated_at||'never');
@@ -86,8 +84,12 @@ async function tick(){
 tick(); setInterval(tick,3000);
 </script></body></html>`;
 
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const life = lifeConfig(loadConfig(), process.argv[2] || 'dev');
+const port = life.window_port ?? 8090;
 http.createServer((req, res) => {
-  if (req.url === '/api/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(snapshot())); return; }
+  if (req.url === '/api/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(snapshot(life))); return; }
   if (req.url === '/' || req.url === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(PAGE); return; }
   res.writeHead(404); res.end();
 }).listen(port, '127.0.0.1', () => console.log(`Mind window for "${life.name}": http://127.0.0.1:${port}/`));
+}
