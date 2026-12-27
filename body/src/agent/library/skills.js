@@ -5831,7 +5831,7 @@ function fleeSpot(bot, hostiles, keep, avoid) {
  * no creeper is near enough to come and blow the half built cell up, and either the bot has nothing to fight with
  * and an archer has a line to it or enemies are all about, or it is armed and badly hurt, or two archers are on it.
  */
-function shouldDigIn(bot, hostiles) {
+function shouldDigIn(bot, hostiles, ran_ms = 0) {
     const armed = hasMeleeWeapon(bot);
     const has_blocks = shelterItems(bot).reduce((sum, i) => sum + i.count, 0) >= 2;
     const can_bunker = !has_blocks && !armed && !hasBow(bot) && canDigBunker(bot);
@@ -5844,6 +5844,11 @@ function shouldDigIn(bot, hostiles) {
     // at critical HP under open arrow fire, only dig in if we can put up walls immediately without digging a pit first
     if (bot.health <= 6 && seen && !can_bunker && shelterItems(bot).reduce((sum, i) => sum + i.count, 0) < 9) return false;
     if (armed && bot.health <= 10 && hostiles.some(e => e.position.distanceTo(me) < 16)) return true;
+    // (inhabitant) with nothing to fight with, at night, running only leads from one to the next: once it has shaken
+    // off what was behind it, it goes to ground with what it carries
+    const t = bot.time?.timeOfDay ?? 0;
+    if (!armed && !hasBow(bot) && ran_ms > 4000 && ((t >= 12542 && t <= 23459) || bot.health <= 8)
+        && !hostiles.some(e => e.name === 'creeper' && e.position.distanceTo(me) < 14)) return true;
     if (!armed && !hasBow(bot)) return seen || hostiles.filter(e => e.position.distanceTo(me) < 20).length >= 3;
     return archers.length >= 2 && seen;
 }
@@ -5899,7 +5904,7 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
                 continue;
             }
             sheltered = false;
-            if (now - shelter_tried > 4000 && shouldDigIn(bot, hostilesNear(bot, 32))) {
+            if (now - shelter_tried > 4000 && shouldDigIn(bot, hostilesNear(bot, 32), now - start)) {
                 stop();
                 lowerShield();
                 await digIn(bot);

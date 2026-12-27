@@ -162,9 +162,9 @@ test('a craft that lacks ingredients stays blocked while only the view changes',
 
 test('the Planner keeps working while the Director thinks', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' });
-  const body = new FakeBody({ skills: { look_around: () => ({ ok: true }) } });
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
   let release; let directorCalls = 0;
-  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') });
   const call = queue.call.bind(queue);
   queue.call = async (role, req, o) => {
     if (role === 'director' && ++directorCalls === 2) await new Promise((r) => { release = r; }); // the daily review takes long
@@ -285,4 +285,42 @@ test('after a death the Planner knows the place, the cause and what was dropped,
   const again = new Mind({ log: w.log, queue: w.queue, body: new FakeBody().link, character, skills: SKILLS, timing: FAST });
   again.restore();
   assert.match(again.deaths.describe({ x: 0, y: 64, z: 0, dimension: 'overworld', mc_day: 1 })[0], /slain by Spider\. It dropped there: bread x3/);
+});
+
+test('a second look from the same place at the same things is blocked until something changes', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let looks = 0; let n = 0;
+  const body = new FakeBody({ skills: { look_around: () => { looks++; return { ok: true }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => { n++; return act('look_around'); } });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => n >= 4);
+  assert.equal(looks, 1); assert.equal(log.recent(50, 'action_blocked')[0].details.failed_because, 'nothing_new');
+  body.perception.blocks.new_block = { count: 1, nearest: { x: 1, y: 60, z: 1, distance: 3 } };
+  await until(() => looks === 2);
+  await mind.stop();
+});
+
+test('when nothing comes of a project the Director is told, with the facts, and decides', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let directed = 0; let n = 0;
+  const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
+  const queue = fakeQueue({ director: () => goalAnswer({ project: `p${++directed}`, keep_goal: directed > 1 }), planner: () => { n++; return act('eat'); } });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: { ...FAST, stallMs: 60 } }).start();
+  await until(() => directed >= 2);
+  await mind.stop();
+  const s = log.recent(50, 'project_stalled').at(-1);
+  assert.match(s.details.tries.join(), /eat/);
+  const asked = queue.calls.filter((c) => c.role === 'director')[1].req.messages[1].content;
+  assert.match(asked, /nothing has come of the project "p1"/);
+  assert.equal(log.recent(50, 'project_failed').length, 0, 'the code gives up nothing by itself');
+});
+
+test('while something comes of it, nobody is disturbed; and the thinking time comes from the configuration', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0;
+  const body = new FakeBody({ skills: { collect: (a, b) => { b.perception.inventory.other = ++n; return { ok: true }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('collect', { block: 'other' }) });
+  queue.config = { roles: { director: { reasoning_effort: 'low' } } };
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: { ...FAST, stallMs: 30 } }).start();
+  const t0 = Date.now(); await until(() => Date.now() - t0 > 200 && n > 5);
+  await mind.stop();
+  assert.equal(log.recent(50, 'project_stalled').length, 0);
+  assert.equal(queue.calls.find((c) => c.role === 'director').req.reasoning_effort, 'low');
 });

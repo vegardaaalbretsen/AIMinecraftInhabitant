@@ -1,7 +1,7 @@
 .env
 node_modules/
 worlds/
-data/
+/data/
 *.log
 server/runtime/
 server/plugin/build/

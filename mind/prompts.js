@@ -173,6 +173,7 @@ export function formatResult(r) {
 }
 
 export function formatBlocked(b) {
+  if (b.reason === 'nothing_new') return `- ${b.skill}: it has just looked from here, and nothing in sight has changed since`;
   if (b.by) return `- ${b.skill} ${JSON.stringify(b.args)}: cut off by the ${b.by} reflex; the danger is still near, so not again for a while, wherever it stands`;
   return `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`;
 }
