@@ -14,7 +14,7 @@
 //   columns:    [{x, z, near_y, mode, block, height?, props?, part}] work that follows the ground (paths, walls,
 //               fences, garden soil): mode 'replace_top' or 'on_ground'
 // questions is non-empty when the design does not fit (a door wider than its wall); then nothing else is set.
-import { checkDesign } from './design.js';
+import { checkDesign, tidyDesign } from './design.js';
 
 export const DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 const nameOf = (dx, dz) => Object.entries(DIRS).find(([, v]) => v[0] === dx && v[1] === dz)?.[0];
@@ -63,7 +63,8 @@ const dilate = (cells, n) => {
 };
 
 /** @returns {{blocks:any[], air:any[], foundation:any[], columns:any[], questions:string[], size?:any, materials?:Record<string,number>}} */
-export function compile(design, at, info = null) {
+export function compile(given, at, info = null) {
+  const design = tidyDesign(given);
   const questions = checkDesign(design, info ? (n) => info(n) !== null : () => true);
   if (questions.length) return { blocks: [], air: [], foundation: [], columns: [], questions };
   const fr = frame(at);
