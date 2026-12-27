@@ -25,6 +25,7 @@ import { PROSPECT_SKILLS } from './prospect.js';
 import { QUARRY_SKILLS } from './quarry.js';
 import { SEARCH_SKILLS } from './search.js';
 import { SHELTER_SKILLS } from './shelter.js';
+import { withStation } from './inside.js';
 import { keepDry, mineDry } from './dry.js';
 import { collectOre, isOreName, oreBlock } from './vein.js';
 
@@ -113,7 +114,10 @@ export const SKILLS = {
       if (!bot.recipesFor(id, null, 1, true).length) return [`ingredients for ${a.item}`];
       return has(bot, 'crafting_table') || near(bot, 'crafting_table', 16) ? [] : ['a crafting_table, carried or nearby'];
     },
-    run: (bot, a) => skills.craftRecipe(bot, a.item, a.count ?? 1),
+    run: (bot, a) => {
+      const work = () => skills.craftRecipe(bot, a.item, a.count ?? 1);
+      return bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work);
+    },
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
   },
   smelt: {
@@ -128,7 +132,7 @@ export const SKILLS = {
       if (!has(bot, 'furnace') && !near(bot, 'furnace', 16)) miss.push('a furnace, carried or nearby');
       return miss;
     },
-    run: (bot, a) => skills.smeltItem(bot, a.item, a.count ?? 1, near(bot, 'furnace', 16)),
+    run: (bot, a) => withStation(bot, 'furnace', () => skills.smeltItem(bot, a.item, a.count ?? 1, near(bot, 'furnace', 16))),
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) <= (before[a.item] ?? 0) - (a.count ?? 1),
   },
   place: {

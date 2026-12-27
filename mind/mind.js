@@ -18,7 +18,7 @@ import { Memory } from './memory.js';
 import { birthSeed, inWords, metIn } from './impressions.js';
 import { catchUp, metBefore } from './remember.js';
 import { NightShift } from './nightshift.js';
-import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, choiceMessages, planMessages, plannerMessages, parseAnswer } from './prompts.js';
+import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, MAX_THEN, choiceMessages, planMessages, plannerMessages, parseAnswer } from './prompts.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
@@ -42,7 +42,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
 export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
-    this.timing = { plannerGapMs: 2000, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
+    this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
     this.deaths = new Deaths();
@@ -56,6 +56,8 @@ export class Mind {
     this.alert = null;
     this.lastAlertAt = 0;
     this.next = null; // what the Planner chose instead, while the old action was still running
+    this.then = null; // {project, day, from, list}: what the Planner wants done after the action it chose, if that works out
+    this.seen = null; // {at, p}: the look taken after the last action, good for a moment
     /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
     this.reflex = null;
     this.lastReflex = null;
@@ -135,7 +137,7 @@ export class Mind {
     if (kind === 'danger' || kind === 'damaged') this.#feel(kind, details);
     if (kind === 'death') {
       this.deaths.died(details, where); this.own = null;
-      this.alert = null; this.next = null; this.felt = [];
+      this.alert = null; this.next = null; this.then = null; this.seen = null; this.felt = [];
       this.#wake(`${this.character.name} died${details?.message ? `: ${details.message}` : ''}`, this.#lastId('death'), true);
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
@@ -144,7 +146,7 @@ export class Mind {
       const loss = this.possessions.container({ mc_day: where?.mc_day ?? null, ...details });
       if (loss) { this.#record('loss_noticed', loss, this.#lastId('container_seen')); this.wakeup?.(); }
     } else if (kind === 'reflex_started') {
-      this.reflex = { name: details?.reflex ?? null, since: Date.now() };
+      this.reflex = { name: details?.reflex ?? null, since: Date.now() }; this.then = null; this.seen = null;
     } else if (kind === 'reflex_finished') {
       this.reflex = null;
       this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
@@ -503,7 +505,8 @@ export class Mind {
       if (Date.now() - n.at < 10_000 && this.state.project?.id === n.project) { await this.#act(n.skill, n.args, n.id, n.perception); return; }
     }
     this.#mode('planner_thinking');
-    const p = await this.#perceive();
+    const p = this.seen && Date.now() - this.seen.at < 1000 ? this.seen.p : await this.#perceive();
+    this.seen = null;
     const project = this.state.project;
 
     const done = evaluateFinish(project.finish, p, this.#known());
@@ -516,13 +519,36 @@ export class Mind {
       return;
     }
 
-    const c = await this.#choose(p, project);
+    const c = this.#following(p, project) ?? await this.#choose(p, project);
     if (c && this.reflex) {
       // the body began to save itself while this was being chosen: the choice is about a moment that has passed
       this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `the ${this.reflex.name} reflex has the body` }, c.id);
       return;
     }
     if (c) await this.#act(c.skill, c.args, c.id, p);
+  }
+
+  /** The next action of those the Planner listed after its last choice, logged, or null when it has to be asked. */
+  #following(p, project) {
+    const t = this.then;
+    if (!t?.list.length || t.project !== project.id || t.day !== p.is_day || !this.state.last_result?.ok || this.wakeDirector?.urgent) { this.then = null; return null; }
+    const a = t.list.shift();
+    const block = this.norepeat.blocked(a.skill, a.args, p);
+    if (block) { this.then = null; return null; }
+    return { id: this.#record('action_chosen', { skill: a.skill, args: a.args, why: 'it was to follow the action before', follows: t.from }, this.state.step.id), ...a };
+  }
+
+  /** The actions of an answer's `then` that can be read; from the first that cannot, nothing follows. */
+  #listed(a) {
+    const out = [];
+    for (const t of Array.isArray(a.then) ? a.then.slice(0, MAX_THEN) : []) {
+      let args; try { args = JSON.parse(t.args_json || '{}'); } catch { break; }
+      if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t.skill)) break;
+      for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
+      if (t.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
+      out.push({ skill: t.skill, args });
+    }
+    return out;
   }
 
   /**
@@ -580,12 +606,14 @@ export class Mind {
       this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
       return null;
     }
+    this.then = { project: project.id, day: p.is_day, from: chosenId, list: this.#listed(a) };
     return { id: chosenId, skill: a.skill, args };
   }
 
   // ---------------------------------------------------------------- danger while acting
 
   #feel(kind, details) {
+    this.then = null; // the moment it was chosen for has passed
     const now = Date.now();
     this.felt.push({ at: now, text: feltText(kind, details) });
     if (this.felt.length > 12) this.felt.shift();
@@ -666,7 +694,7 @@ export class Mind {
       this.#record('home_set', { ...result.details.bed, why: 'it slept in this bed' }, resultId);
     }
     let after = before;
-    try { after = await this.#perceive(); } catch { /* the body may be gone */ }
+    try { after = await this.#perceive(); this.seen = { at: Date.now(), p: after }; } catch { /* the body may be gone */ }
     this.norepeat.record(skill, args, result, before, after);
     this.#progress(skill, result, after);
     this.#save();

@@ -1,11 +1,12 @@
 // What the character can perceive right now: only what a player standing in its place could see or feel.
 import { whereIs } from './interface.js';
+import Vec3 from 'vec3';
 import { canSeeEntity } from './known.js';
+import { scan } from './scan.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
 const WOOL = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
 
-const AIR = new Set(['air', 'cave_air', 'void_air']);
 export const SEE_BLOCKS = 24;   // blocks: how far it looks for block types
 export const SEE_ENTITIES = 32; // blocks: how far it notices creatures and players
 export const SEE_READ = 16;    // blocks: how far it can read a sign
@@ -18,29 +19,16 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
   const me = bot.entity;
   const head = me.position.offset(0, me.eyeHeight ?? 1.62, 0);
 
-  // Block types around it. findBlocks only returns blocks it can see or has seen (known.js).
-  const blocks = {};
-  const found = !scanBlocks ? [] : bot.findBlocks({ matching: (b) => !!b && !AIR.has(b.name), maxDistance: SEE_BLOCKS, count: 6000 });
-  const signs = [];
-  for (const p of found) {
-    const b = bot.blockAt(p, false);
-    if (!b) continue;
-    const d = Math.round(p.distanceTo(me.position) * 10) / 10;
-    if (isSign(b) && d <= SEE_READ) signs.push({ x: p.x, y: p.y, z: p.z, distance: d, lines: signLines(b) });
-    const e = blocks[b.name] ?? (blocks[b.name] = { count: 0, nearest: null });
+  // Block types around it, and further away one of each kind that is not close by: a tree line, a cliff, a lake.
+  // Only blocks it can see or has seen (known.js).
+  const { near, far } = scanBlocks ? scan(bot, { near: SEE_BLOCKS, far: SEE_FAR, ground: GROUND, seenAt: bot.inhabitant.seenAt, known: bot.inhabitant.known }) : { near: [], far: {} };
+  const blocks = {}; const signs = [];
+  for (const { name, distance, ...at } of near) {
+    const d = Math.round(distance * 10) / 10;
+    if (d <= SEE_READ && /sign$/.test(name)) { const b = bot.blockAt(new Vec3(at.x, at.y, at.z)); if (isSign(b)) signs.push({ ...at, distance: d, lines: signLines(b) }); }
+    const e = blocks[name] ?? (blocks[name] = { count: 0, nearest: null });
     e.count++;
-    if (!e.nearest || d < e.nearest.distance) e.nearest = { x: p.x, y: p.y, z: p.z, distance: d };
-  }
-
-  // Further away, one of each kind it can see that is not close by: a tree line, a cliff, a lake.
-  const far = {};
-  if (scanBlocks) {
-    const farFound = bot.findBlocks({ matching: (b) => !!b && !AIR.has(b.name) && !GROUND.has(b.name) && !blocks[b.name], maxDistance: SEE_FAR, count: 400 });
-    for (const p of farFound) {
-      const b = bot.blockAt(p, false);
-      if (!b || far[b.name]) continue;
-      far[b.name] = { x: p.x, y: p.y, z: p.z, distance: Math.round(p.distanceTo(me.position)) };
-    }
+    if (!e.nearest || d < e.nearest.distance) e.nearest = { ...at, distance: d };
   }
 
   // Creatures, players and dropped items in its line of sight.

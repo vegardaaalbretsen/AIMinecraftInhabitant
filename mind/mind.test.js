@@ -514,3 +514,19 @@ test('mending the same building over and over is not progress: the Director is t
   const mind = start({ log, queue, body, timing: { ...FAST, stallMs: 60 } });
   await until(() => kinds(log).includes('project_stalled')); await mind.stop();
 });
+
+test('actions listed to follow run without asking again, and are dropped when one fails or danger turns up', async () => {
+  const run = async (skills, list) => {
+    const log = new EventLog(':memory:', { lifeId: 't' }); let asked = 0; const body = new FakeBody({ skills });
+    const then = list.map((s) => ({ skill: s, args_json: '{}' }));
+    const queue = fakeQueue({ director: () => goalAnswer(), planner: () => (++asked === 1 ? { ...act('eat'), then } : act('look_around')) });
+    const mind = start({ log, queue, body }); await until(() => log.recent(99, 'action_chosen').some((e) => e.details.skill === 'look_around')); await mind.stop();
+    const t = traceActions(log); assert.equal(t.untraced.length, 0);
+    return log.recent(99, 'action_chosen').map((e) => `${e.details.skill}${e.details.follows ? '+' : ''}`).join(' ').split(' look_around')[0];
+  };
+  const ok = () => ({ ok: true });
+  assert.equal(await run({ eat: ok, sleep: ok, collect: ok, look_around: ok }, ['sleep', 'collect']), 'eat sleep+ collect+');
+  assert.equal(await run({ eat: ok, sleep: () => ({ ok: false, reason: 'not_found' }), look_around: ok }, ['sleep', 'collect']), 'eat sleep+');
+  assert.equal(await run({ eat: (a, b) => { b.event('danger', { creature: 'x', distance: 5 }); return { ok: true }; }, look_around: ok }, ['sleep']), 'eat');
+  assert.equal(await run({ eat: ok, look_around: ok }, ['nonsense', 'sleep']), 'eat');
+});
