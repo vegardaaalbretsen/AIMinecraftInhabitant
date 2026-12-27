@@ -153,3 +153,16 @@ Add one entry per session: date, what changed, evidence, open problems.
 So there is no sign yet that tastes or sheets cause these choices. Six of the eight were `goal_kept`, and most of the rest came right after a death: what it was doing decides those. The numbers do not show whether a free choice, with no goal running, would differ. The invented situations of `choose-test` suggest it, but nobody has counted that by the rule.
 
 **Not done in phase 03:** 24 hours of running; 30 questions and a week of diary read by the human; five goals picked by the human; 30 judgements checked by hand; a clear replay result, or a changed Director input and a new run.
+
+## A life that adds up, live since 20:48 (27 December 2026)
+
+Built: places of its own, the cost of a death, one goal per want, four memories for the Planner, and knowing when what it dropped is gone (`DECISIONS.md`). Seen in the first 7 minutes: Toto learned that the pile he had been going back to was empty, closed that goal, took up the brush again, and had new copper ingots 100 s later. Halvor went on searching for food; the new facts have not visibly changed what he does. Too early to say whether deaths fall.
+
+### The biggest gaps, from the whole day's log (611 minutes, both lives)
+
+1. **Standing still between actions.** 42% and 47% of the time was spent in actions. By day, about 188 of 340 minutes were idle. From a result to the next choice takes 7 to 8 s (median), of which the model takes 2 to 3; 2 s are a fixed pause, and the rest is not measured apart (looking, the database).
+2. **Nights.** About 250 of 611 minutes were night, mostly waited out (waiting and closing in: 119 and 134 minutes). Nobody has a bed, and a bed would not skip the night either (sleeping percentage 101).
+3. **Food.** In a day Halvor ate 12 rotten flesh and a spider eye, Toto 6 rotten flesh and 2 chickens. Health only comes back at 18 food, so they start most days hurt.
+4. **Nothing piles up.** Halvor carried 67 things on the morning of day 31 and 6 on day 37. 17 and 9 deaths by the log's death messages, no armour, and nothing in chests that he remembered.
+5. **Restarts.** 14 in the day, all for updates.
+6. **Not shown:** that tastes or sheets cause choices (the replay test).
