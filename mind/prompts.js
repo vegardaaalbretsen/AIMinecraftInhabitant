@@ -74,7 +74,8 @@ Answer in this order:
 - reason and goal: the one that pulls at ${s.name} most, and why. Say what in ${s.name} makes it want this, and use only what is told below: never claim a liking, a memory or an event that is not there.
 - gives_up: what ${s.name} is willing to give up for it, such as time, belongings, safety or another goal. lasts: one of ${LASTS.join(', ')}.
 - keep_goal, goal_id, old_goal, old_goal_why: when ${s.name} goes on with the goal being worked on, keep_goal is true, that goal is repeated, and the other three are null. To turn to another open goal, set keep_goal to false and goal_id to its number, and repeat that goal. For a new goal, set keep_goal to false and goal_id to null. When keep_goal is false and there was a goal being worked on, old_goal says what becomes of it: later (it stays open), finished or dropped, and old_goal_why says why. finished is only for a goal whose plan has every part done.
-- other_goals closes open goals that are not being worked on. wants adds goals ${s.name} has now but does not begin yet. Both may be [].
+- What has to be done first because something happened, and is only for the sake of an open goal, is not a goal of its own: ${s.name} goes on with that goal, and the plan, which is made next, begins with it.
+- other_goals closes open goals that are not being worked on: those ${s.name} no longer wants, and those that say the same as another. wants adds goals ${s.name} has now but does not begin yet. Both may be [].
 - willing, from 0 to 1: how willing ${s.name} is right now to do a small favour for somebody who asks, and in willing_why, why.
 
 Answer with JSON only.`;
@@ -95,7 +96,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-
+${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -119,7 +120,7 @@ export function planMessages(s) {
 
 The plan is everything that has to be done between how things stand now and the goal, in the order it has to be done. Think it through from the end: what must be there when the goal is reached, what that takes and how much of it, what has to be made or fetched first, and what ${s.name} already has or has already done. Count what the work really takes, all of it, not only its beginning. A plan may take many days. It is kept through nights, deaths and restarts, and ${s.name} carries on where it stopped.
 
-Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a single action: somebody else works out the actions. Say in the part how much and where. Leave out what is done already. Each part has one finish test that the game can show, and that holds only when all of that part is done:
+Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a single action: somebody else works out the actions. Say in the part how much and where. Leave out what is done already. When something has happened that must be dealt with before the work can go on, the plan begins with that, and the rest of the work follows. Each part has one finish test that the game can show, and that holds only when all of that part is done:
 ${finishVocabulary()}
 Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
@@ -153,7 +154,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-
+${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -188,7 +189,7 @@ ${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose bui
 # What lies in chests, as it last saw them
 ${s.stores}
 
-# Its mood
+${s.memories?.length ? `# What ${s.name} remembers that has to do with this\n${s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n')}\n\n` : ''}# Its mood
 ${formatMood(s.mood)}
 ${s.tastes?.length ? `\n# How ${s.name} feels about what is here\n${s.tastes.map((t) => `- ${t.text}`).join('\n')}\n` : ''}
 # Project: the part being worked on
@@ -204,7 +205,7 @@ ${formatPerception(s.perception, s.home)}
 
 ${s.during ? `# Running now\n${s.during.skill} ${JSON.stringify(s.during.args)}, for ${s.during.seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
 ${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
-
+${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 

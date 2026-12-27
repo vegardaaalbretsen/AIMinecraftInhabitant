@@ -74,3 +74,14 @@ Ask the human when a phase needs one of these. Do not choose silently.
 | What temperament does each character start with? | 01 | None. Copy `characters/TEMPLATE.md` |
 | Which language does it speak? | 04 | The one the player writes in |
 | What does death mean to it? | 01 | It respawns, remembers it and avoids the place for a while |
+
+## A life that adds up (27 December 2026)
+
+The human saw nothing continuous in the lives and proposed a home. The logs agreed: 14 and 8 deaths in 37 days, no bed ever, 123 of 517 and 41 of 321 dropped things recovered, and goals about dropped things in place of the goals held longest.
+
+"Make a home" is not written anywhere (rule 1). Instead the character is told facts it could know:
+
+- **Places of its own** (`mind/own.js`): where it has put things that stay, what is there, and what it left in chests, read from the log.
+- **What a death would cost:** what it would drop, where it would wake, and what came of going back before.
+- **Goals:** what is done only for the sake of an open goal goes into that goal's plan. The same want in other words is the same goal (code compares the words). Each goal says since when it has not been worked on.
+- **The Planner gets four memories** that fit the part being worked on and the place.

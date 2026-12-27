@@ -154,11 +154,13 @@ export class Memory {
 
   /** Episodes ranked by how recent, important, relevant and near they are. @param {{text?:string, embedding?:number[]|null, where?:object|null, n?:number}} q */
   recall({ text = '', embedding = null, where = null, n = 8 }) {
+    this.vectors ??= new Map(); // an episode is never changed, so its embedding is read once
     const now = where?.mc_day != null ? where.mc_day * DAY + (where.mc_time ?? 0) : null;
     return this.db.prepare('SELECT * FROM episodes').all().map((r) => {
       const age = now == null || r.mc_day == null ? 0 : Math.max(0, now - (r.mc_day * DAY + (r.mc_time ?? 0))) / DAY;
       const recent = 0.9 ** age;
-      const e = embedding && r.embedding ? JSON.parse(r.embedding) : null;
+      let e = null;
+      if (embedding && r.embedding) { e = this.vectors.get(r.id); if (!e) this.vectors.set(r.id, e = Float32Array.from(JSON.parse(r.embedding))); }
       const relevant = e && e.length === embedding.length ? Math.max(0, cosine(embedding, e)) : overlap(text, r.text);
       const far = where?.x != null && r.x != null && where.dimension === r.dimension ? Math.hypot(where.x - r.x, where.y - r.y, where.z - r.z) : Infinity;
       const near = Math.exp(-far / 32);

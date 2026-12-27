@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventLog } from './log.js';
+import { ownPlaces, describeOwn, describeStakes, losses, wokeAt } from './own.js';
+import { sameGoal, describeGoals, goalsFrom } from './goals.js';
+
+const at = (mc_day, x, z, y = 64) => ({ mc_day, mc_time: 1000, dimension: 'overworld', x, y, z });
+function life() {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  const did = (where, skill, args, more = {}) => log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill, args, gained: {}, lost: {}, ...more }, where });
+  return { log, did, event: (kind, where, details = {}) => log.append({ source: 'body', kind, details, where }) };
+}
+
+test('its places are where things of its own stand, and a chest it filled long ago is not forgotten', () => {
+  const { log, did, event } = life();
+  did(at(1, 0, 0), 'place', { block: 'chest', x: 1, y: 64, z: 0 }); did(at(1, 0, 0), 'place', { block: 'furnace', x: 3, y: 64, z: 0 });
+  did(at(2, 0, 0), 'store', { item: 'coal' }, { lost: { coal: 9 } }); did(at(2, 0, 0), 'take', { item: 'coal' }, { gained: { coal: 2 } });
+  for (let i = 0; i < 9; i++) event('block_placed', at(5, 300, 0), { x: 300 + i, y: 64, z: 0, block: 'stone' });
+  for (let i = 0; i < 9; i++) did(at(6, 900, 0), 'place', { block: 'dirt', x: 900 + i, y: 64, z: 0 }); // only closed itself in
+  did(at(6, 600, 0), 'place', { block: 'crafting_table', x: 600, y: 64, z: 0 }); did(at(6, 600, 0), 'dig', { x: 600, y: 64, z: 0 });
+  const p = ownPlaces(log);
+  assert.deepEqual(p.map((x) => [x.x, x.last]), [[304, 5], [2, 2]]);
+  assert.match(describeOwn(p, at(6, 0, 0)), /at 1 64 0 it left 7 coal/);
+  assert.doesNotMatch(describeOwn(p, at(6, 0, 0), new Set(['1,64,0'])), /it left/);
+});
+
+test('a death is told with what it costs and what came of going back', () => {
+  const { log, did, event } = life();
+  event('death', at(1, 100, 0), { message: 'x' }); event('death', at(1, 100, 0), { carried: { coal: 5, stick: 5 } }); event('respawned', at(1, 100, 0));
+  event('spawned', at(1, 2, 1)); event('death_place_visited', at(1, 100, 0), { x: 100, y: 64, z: 0 }); did(at(1, 100, 0), 'pick_up', { item: 'coal' }, { gained: { coal: 5 } });
+  event('death', at(2, 50, 0), { carried: { coal: 5 } });
+  assert.deepEqual(losses(log).map((l) => [l.back, l.regained]), [[true, 5], [false, 0]]);
+  assert.deepEqual(wokeAt(log).x, 2);
+  const s = describeStakes({ p: { where: at(2, 40, 0), inventory: { coal: 3 } }, bed: null, places: [], lost: losses(log), woke: wokeAt(log) });
+  assert.match(s, /drop the 3 things.*never slept in a bed.*near 2 64 1, 38 blocks.*died 2 times.*5 of 15 things/s);
+});
+
+test('a goal left lying says since when', () => {
+  const set = (id, mc_day, details) => ({ id, kind: 'goal_set', mc_day, details: { goal: `g${id}`, reason: 'r', lasts: 'days', ...details } });
+  const g = goalsFrom([set(1, 3, {}), set(2, 5, { not_yet: true }), set(3, 0, {}), { id: 4, kind: 'goal_resumed', mc_day: 7, details: { goal_id: 1 } }]);
+  const t = describeGoals(g.open, g.current, () => null);
+  assert.match(t, /goal 1 \(BEING[^-]*since day 3; it/); assert.match(t, /goal 2[^-]*never worked on/); assert.match(t, /goal 3[^-]*since day 5; not worked on since day 7/);
+});
+
+test('the same want in other words is one goal', () => {
+  const open = [{ id: 1, goal: 'Go back to 241 69 50 and pick up what was dropped, all of it', reason: 'r' }, { id: 2, goal: 'A brush of my own', reason: 'r' }];
+  assert.equal(sameGoal('Go back to 241 69 50 and pick up everything that was dropped', open)?.id, 1);
+  assert.equal(sameGoal('Something else entirely', open), null);
+  assert.match(describeGoals([...open, { id: 3, goal: 'Go to 241 69 50 and pick up what was dropped', reason: 'r' }], null, () => null), /goal 3[^]*nearly the same as goal 1/);
+});

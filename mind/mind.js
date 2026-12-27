@@ -5,7 +5,8 @@
 // Safe-mode actions hang from safe_mode_entered instead, because no model chose them.
 import { writeFileSync, renameSync } from 'node:fs';
 import { allNeeds, mood } from './feelings.js';
-import { GOAL_EVENTS, goalsFrom, describeGoals } from './goals.js';
+import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
+import { ownPlaces, describeOwn, describeStakes, losses, wokeAt } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -133,7 +134,7 @@ export class Mind {
   onBodyEvent(kind, details, where) {
     if (kind === 'danger' || kind === 'damaged') this.#feel(kind, details);
     if (kind === 'death') {
-      this.deaths.died(details, where);
+      this.deaths.died(details, where); this.own = null;
       this.alert = null; this.next = null; this.felt = [];
       this.#wake(`${this.character.name} died${details?.message ? `: ${details.message}` : ''}`, this.#lastId('death'), true);
     } else if (kind === 'slept') {
@@ -206,7 +207,7 @@ export class Mind {
       name: this.character.name, sheet: this.character.sheet, trigger: trigger.why, ...await this.#inside(p, trigger.why),
       goal: this.state.goal, goals: describeGoals(this.state.goals.slice(-12), this.state.goal, (id) => this.#planOf(id)),
       ...this.#planInWords(p), needs: this.state.needs, mood: this.state.mood, perception: p, home: this.state.home,
-      deaths: this.deaths.describe(p.where),
+      deaths: this.deaths.describe(p.where), ...this.#standing(p, true),
       recent: this.log.recent(120).filter((e) => !NOT_TOLD.has(e.kind)).slice(-30).map(({ mc_day, mc_time, kind, details }) => ({ mc_day, mc_time, kind, details })),
     };
     this.#record('choice_input', input, wokeId);
@@ -215,6 +216,10 @@ export class Mind {
     if (!choice) { await sleep(this.timing.retryMs); again(); return; }
     // The goal and its reason are in the log before anything is planned for it. The body goes on with what it was
     // doing until the plan is there.
+    if (!choice.keep_goal && choice.goal_id == null) { // the same want in other words is not a second goal
+      const twin = sameGoal(choice.goal, this.state.goals);
+      if (twin && twin.id === this.state.goal?.id) choice.keep_goal = true; else if (twin) choice.goal_id = twin.id;
+    }
     const base = this.#target(choice);
     const { goal, parent } = this.#settleGoals(choice, wokeId);
     this.#save();
@@ -324,17 +329,19 @@ export class Mind {
       this.state.goals.push(goal);
       return goal;
     };
+    const today = this.state.perception?.where?.mc_day ?? null;
     let parent; let goal = this.state.goal; const working = this.state.goal; const considered = a.considered ?? [];
     if (a.keep_goal && goal) parent = this.#record('goal_kept', { goal_id: goal.id, reason: a.reason.trim(), considered }, wokeId);
     else {
       const old = this.state.goal; const back = this.#other(a.goal_id);
+      if (old) old.left_day = today;
       if (old && (a.old_goal === 'finished' || a.old_goal === 'dropped')) close(old, a.old_goal, a.old_goal_why);
       const before = old ? { before: { goal_id: old.id, now: a.old_goal ?? 'later', why: a.old_goal_why ?? null } } : {};
       if (back) { parent = this.#record('goal_resumed', { goal_id: back.id, goal: back.goal, reason: a.reason.trim(), considered, ...before }, wokeId); goal = back; }
       else { goal = open(a, { considered, ...before }); parent = goal.id; }
     }
     for (const o of a.other_goals ?? []) { const g = this.#other(o.goal_id); if (g && g !== goal && g !== working) close(g, o.now, o.why); }
-    for (const w of a.wants ?? []) if (w?.goal?.trim() && w.reason?.trim()) open(w, { not_yet: true });
+    for (const w of a.wants ?? []) if (w?.goal?.trim() && w.reason?.trim() && !sameGoal(w.goal, this.state.goals)) open(w, { not_yet: true });
     if (Number.isFinite(a.willing)) {
       const willing = Math.min(1, Math.max(0, a.willing));
       if (this.state.willing?.willing !== willing) this.#record('willingness_set', { willing, why: String(a.willing_why ?? '').trim() }, wokeId);
@@ -356,6 +363,23 @@ export class Mind {
       memories: this.memory.recall({ text, embedding, where: p.where, n: 8 }).map((e) => ({ mc_day: e.mc_day, text: e.text })),
       diary: diary ? `Day ${diary.mc_day}: ${JSON.parse(diary.lines).map((l) => l.text).join(' ')}` : null,
     };
+  }
+
+  /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
+  #standing(p, fresh = false) {
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log) };
+    const { places, lost, woke } = this.own;
+    return { own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
+  }
+
+  /** The few memories that fit the part being worked on and the place it is at, for the Planner. */
+  async #remembered(p, project) {
+    if (!this.memory) return [];
+    if (this.about?.id !== project.id) {
+      this.about = { id: project.id, text: project.project, embedding: null };
+      this.about.embedding = (await this.night.embed([project.project]))?.[0] ?? null;
+    }
+    return this.memory.recall({ text: this.about.text, embedding: this.about.embedding, where: p.where, n: 4 }).map((e) => ({ mc_day: e.mc_day, text: e.text }));
   }
 
   /** The Director's design with its place, ready for the body, or null. Throws when the design is not JSON. */
@@ -512,7 +536,7 @@ export class Mind {
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,

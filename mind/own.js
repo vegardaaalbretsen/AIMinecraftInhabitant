@@ -1,0 +1,96 @@
+// What is its own in the world, and what a death costs it: both read from the event log, so they outlive everything.
+// These are facts for the Director and the Planner. Whether a place is home, and whether to have one, is not said here.
+const NEAR = 24;      // blocks: what was put within this distance belongs to one place
+const LEAST = 4;      // marks: less than this is a stop on the way, not a place
+const FURNITURE = /chest$|barrel$|furnace$|smoker$|crafting_table$|_door$|_bed$|anvil$|campfire$|_sign$|lightning_rod$|_table$/;
+const PLUG = /^(dirt|grass_block)$/; // what it closes itself in with for a night
+const sum = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
+const list = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v} ${k}`).join(', ');
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The places where it has put things that stay, most of its work first. @param {any} log */
+export function ownPlaces(log) {
+  const spots = new Map(); // "x,y,z" -> {x, y, z, block, day, built}
+  const put = (d, block, day, built) => { if (d?.x != null && block) spots.set(`${d.x},${d.y},${d.z}`, { x: d.x, y: d.y, z: d.z, block, day, built }); };
+  const stores = new Map(); // chests it put things into, before chests were remembered on their own
+  const rows = log.db.prepare(`SELECT id, mc_day, x, y, z, kind, details FROM events WHERE kind = 'block_placed' OR kind = 'home_set'
+    OR (kind = 'action_result' AND json_extract(details, '$.ok') = 1 AND json_extract(details, '$.skill') IN ('place', 'dig', 'store', 'take')) ORDER BY id`).all();
+  let day = 0;
+  for (const r of rows) {
+    const d = JSON.parse(r.details); day = Math.max(day, r.mc_day ?? 0); // a clock set back does not make it younger
+    if (r.kind === 'block_placed') put(d, d.block, day, true);
+    else if (r.kind === 'home_set') put(d, 'bed', day, false);
+    else if (d.skill === 'place') { if (!PLUG.test(d.args?.block ?? '')) put(d.args, d.args?.block, day, false); }
+    else if (d.skill === 'dig') spots.delete(`${d.args?.x},${d.args?.y},${d.args?.z}`);
+    else {
+      const chest = [...spots.values()].filter((s) => /chest$|barrel$/.test(s.block) && r.x != null && flat(s, r) <= 6).sort((a, b) => flat(a, r) - flat(b, r))[0];
+      if (!chest) continue;
+      const k = `${chest.x},${chest.y},${chest.z}`; const c = stores.get(k) ?? stores.set(k, {}).get(k); const it = d.args?.item;
+      const n = d.skill === 'store' ? (d.lost?.[it] ?? 0) : -(d.gained?.[it] ?? 0);
+      c[it] = Math.max(0, (c[it] ?? 0) + n); if (!c[it]) delete c[it];
+      chest.day = day;
+    }
+  }
+  const places = [];
+  for (const s of spots.values()) {
+    const weight = s.block === 'bed' ? 20 : FURNITURE.test(s.block) ? 3 : 1;
+    const near = places.find((p) => flat(p, s) <= NEAR);
+    const p = near ?? { x: s.x, y: s.y, z: s.z, weight: 0, blocks: 0, things: {}, stored: [], first: s.day, last: s.day };
+    if (!near) places.push(p);
+    p.x += (s.x - p.x) * weight / (p.weight + weight); p.y += (s.y - p.y) * weight / (p.weight + weight); p.z += (s.z - p.z) * weight / (p.weight + weight);
+    p.weight += weight; p.first = Math.min(p.first, s.day); p.last = Math.max(p.last, s.day);
+    if (FURNITURE.test(s.block) || s.block === 'bed') p.things[s.block] = (p.things[s.block] ?? 0) + 1; else p.blocks++;
+    const c = stores.get(`${s.x},${s.y},${s.z}`); if (c && Object.keys(c).length) p.stored.push({ x: s.x, y: s.y, z: s.z, contents: c });
+  }
+  return places.filter((p) => p.weight >= LEAST).sort((a, b) => b.weight - a.weight).map((p) => ({ ...p, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) }));
+}
+
+/** @param {object[]} places @param {any} where @param {Set<string>} opened chests ("x,y,z") told of elsewhere, from what it saw in them */
+export function describeOwn(places, where, opened = new Set()) {
+  if (!places.length) return 'It has put nothing anywhere yet that stays.';
+  return places.slice(0, 4).map((p, i) => {
+    const far = where?.x == null ? '' : `, ${Math.round(flat(p, where))} blocks from here`;
+    const put = [p.blocks && `${p.blocks} blocks`, list(p.things)].filter(Boolean).join(', ');
+    const kept = p.stored.filter((c) => !opened.has(`${c.x},${c.y},${c.z}`)).map((c) => ` In the chest at ${c.x} ${c.y} ${c.z} it left ${list(c.contents)}, by its own count; it has not looked since.`).join('');
+    return `- around ${p.x} ${p.y} ${p.z}${far}: it has put ${put} there${p.first === p.last ? `, on day ${p.first}` : `, from day ${p.first} to day ${p.last}`}${i === 0 && places.length > 1 ? '; more of its work stands here than anywhere else' : ''}.${kept}`;
+  }).join('\n');
+}
+
+/** Every death with things on it, and what came of them. */
+export function losses(log) {
+  const rows = log.db.prepare(`SELECT id, x, y, z, real_time, kind, details FROM events WHERE kind IN ('death', 'death_place_visited')
+    OR (kind = 'action_result' AND json_extract(details, '$.gained') IS NOT NULL) ORDER BY id`).all().map((r) => ({ ...r, details: JSON.parse(r.details) }));
+  const out = [];
+  for (const [i, r] of rows.entries()) {
+    if (r.kind !== 'death' || !r.details.carried) continue;
+    const l = { dropped: r.details.carried, back: false, regained: 0 }; out.push(l);
+    let left = 0; // actions after it came back that may pick things up
+    for (const e of rows.slice(i + 1)) {
+      if (e.kind === 'death' && e.details.carried) break;
+      if (e.kind === 'death_place_visited' && e.details.x === Math.round(r.x) && e.details.y === Math.round(r.y) && e.details.z === Math.round(r.z)) { l.back = true; left = 8; }
+      else if (left > 0 && e.kind === 'action_result') { left--; for (const [k, n] of Object.entries(e.details.gained)) if (l.dropped[k]) l.regained += Math.min(n, l.dropped[k]); }
+    }
+    l.regained = Math.min(l.regained, sum(l.dropped));
+  }
+  return out;
+}
+
+/** Where it woke after its last death, or null: the first place the log shows it at that is not where it died. */
+export function wokeAt(log) {
+  const r = log.db.prepare("SELECT id FROM events WHERE kind = 'respawned' ORDER BY id DESC LIMIT 1").get(); if (!r) return null;
+  const died = log.db.prepare("SELECT x, z FROM events WHERE kind = 'death' AND id < ? AND x IS NOT NULL ORDER BY id DESC LIMIT 1").get(r.id);
+  return log.db.prepare('SELECT x, y, z FROM events WHERE id > ? AND x IS NOT NULL ORDER BY id LIMIT 40').all(r.id).find((e) => !died || flat(e, died) > 8) ?? null;
+}
+
+/** What it stands to lose, in words. @param {{p:any, bed:any, places:object[], lost:object[], woke:any}} o */
+export function describeStakes({ p, bed, places, lost: all, woke }) {
+  const w = p?.where; const n = sum(p?.inventory); const kinds = Object.keys(p?.inventory ?? {}).length; const main = places[0];
+  const wake = bed ?? woke; const from = (a) => (w?.x == null ? '' : `, ${Math.round(flat(a, w))} blocks from here${main ? ` and ${Math.round(flat(a, main))} blocks from the place where most of its work stands` : ''}`);
+  const with_ = all.filter((l) => sum(l.dropped));
+  return [
+    `If it died now it would drop ${n ? `the ${n} things of ${kinds} kinds it carries` : 'nothing, for it carries nothing'}.`,
+    bed ? `It would wake at its bed at ${bed.x} ${bed.y} ${bed.z}${from(bed)}, as long as the bed stands.`
+      : `It has never slept in a bed, so it would wake where everybody starts${wake ? `: last time near ${Math.round(wake.x)} ${Math.round(wake.y)} ${Math.round(wake.z)}${from(wake)}` : ''}. Sleeping in a bed makes that the place.`,
+    with_.length ? `It has died ${all.length} times. ${with_.length} times it dropped things: ${with_.filter((l) => l.back).length} times it got back to the spot, ${with_.filter((l) => l.regained).length} times it got something back, ${sum(with_.map((l) => l.regained))} of ${sum(with_.map((l) => sum(l.dropped)))} things in all.` : (all.length ? `It has died ${all.length} times.` : ''),
+  ].filter(Boolean).join(' ');
+}
