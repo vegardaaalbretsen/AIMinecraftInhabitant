@@ -15,7 +15,7 @@ export const near = (bot, names, range) => {
   return pos.length ? bot.blockAt(pos[0]) : null;
 };
 export const hostilesSeen = (bot, range) => perceive(bot, isHostile, { blocks: false }).entities.filter((e) => e.hostile && e.distance <= range);
-export const isNight = (bot) => { const t = bot.time?.timeOfDay ?? 0; return (t >= NIGHT_FROM && t <= NIGHT_TO) || bot.thunderState > 0; };
+export const isNight = (bot) => { const t = bot.time?.timeOfDay ?? 0; return (t >= NIGHT_FROM && t <= NIGHT_TO) || (!!bot.isRaining && bot.thunderState > 0); }; // thunder counts only in rain: the game also sends it on clear days
 export const item = (name) => mc.getItemId(name) != null;
 export const block = (name) => mc.getBlockId(name) != null;
 
