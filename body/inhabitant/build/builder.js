@@ -104,7 +104,10 @@ export function survey(bot, a) {
   const wet = flat.filter(([x, z]) => [a.y, a.y + 1].some((y) => /water|lava/.test(bot.blockAt(new Vec3(x, y, z))?.name ?? ''))).length;
   let fill = 0; // the ground under and round the floor, where it falls away
   for (const f of plan.foundation) for (let y = f.top; y > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, y, f.z))); y--) fill++;
-  return { questions: [], loaded: true, total, right, fill, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  // high work needs something to stand on, which `build` asks for: better known before the walk to the site
+  const design = new Set(plan.blocks.map((b) => b.block));
+  const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
+  return { questions: [], loaded: true, total, right, fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 

@@ -18,13 +18,14 @@ const say = console.log; console.log = () => {};
 const t0 = Date.now(); const line = (s) => say(`${String(Math.round((Date.now() - t0) / 1000)).padStart(5)} s  ${s}`);
 const emit = (kind, details = {}) => { try { log.append({ source: 'body', kind, details, where: whereIs(bot) }); } catch { log.append({ source: 'body', kind, details }); } link.receive({ type: 'event', kind, details, where: whereIs(bot) }); if (/death|error/.test(kind)) line(`${kind} ${JSON.stringify(details).slice(0, 300)}`); };
 const body = await startBody({ host: '127.0.0.1', port: life.port, name: NAME, version: c.server.minecraft_version, emit, onBot: (b) => { bot = b; } }); bot = body.bot;
-await rcon.command(`spreadplayers ${X} ${Z} 0 30 false ${NAME}`); await wait(4000);
-const p = bot.entity.position.floored(); line(await rcon.command(`spawnpoint ${NAME} ${p.x} ${p.y} ${p.z}`)); await rcon.command(`clear ${NAME}`); line(`starts at ${p} with ${JSON.stringify(body.perceive().biome)}`);
+const resume = log.recent(1, 'plan_set').length > 0; // an old log: the same life goes on where it stopped
+if (!resume) await rcon.command(`spreadplayers ${X} ${Z} 0 30 false ${NAME}`); await wait(4000);
+const p = bot.entity.position.floored(); if (!resume) line(await rcon.command(`spawnpoint ${NAME} ${p.x} ${p.y} ${p.z}`)); if (!resume) await rcon.command(`clear ${NAME}`); line(`${resume ? 'goes on' : 'starts'} at ${p} with ${JSON.stringify(body.perceive().biome)}`);
 const answer = { do_skill: (a) => body.runner.run(a.skill, a.args ?? {}), stop: () => body.runner.stop(), perceive: () => body.perceive(), skills: () => body.skills(), survey: (a) => body.survey(a), unknown_names: (a) => body.unknownNames(a) };
 link.attach((m) => { const s = structuredClone(m); Promise.resolve().then(() => answer[s.name](s.args)).then((value) => link.receive({ type: 'reply', id: s.id, ok: true, value }), (e) => link.receive({ type: 'reply', id: s.id, ok: false, error: String(e?.stack ?? e) })); });
 const queue = new ModelQueue({ config: c, transport: new IdunTransport({ baseUrl: c.idun.base_url, apiKey: process.env[c.idun.key_env] }), log });
 const mind = new Mind({ log, queue, body: link, character: { name: NAME, sheet } }).start();
-let last = 0; let done = false;
+let last = log.recent(1)[0]?.id ?? 0; let done = false;
 const SHOW = { plan_set: (d) => `PLAN${d.design ? ` ${JSON.stringify(d.design)}` : ''}\n${d.parts.map((x, i) => `          ${i + 1}. ${x.what} ${JSON.stringify(x.finish)}`).join('\n')}`, plan_kept: (d) => `plan kept, again ${JSON.stringify(d.do_again)}`, plan_part_done: (d) => `already done: part ${d.part + 1}, ${d.evidence}`,
   project_set: (d) => `PART ${d.part + 1}: ${d.project}`, project_finished: (d) => `DONE part ${d.part + 1}: ${d.evidence}`, project_failed: (d) => `FAILED ${d.why}`, project_stalled: (d) => `STALLED ${d.minutes} min`, model_answer_invalid: (d) => `unusable (${d.role}): ${String(d.problem).slice(0, 300)}`, mind_error: (d) => `ERROR ${d.message?.slice(0, 400)}`,
   action_result: (d) => `  ${d.skill} ${d.skill === 'build' ? JSON.stringify({ placed: d.details?.placed, out_of: d.details?.out_of, wrong: d.details?.wrong }) : JSON.stringify(d.args)} ${d.ok ? 'ok' : `${d.reason} ${(d.missing ?? []).join(', ').slice(0, 160)}`} ${JSON.stringify(d.gained ?? {})} ${Math.round(d.ms / 1000)} s` };
