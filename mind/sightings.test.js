@@ -12,5 +12,6 @@ test('it remembers where it saw animals, notes each place once a day, and forget
   assert.match(s.describe({}), /bb: none on the way from 0 -5 to 90 -4, on day 2/);
   const again = new Sightings(); again.restore([...log, { kind: 'action_result', mc_day: 2, details: look }]);
   assert.equal(again.describe({ x: 0, z: 0 }), s.describe({ x: 0, z: 0 }));
+  const old = new Sightings(); old.restore([{ kind: 'choice_input', mc_day: 3, details: { perception: at(7) } }]); assert.match(old.describe({}), /aa: at 7 64 0 on day 3/);
   assert.equal(new Sightings().describe({}), null);
 });
