@@ -27,9 +27,12 @@ export const DAY_SCHEMA = obj({
 });
 export const CHAPTER_SCHEMA = obj({ lines: list(obj({ text: { type: 'string' }, days: { type: 'array', items: { type: 'integer' } } })) });
 
+/** What an action was asked for is not what came of it: with something gained, the number asked for goes. */
+const outcome = (d) => (d?.args?.count != null && Object.keys(d.gained ?? {}).length ? { ...d, args: { ...d.args, count: undefined } } : d);
+
 /** One event as a line the model reads and a person can check. */
 export function eventLine(e) {
-  const d = { ...e.details };
+  const d = { ...outcome(e.details) };
   if (typeof d.message === 'string') d.message = d.message.replace(/\s+/g, ' ').slice(-160);
   for (const k of ['ms', 'near', 'felt', 'details', 'finish', 'goal_id', 'missing']) delete d[k];
   for (const k of ['gained', 'lost']) if (d[k] && !Object.keys(d[k]).length) delete d[k];
@@ -52,7 +55,7 @@ export function checkLine({ text, event_ids: ids }, shown) {
   // numbers must come from those events: a count or a place is never made up or rounded
   const numbers = new Set();
   for (const e of events) {
-    for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, e.details]).matchAll(/-?\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0])) || 0); }
+    for (const m of JSON.stringify([e.mc_day, e.mc_time, e.x, e.y, e.z, outcome(e.details)]).matchAll(/-?\d+(\.\d+)?/g)) { numbers.add(Number(m[0])); numbers.add(Math.round(Number(m[0])) || 0); }
   }
   numbers.add(events.length);
   // adding up is no invention: what the named events gave or cost in all, thing by thing

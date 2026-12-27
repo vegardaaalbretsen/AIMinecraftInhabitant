@@ -91,3 +91,9 @@ test('ids repeated in the text are taken out, and an honest sum holds', () => {
   assert.match(checkLine({ text: '13 raw copper.', event_ids: [0] }, shown), /number 13/);
   assert.match(checkLine({ text: '14 raw copper.', event_ids: [0, 1] }, shown), /number 14/);
 });
+
+test('what was asked for is no evidence, what came of it is', () => {
+  const shown = new Map([[1, { id: 1, kind: 'action_result', mc_day: 5, details: { ok: true, skill: 'craft', args: { item: 'spruce_planks', count: 9 }, gained: { spruce_planks: 36 } } }]]);
+  assert.equal(checkLine({ text: 'I made 36 planks.', event_ids: [1] }, shown), null);
+  assert.match(checkLine({ text: 'I made 9 planks.', event_ids: [1] }, shown), /number 9/);
+});

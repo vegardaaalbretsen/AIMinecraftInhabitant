@@ -46,7 +46,7 @@ export async function answer({ memory, queue, character, question, where = null 
 
 # The question\n${question}` }] });
   const a = parseAnswer(res.text);
-  a.answer = withoutIds(a.answer, a.event_ids);
+  a.answer = withoutIds(a.answer, a.event_ids).replace(/"\s*}\s*$/, ''); // it sometimes closes its answer twice
   if (!a.remembers) return { remembers: false, answer: a.answer, event_ids: [] };
   const offered = new Set([...m.events.map((e) => e.id), ...m.facts.map((f) => f.event_id), ...m.episodes.flatMap((e) => e.event_ids), ...m.diary.flatMap((l) => l.event_ids)]);
   const problem = checkLine({ text: a.answer, event_ids: a.event_ids }, new Map([...offered].map((id) => [id, memory.log.get(id)])));
