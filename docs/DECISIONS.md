@@ -50,6 +50,11 @@ Newest first. Write one line on what was decided, one on why, and who decided.
 | 27 Dec 2026 | After five minutes without anything new carried, reached or made, the Director is woken with the facts | The code tells, the Director decides. It never gives a project up by itself |
 | 27 Dec 2026 | An action chosen while a reflex took the body is dropped, and the Planner looks again afterwards | It was about a moment that had passed; 8 of the 9 such choices since 02c were to flee, while already fleeing |
 | 27 Dec 2026 | Longer escapes, digging in at night and paths round creepers are not merged (branch `escape_try`) | Side by side on the same platform (`tools/escape-test.js`) both versions died in 1 of 12 rounds, and the new one lost more health |
+| 27 Dec 2026 | A plan stands between the goal and the project: goal -> plan -> project (one part of it) -> step -> action. The Director writes it, code ticks off its parts against the game and goes on to the next in the Director's order. It outlives deaths and restarts | The human saw a house that was not one block high. A project was "small enough for one Minecraft day" and no test could show more than one block, so "a roof" was finished with one dirt block |
+| 27 Dec 2026 | A design belongs to the Director's plan, is measured on its site before the plan is settled, and counts as built only when every block stands. The Planner says only when to build | The Planner wrote designs from memory and failed 25 times. The count (what it takes, what is owned, what is in the way) is what a builder finds by pacing out the site. How a design is written is told only to who has begun one, so it suggests nothing |
+| 27 Dec 2026 | What it put in chests counts as owned, as it last saw it; a chest that is gone counts for nothing | The human's example: 300 cobblestone in a chest, then off for wood |
+| 27 Dec 2026 | `build` begins with part of the materials and goes on later; `quarry` gets stone from inside the ground | Placed blocks survive a death, carried ones do not. 101 cobblestone took about 100 s, against about 8 min with `collect`, which also led into lava |
+| 27 Dec 2026 | The Director keeps `reasoning_effort: low` for plans too | `medium` took 5 to 7 minutes on two real situations, and one never ended; `low` took 10 to 150 s with sound plans |
 
 ## Open
 

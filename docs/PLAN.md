@@ -231,9 +231,10 @@ It can hold several goals at once: one it returns to for weeks, some it finishes
 This is how the hierarchy breaks a goal down. The content is an example:
 
 1. **Goal:** own a diamond pickaxe with a name. The Director decides this.
-2. **Project:** get ready for a trip deep underground. The Director picks this too.
-3. **Step:** have enough food and torches. The Planner works this out.
-4. **Action:** walk to the chest and take the torches. The skill runner does this.
+2. **Plan:** everything the goal takes, in order, each part with a test the game can answer. The Director writes it. It may last many days, and it outlives deaths and restarts.
+3. **Project:** get ready for a trip deep underground. This is the part of the plan that is open now.
+4. **Step:** have enough food and torches. The Planner works this out.
+5. **Action:** walk to the chest and take the torches. The skill runner does this.
 
 ### What moves it from day to day
 

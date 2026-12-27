@@ -1,0 +1,87 @@
+// The plan: what has to be done to reach the goal, and how much of it is done. It sits between the goal and the
+// project: goal -> plan -> project (the part being worked on) -> step -> action.
+//
+// Only the Director writes or changes it (rule 3). Code keeps the list, checks each part against the game, and moves
+// on to the next open part in the Director's own order. A plan outlives nights, deaths and restarts: it is an event,
+// and what is done is read back from the events that followed it.
+import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+
+export const MAX_PARTS = 12;
+
+/** Returns what is wrong with a plan's parts, or null. @param {any} parts @param {boolean} hasDesign */
+export function checkParts(parts, hasDesign) {
+  if (!Array.isArray(parts) || !parts.length) return 'the plan has no parts';
+  if (parts.length > MAX_PARTS) return `the plan has ${parts.length} parts; at most ${MAX_PARTS}, so make each a larger piece of work`;
+  for (const [i, p] of parts.entries()) {
+    if (!p?.what?.trim()) return `part ${i + 1} does not say what is to be done`;
+    const bad = checkFinish(p.finish);
+    if (bad) return `part ${i + 1}: ${bad}`;
+    if (p.finish.kind === 'built' && !hasDesign) return `part ${i + 1} ends when the design is built, but there is no design; describe it in design`;
+  }
+  if (!hasDesign && parts.some((p) => p.finish.kind === 'materials_ready')) return 'a part ends when the materials for the design are ready, but there is no design';
+  if (hasDesign && !parts.some((p) => p.finish.kind === 'built')) return 'there is a design, but no part of the plan ends with it built';
+  return null;
+}
+
+export const cleanParts = (parts) => parts.map((p) => ({ what: p.what.trim(), finish: cleanFinish(p.finish) }));
+
+/** The first part that is not done, or -1. */
+export const nextOpen = (plan) => plan?.parts.findIndex((p) => !p.done) ?? -1;
+
+/**
+ * Puts a plan together again from the log: its event, and the events since that finished or reopened a part.
+ * @param {{id:number, details:any}} set @param {{kind:string, details:any}[]} later oldest first
+ */
+export function planFrom(set, later = []) {
+  const d = set.details;
+  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
+  for (const e of later) {
+    if (e.details?.plan_id !== plan.id) continue;
+    if (e.kind === 'project_finished' || e.kind === 'plan_part_done') { if (plan.parts[e.details.part]) plan.parts[e.details.part].done = { evidence: e.details.evidence }; }
+    if (e.kind === 'plan_kept') for (const i of e.details.do_again ?? []) if (plan.parts[i]) plan.parts[i].done = null;
+  }
+  return plan;
+}
+
+/** The plan as its owner reads it: each part, whether it is done, and how it stands now. */
+export function describePlan(plan, current, p, known) {
+  if (!plan) return 'No plan yet.';
+  const lines = plan.parts.map((part, i) => {
+    const now = evaluateFinish(part.finish, p, known).evidence;
+    const state = part.done ? `DONE (${part.done.evidence})${/item$/.test(part.finish.kind) ? `; now it ${now}` : ''}` : i === current ? `WORKING ON IT: ${now}` : `to do: ${now}`;
+    return `${i + 1}. ${part.what}\n   ${state}`;
+  });
+  return lines.join('\n');
+}
+
+const list = (o) => Object.entries(o ?? {}).map(([k, v]) => `${v} ${k}`).join(', ');
+
+/** A design held against its site, in words, with what is owned beside what it takes. */
+export function describeSurvey(s, owned) {
+  if (!s) return 'It has not been measured yet.';
+  if (s.questions?.length) return `It leaves open: ${s.questions.join(' ')}`;
+  if (!s.loaded) return 'The place is too far away to measure from here.';
+  if (s.built) return `All ${s.total} blocks of it stand. It is built.`;
+  const needs = Object.entries(s.needs).map(([k, n]) => {
+    const o = owned(k);
+    return `${n} ${k} (has ${o.carried + o.stored}${o.stored ? `, ${o.stored} of them in chests` : ''}${o.carried + o.stored < n ? `, ${n - o.carried - o.stored} short` : ''})`;
+  });
+  return [
+    `${s.right} of its ${s.total} blocks stand${s.right ? ` (${Object.entries(s.parts).map(([k, v]) => `${k} ${v.done}/${v.of}`).join(', ')})` : ''}.`,
+    `It still takes: ${needs.join(', ') || 'nothing more'}.`,
+    s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
+    s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
+    s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
+    s.ground && s.floor_y != null && !s.right ? `The ground there is at y ${s.ground[0] === s.ground[1] ? s.ground[0] : `${s.ground[0]} to ${s.ground[1]}`}; its floor would be at y ${s.floor_y}.` : '',
+    s.no_ground ? `Under ${s.no_ground} of its columns there is no ground close by.` : '',
+    s.wet ? `${s.wet} of its columns are under water.` : '',
+  ].filter(Boolean).join(' ');
+}
+
+/** What it has put away and seen in chests, as it last saw them. */
+export function describeStores(chests, where) {
+  const full = chests.filter((c) => Object.keys(c.contents ?? {}).length);
+  if (!full.length) return 'Nothing in any chest it has opened.';
+  const d = (c) => (where?.x == null ? Infinity : Math.hypot(c.x - where.x, c.y - where.y, c.z - where.z));
+  return full.sort((a, b) => d(a) - d(b)).slice(0, 10).map((c) => `- ${c.block} at ${c.x} ${c.y} ${c.z}${Number.isFinite(d(c)) ? `, ${Math.round(d(c))} blocks away` : ''}${c.mc_day != null ? `, last seen on day ${c.mc_day}` : ''}${c.mine ? '' : ' (it has put nothing in this one itself)'}: ${list(c.contents)}`).join('\n');
+}

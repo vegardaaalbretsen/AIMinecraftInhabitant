@@ -24,6 +24,7 @@ export const KINDS = new Set([
   'mind_restored', 'mind_error', 'model_answer_invalid',
   'director_woke', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed', 'project_stalled',
   'action_kept', 'death_place_visited',
+  'plan_set', 'plan_kept', 'plan_part_done',
   'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set',
   'safe_mode_entered', 'safe_mode_left',
   // models

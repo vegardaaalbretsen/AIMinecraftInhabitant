@@ -4,6 +4,12 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- Plan layer (27 Dec, asked for by the human, branch `fix_stuck`): goal -> plan -> project -> step -> action. See `docs/DECISIONS.md`.
+  - In the game, test person Planter (`tools/plan-test.js`, real models, `dev` world): from bare hands to a whole 5x5 cobblestone hut, 97 of 97 blocks, about 20 min of play. **Not one unbroken run**: it was stopped twice (once for low memory, once by the test's own time limit) and carried on from its log, and it died once to a skeleton. Two earlier tries did not finish (the best had 70 of 97 blocks). So: shown once, not shown to be reliable.
+  - `quarry`: about 101 cobblestone in 98 to 130 s at four sites, unhurt. It refuses where it finds no firm, dry ground near.
+  - Known weak spots: nights at a building site. Skeletons break off `build`, the reflex walls it in with dirt, and it has no armour or shield. The build itself took 69 s once nothing disturbed it.
+  - Not seen yet: a plan of a real life (Halvor, Toto) carried through, and materials fetched from a chest for a build.
+- `/time set` resets the day count, which tiredness, deaths and chests are dated by. It happened in `dev` on 27 Dec at 17:50 (day 28 to day 0) and was put back with `/time add`. Use `/time add` to skip a night. Events logged in between say day 0.
 - Current prompt: 02c (fair mining and staying alive), merged into main on 27 Dec at the human's request, before its long measurements. Next: 03a.
 - Phase 02c, "Done when":
   - Ore hidden beside its tunnels: **passed**. Last run on the final code: 90 hidden ores, 0 known through stone, an unseen diamond refused, all 6 ores it passed noticed, a straight tunnel. That run listed 40 blocks as outside the tunnel because the test expected the old height; the test is corrected since, and not run again.

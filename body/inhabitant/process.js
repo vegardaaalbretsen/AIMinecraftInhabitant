@@ -18,6 +18,8 @@ async function handle(m) {
     case 'do_skill': reply(m.id, true, await body.runner.run(m.args?.skill, m.args?.args ?? {})); break;
     case 'stop': await body.runner.stop(); reply(m.id, true, null); break;
     case 'perceive': reply(m.id, true, body.perceive()); break;
+    case 'unknown_names': reply(m.id, true, body.unknownNames(m.args ?? {})); break;
+    case 'survey': reply(m.id, true, body.survey(m.args ?? {})); break;
     case 'skills': reply(m.id, true, body.skills()); break;
     default: reply(m.id, false, `Unknown request ${m.name}`);
   }
