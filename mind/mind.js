@@ -186,6 +186,8 @@ export class Mind {
       try {
         const a = parseAnswer(res.text);
         problem = checkFinish(a.finish) ?? (!a.goal?.trim() || !a.reason?.trim() || !a.project?.trim() ? 'goal, reason and project must not be empty' : null);
+        // a test that holds before the work begins shows nothing; asked twice, its answer stands, so it is never left without a project
+        if (!problem && attempt === 1 && evaluateFinish(cleanFinish(a.finish), await this.#perceive(), { sleptSinceStart: false }).done) problem = 'the finish test is already met now, before the work has begun, so it cannot show when the project is finished';
         if (!problem) answer = a;
       } catch (e) { problem = `it was not JSON (${e.message})`; }
       if (problem) this.#record('model_answer_invalid', { role: 'director', problem }, wokeId);

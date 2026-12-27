@@ -229,6 +229,7 @@ export const SKILLS = {
     needs: (bot) => (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length ? ['no hostile creature close by'] : []),
     run: async (bot, a) => {
       waited = false;
+      bot.modes.pause('unstuck'); // standing still is the point: it walked him out of his closed hole at night, to a zombie
       const until = Date.now() + Math.min(60, Math.max(1, a.seconds)) * 1000; const health = bot.health; const t0 = Date.now();
       let ended = 'the time was up';
       while (Date.now() < until && !bot.interrupt_code) {
