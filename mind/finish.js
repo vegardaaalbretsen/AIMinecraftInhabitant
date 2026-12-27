@@ -5,6 +5,7 @@
 export const FINISH_KINDS = {
   has_item: { args: { item: 'string', count: 'number' }, says: 'it carries at least <count> of <item>' },
   owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together' },
+  materials_ready: { args: {}, says: 'it has, carried and in its chests together, everything the design still takes; what stands already counts (only with a design)' },
   built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
   block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'one single <block> is in sight within <radius> blocks of x y z. It shows one block and nothing more, so it cannot show that a larger work is done' },
@@ -54,6 +55,11 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
     case 'owns_item': {
       const o = owned?.(f.item) ?? { carried: p.inventory?.[f.item] ?? 0, stored: 0 };
       return { done: o.carried + o.stored >= f.count, evidence: `has ${o.carried + o.stored} of ${f.count} ${f.item} (carries ${o.carried}, ${o.stored} in chests)` };
+    }
+    case 'materials_ready': {
+      if (!survey?.loaded) return { done: false, evidence: 'the design has not been measured from here' };
+      const lacks = Object.entries(survey.needs).map(([k, n]) => { const o = owned?.(k) ?? { carried: 0, stored: 0 }; return [k, n - o.carried - o.stored]; }).filter(([, n]) => n > 0);
+      return { done: !lacks.length, evidence: lacks.length ? `still lacks ${lacks.map(([k, n]) => `${n} ${k}`).join(', ')}` : 'has everything the design still takes' };
     }
     case 'built': {
       if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };

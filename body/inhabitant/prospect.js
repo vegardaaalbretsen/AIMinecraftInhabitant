@@ -16,8 +16,8 @@ const AIR = new Set(['air', 'cave_air', 'void_air']);
 const ROCK = /stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|_ore$|obsidian|magma|amethyst|netherrack|basalt|blackstone|sculk/;
 /** What a hill is made of: rock, and the soil on top of it. Not trees, snow layers, or anything built. */
 const GROUND = /^(stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|grass_block|mud|sand|red_sand|sandstone|red_sandstone|terracotta|\w+_terracotta|snow_block|netherrack|basalt|blackstone|\w+_ore)$/;
-const PLUG = ['cobblestone', 'cobbled_deepslate', 'dirt', 'stone', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack'];
-const DIRS = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
+export const PLUG = ['cobblestone', 'cobbled_deepslate', 'dirt', 'stone', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack'];
+export const DIRS = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const TORCH_EVERY = 8;
 const LOOK = 40; // blocks
 
@@ -31,10 +31,10 @@ export const ORE_HEIGHTS = 'Heights (y) where ore lies in the overworld, which g
   + 'In the nether: ancient debris 8 to 119, most around 16; gold and quartz 10 to 117, the same all the way.';
 
 const isOre = (b) => !!b && (/_ore$/.test(b.name) || b.name === 'ancient_debris');
-const nameAt = (bot, p) => bot.blockAt(p, false)?.name ?? null;
-const solid = (bot, p) => bot.blockAt(p, false)?.boundingBox === 'block';
+export const nameAt = (bot, p) => bot.blockAt(p, false)?.name ?? null;
+export const solid = (bot, p) => bot.blockAt(p, false)?.boundingBox === 'block';
 const open = (bot, p) => { const b = bot.blockAt(p, false); return !!b && b.boundingBox === 'empty' && !/water|lava|fire/.test(b.name); };
-const spot = (bot) => bot.entity.position.offset(0, 0.01, 0).floored();
+export const spot = (bot) => bot.entity.position.offset(0, 0.01, 0).floored();
 const key = (p) => `${p.x},${p.y},${p.z}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,7 +56,7 @@ export function turnBackReason(s) {
 }
 
 /** Places it could stand, found by looking around: where a look ends, step back to the last open spot over solid ground. */
-function lookForGround(bot, rays = 260) {
+export function lookForGround(bot, rays = 260) {
   const head = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
   const found = new Map();
   for (let i = 0; i < rays; i++) {
@@ -80,7 +80,7 @@ function lookForGround(bot, rays = 260) {
 }
 
 /** Whether a spot lies inside the ground: rock overhead within a dozen blocks. */
-function underRock(bot, p) {
+export function underRock(bot, p) {
   for (let dy = 2; dy <= 12; dy++) {
     const b = bot.blockAt(p.offset(0, dy, 0), false);
     if (b?.boundingBox === 'block') return ROCK.test(b.name) && !/leaves|log|planks/.test(b.name);
@@ -118,7 +118,7 @@ export function ownDigging(bot, p, r = 2) {
 /** Trouble that is a reason to walk back out. Anything else ends the trip where it stands, and the next one goes on from there. */
 export const mustGoBack = (why) => ['hurt', 'hungry, with nothing to eat', 'its pockets are full', 'no pickaxe left'].includes(why);
 
-async function torch(bot, trip) {
+export async function torch(bot, trip) {
   const p = spot(bot);
   if (trip.torches.some((t) => t.distanceTo(p) < TORCH_EVERY) || !inv(bot).torch) return;
   if (!underRock(bot, p)) return;
@@ -127,7 +127,7 @@ async function torch(bot, trip) {
 }
 
 /** Breaks the block at p, and whatever falls into its place. False when it could not. */
-async function clear(bot, p) {
+export async function clear(bot, p) {
   for (let i = 0; i < 8 && !bot.interrupt_code; i++) {
     const b = bot.blockAt(p, false);
     if (!b || AIR.has(b.name) || b.boundingBox === 'empty') return !!b && !/water|lava/.test(b.name);
@@ -139,7 +139,7 @@ async function clear(bot, p) {
 }
 
 /** Closes openings to water or lava it can see next to a spot it just opened. False when it cannot. */
-async function plugLeaks(bot, cells) {
+export async function plugLeaks(bot, cells) {
   for (const c of cells) for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
     const p = c.offset(dx, dy, dz);
     const b = bot.blockAt(p, false);
@@ -157,7 +157,7 @@ export function onGround(bot, p = spot(bot)) {
 }
 
 /** Gets down to ground it can see, to start digging there. */
-async function toGround(bot) {
+export async function toGround(bot) {
   for (let tries = 0; tries < 4 && !bot.interrupt_code; tries++) {
     if (dryGround(bot, spot(bot))) return true;
     const me = spot(bot);
@@ -171,7 +171,7 @@ async function toGround(bot) {
 }
 
 /** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level. Returns false when it has to stop, 'open' when the ground ends in open air. */
-async function step(bot, d, dy) {
+export async function step(bot, d, dy) {
   const me = spot(bot);
   const feet = me.offset(d[0], dy, d[1]);
   const cells = dy < 0 ? [feet.offset(0, 2, 0), feet.offset(0, 1, 0), feet] : [feet.offset(0, 1, 0), feet];

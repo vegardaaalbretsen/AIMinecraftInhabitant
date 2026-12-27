@@ -68,7 +68,7 @@ Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a sin
 ${finishVocabulary()}
 Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
-When the plan puts something up in the world, larger than a block or two, describe it in design: design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. A plan has one design at most; without one, set design to null.
+When the plan puts something up in the world, larger than a block or two, describe it in design: design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
 
 How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots.
 
@@ -125,7 +125,7 @@ Reason: ${s.goal.reason}
 
 # The plan
 ${s.plan}
-${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose build with the arguments {}: the design and its place are filled in. It clears, places what is carried, and stops when something runs out.\n` : ''}
+${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose build with the arguments {}: the design and its place are filled in. It clears, places what is carried, and stops when something runs out; what is placed cannot be lost any more, what is carried can.\n` : ''}
 # What lies in chests, as it last saw them
 ${s.stores}
 

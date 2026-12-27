@@ -98,7 +98,9 @@ export function survey(bot, a) {
   const flat = [...new Set(plan.blocks.map((b) => `${b.x},${b.z}`))].map((k) => k.split(',').map(Number));
   const ground = flat.map(([x, z]) => groundAt(bot, x, z, a.y)).filter((y) => y != null);
   const wet = flat.filter(([x, z]) => [a.y, a.y + 1].some((y) => /water|lava/.test(bot.blockAt(new Vec3(x, y, z))?.name ?? ''))).length;
-  return { questions: [], loaded: true, total, right, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  let fill = 0; // the ground under and round the floor, where it falls away
+  for (const f of plan.foundation) for (let y = f.top; y > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, y, f.z))); y--) fill++;
+  return { questions: [], loaded: true, total, right, fill, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 

@@ -18,6 +18,7 @@ export function checkParts(parts, hasDesign) {
     if (bad) return `part ${i + 1}: ${bad}`;
     if (p.finish.kind === 'built' && !hasDesign) return `part ${i + 1} ends when the design is built, but there is no design; describe it in design`;
   }
+  if (!hasDesign && parts.some((p) => p.finish.kind === 'materials_ready')) return 'a part ends when the materials for the design are ready, but there is no design';
   if (hasDesign && !parts.some((p) => p.finish.kind === 'built')) return 'there is a design, but no part of the plan ends with it built';
   return null;
 }
@@ -68,6 +69,7 @@ export function describeSurvey(s, owned) {
   return [
     `${s.right} of its ${s.total} blocks stand${s.right ? ` (${Object.entries(s.parts).map(([k, v]) => `${k} ${v.done}/${v.of}`).join(', ')})` : ''}.`,
     `It still takes: ${needs.join(', ') || 'nothing more'}.`,
+    s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
     s.ground && s.floor_y != null && !s.right ? `The ground there is at y ${s.ground[0] === s.ground[1] ? s.ground[0] : `${s.ground[0]} to ${s.ground[1]}`}; its floor would be at y ${s.floor_y}.` : '',
     s.no_ground ? `Under ${s.no_ground} of its columns there is no ground close by.` : '',
