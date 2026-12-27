@@ -6,9 +6,9 @@
 import { writeFileSync, renameSync } from 'node:fs';
 import { allNeeds, mood } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
-import { ownPlaces, describeOwn, describeStakes, losses, wokeAt } from './own.js';
+import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
-import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeSurvey, describeStores } from './plan.js';
+import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
@@ -33,7 +33,7 @@ const NOT_TOLD = new Set(['heartbeat', 'block_placed', 'choice_input', 'first_im
 const STRONG = 0.5; // a first impression this strong is a discovery
 const DISCOVERY_GAP_MS = 300_000;
 const RESTING = new Set(['shelter', 'wait']);
-const DARK = 12600; const MORNING = 23900; // ticks: when it is dark enough for hostile creatures, and light again
+const DARK = 12600; const EVENING = 11800; const MORNING = 23900; // ticks: dark enough for hostile creatures, a minute before that, and light again
 const ANSWERS_DANGER = new Set(['defend', 'flee']);
 
 /**
@@ -163,12 +163,11 @@ export class Mind {
     if (day == null) return;
     if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
     this.lastDay = day;
-    const t = h.where.mc_time; const a = this.state.action;
-    // What it works on may need daylight, and only the Director can turn to something else: asked once a night, when
-    // dark falls or when it closes itself in until morning.
-    if (t != null && t < MORNING && this.nightTold !== day && (t >= DARK || (a?.skill === 'shelter' && a.args?.until_light))) {
+    const t = h.where.mc_time; // What it works on may need daylight, and only the Director can turn to something else: asked once a night, shortly
+    // before dark, so that the work for the night is there when the night is.
+    if (t != null && t < MORNING && this.nightTold !== day && t >= EVENING) {
       this.nightTold = day;
-      if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come, and it has closed itself in until morning'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
+      if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
     if (this.night && this.running && this.queue.state !== 'unavailable') this.night.tick(h.where);
@@ -206,14 +205,14 @@ export class Mind {
   #startDirector() {
     const trigger = this.wakeDirector;
     if (!trigger || this.directing || !(trigger.urgent || Date.now() - this.lastDirectorAt >= this.timing.directorGapMs || this.state.project?.state !== 'open')) return;
-    const before = this.state.project?.id;
+    const now = () => `${this.state.project?.id} ${this.state.plan?.meanwhile?.what ?? ''}`; const before = now();
     this.directing = this.#direct().catch((e) => {
       this.wakeDirector ??= trigger; // ask again later
       if (!(e instanceof ModelsUnavailableError) && !(e instanceof BodyGoneError)) this.#record('mind_error', { where: 'director', message: String(e?.stack ?? e).slice(0, 2000) });
     }).finally(() => {
       this.directing = null; this.state.director_thinking = false; this.#save(); this.wakeup?.();
       // it sits still, and there is something else to do now: the Planner says whether to go on sitting
-      if (this.#resting() && this.state.project?.state === 'open' && this.state.project.id !== before) { this.alert = { kind: 'project', at: Date.now() }; this.alerted?.(); }
+      if (this.#resting() && this.state.project?.state === 'open' && now() !== before) { this.alert = { kind: 'project', at: Date.now() }; this.alerted?.(); }
     });
   }
 
@@ -250,7 +249,7 @@ export class Mind {
     this.#save();
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, goal, ...words });
-    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false;
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('director', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
@@ -287,6 +286,11 @@ export class Mind {
             }
           }
         }
+        if (!problem && a.meanwhile?.finish) {
+          const f = cleanFinish(a.meanwhile.finish); const wrong = await this.body.unknownNames({ items: [f.item].filter(Boolean), blocks: [f.block].filter(Boolean) });
+          if (wrong.length) problem = `in meanwhile: ${wrong.map((w) => `there is nothing called "${w.name}" in the game${w.close.length ? `; there is ${w.close.join(', ')}` : ''}`).join('. ')}`;
+          else if (!meanwhileMet && evaluateFinish(f, await this.#perceive(), this.#known(null)).done) { meanwhileMet = true; problem = 'the finish test of meanwhile is already met now, so there would be nothing to do'; }
+        }
         if (!problem && !told) answer = a.keep_plan ? a : settled;
       } catch (e) {
         // a fault in the body is not a fault in the answer: saying so would make it drop a sound plan
@@ -303,18 +307,20 @@ export class Mind {
     // Record first, act second: the plan is in the log before the Planner sees it.
     const goalId = goal.id;
     this.state.director = { at: new Date().toISOString(), trigger: trigger.why };
+    const meanwhile = answer.meanwhile?.what && answer.meanwhile.finish ? cleanParts([answer.meanwhile])[0] : null; // its own choice of work for when the part in hand has to wait
     if (answer.keep_plan) {
       const plan = base;
       const redo = [...new Set(answer.do_again.map((n) => n - 1))].filter((i) => plan.parts[i]?.done);
-      const id = this.#record('plan_kept', { plan_id: plan.id, goal_id: goalId, do_again: redo }, parent);
+      const id = this.#record('plan_kept', { plan_id: plan.id, goal_id: goalId, do_again: redo, meanwhile }, parent);
+      plan.meanwhile = meanwhile ?? plan.meanwhile ?? null;
       for (const i of redo) plan.parts[i].done = null;
       this.#fresh();
       const at = nextOpen(plan);
       if (this.state.project?.state !== 'open' || this.state.project.plan_id !== plan.id || redo.some((i) => i <= this.state.project.part) || at > this.state.project.part) await this.#nextPart(id);
     } else {
       const parts = cleanParts(answer.plan);
-      const id = this.#record('plan_set', { goal_id: goalId, parts, design: answer.site ?? null }, parent);
-      this.state.plan = { id, goal_id: goalId, design: answer.site ?? null, parts: parts.map((x) => ({ ...x, done: null })) };
+      const id = this.#record('plan_set', { goal_id: goalId, parts, design: answer.site ?? null, meanwhile }, parent);
+      this.state.plan = { id, goal_id: goalId, design: answer.site ?? null, meanwhile, parts: parts.map((x) => ({ ...x, done: null })) };
       this.survey = answer.survey ?? null;
       await this.#nextPart(id);
     }
@@ -392,9 +398,9 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log) };
-    const { places, lost, woke } = this.own;
-    return { own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log) };
+    const { places, lost, woke, sat } = this.own;
+    return { sat, own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
   }
 
   /** The few memories that fit the part being worked on and the place it is at, for the Planner. */
@@ -473,6 +479,7 @@ export class Mind {
   #planInWords(p) {
     const known = this.#known();
     return {
+      meanwhile: describeMeanwhile(this.state.plan?.meanwhile, p, known),
       plan: describePlan(this.state.plan, this.state.project?.state === 'open' && this.state.project.plan_id === this.state.plan?.id ? this.state.project.part : -1, p, known),
       design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned)}` : null,
       stores: describeStores([...this.possessions.chests.values()], p.where),
@@ -566,7 +573,7 @@ export class Mind {
     const out = [];
     for (const t of Array.isArray(a.then) ? a.then.slice(0, MAX_THEN) : []) {
       let args; try { args = JSON.parse(t.args_json || '{}'); } catch { break; }
-      if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t.skill)) break;
+      if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t.skill) || t.skill === 'wait') break; // it waits only when it has looked and found nothing better
       for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
       if (t.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
       out.push({ skill: t.skill, args });

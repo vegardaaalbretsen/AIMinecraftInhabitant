@@ -88,6 +88,7 @@ Create these in prompt 00 and keep this list correct.
 | `npm run test:mining -- hidden` | Ore hidden beside its tunnel, in the `mining` world: it must not know of it, and must notice what it passes (start `npm run server -- mining` first) |
 | `npm run test:mining -- find` | Prospects in natural terrain until it has iron and diamonds (25 min at most) |
 | `node tools/plan-test.js [minutes] [x] [z] [log]` | A test person plans and builds a hut from bare hands in `dev` (about 10 to 25 min) |
+| `node tools/tree-test.js [x] [z] [log] [trees]` | Fells trees in `dev` and counts what is left standing (about 30 s a tree) |
 | `node tools/night-work-test.js [x] [z]` | Crafts, cooks and quarries while closed in, in `dev` (about 3 min) |
 | `node tools/perceive-time.js [x] [z]` | How long one look at the world takes, in `dev` (about 1 min) |
 | `node tools/hunt-test.js [x] [z] [what:direction,…]` | Tests hunting, closing in and searching in `dev` (about 3 min) |
