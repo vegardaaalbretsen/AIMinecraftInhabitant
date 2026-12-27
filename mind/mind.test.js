@@ -571,3 +571,13 @@ test('the work for the night cannot end with a design being built: it has none',
   const mind = start({ log, queue, body: new FakeBody({ skills: { eat: () => ({ ok: true }) } }) }); await until(() => log.recent(50, 'plan_set').length === 1); await mind.stop();
   assert.match(log.recent(50, 'model_answer_invalid')[0].details.problem, /in meanwhile/); assert.equal(log.recent(50, 'plan_set')[0].details.meanwhile.finish.item, 'x');
 });
+
+test('sitting still in the night is asked about once while the work chosen for it waits, and not again at once', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let waits = 0;
+  const body = new FakeBody({ skills: { wait: () => { waits++; return { ok: true }; }, eat: () => ({ ok: true }) } });
+  body.perception = { ...body.perception, inventory: {}, is_day: false, walled_in: true, where: { ...body.perception.where, mc_time: 15000 } };
+  const queue = fakeQueue({ director: () => ({ ...goalAnswer(), meanwhile: { what: 'm', finish: fin('has_item', { item: 'x', count: 1 }) } }), planner: () => ({ ...act('wait'), args_json: '{"seconds":60}', then: [{ skill: 'eat', args_json: '{}' }] }) });
+  const mind = start({ log, queue, body }); await until(() => waits >= 2); await mind.stop();
+  const blocked = log.recent(50, 'action_blocked').filter((e) => /not done/.test(e.details.failed_because)); assert.equal(blocked.length, 1);
+  assert.ok(!log.recent(99, 'action_chosen').some((e) => e.details.skill === 'eat'), 'nothing follows a wait by itself while it is dark');
+});

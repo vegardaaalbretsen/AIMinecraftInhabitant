@@ -4045,7 +4045,7 @@ async function getFree(bot) {
         bot.vehicle = null; // not always cleared when the server lets the bot out
     }
     if (bot.isSleeping) {
-        try { await bot.wake(); } catch (err) { /* already awake */ }
+        getUp(bot);
     }
     // a block counts as around the bot if it fills the point at the bot's eyes or shins,
     // which leaves out the slab or path block it may be standing on
@@ -6128,6 +6128,11 @@ export async function useDoor(bot, door_pos=null) {
     return true;
 }
 
+/** Leaves the bed. Not bot.wake(): that sends action 2, which means "stop sprinting" in the pinned version, so the sleeper slept on. */
+function getUp(bot) {
+    bot._client.write('entity_action', { entityId: bot.entity.id, actionId: 'stop_sleeping', jumpBoost: 0 });
+}
+
 export async function goToBed(bot, bed_block=null) {
     /**
      * Sleep in the nearest bed.
@@ -6163,7 +6168,8 @@ export async function goToBed(bot, bed_block=null) {
     while (bot.isSleeping) {
         // told to stop: get up. A sleeper that waited for morning was killed for not stopping
         if (bot.interrupt_code) {
-            try { await bot.wake(); } catch (err) { /* already up */ }
+            getUp(bot);
+            for (let i = 0; i < 20 && bot.isSleeping; i++) await new Promise(resolve => setTimeout(resolve, 100));
             break;
         }
         await new Promise(resolve => setTimeout(resolve, 500));

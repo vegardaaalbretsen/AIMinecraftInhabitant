@@ -25,6 +25,7 @@ export const KINDS = new Set([
   'director_woke', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed', 'project_stalled',
   'action_kept', 'death_place_visited', 'death_place_empty',
   'plan_set', 'plan_kept', 'plan_part_done',
+  'creature_seen', // an animal, where it was: mind/sightings.js
   'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set',
   'safe_mode_entered', 'safe_mode_left',
   // memory (phase 03a)

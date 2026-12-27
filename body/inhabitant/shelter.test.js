@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { isNight } from './helpers.js';
+import { isNight, near } from './helpers.js';
 import { goodSpot } from './shelter.js';
 import { legEnd, landAt, WAYS } from './search.js';
 
@@ -27,4 +27,9 @@ test('a leg of a search goes the way that was asked, and turns by degrees', () =
 test('thunder on a clear day is no night', () => {
   const at = (timeOfDay, more) => isNight({ time: { timeOfDay }, thunderState: 0, isRaining: false, ...more });
   assert.deepEqual([at(5000), at(5000, { thunderState: 1 }), at(5000, { thunderState: 1, isRaining: true }), at(15000)], [false, false, true, true]);
+});
+test('a bed of any colour is found by its ending', () => {
+  const block = { name: 'black_bed', position: new Vec3(1, 2, 3) };
+  const bot = { findBlocks: ({ matching }) => (matching(block) ? [block.position] : []), blockAt: () => block };
+  assert.equal(near(bot, '*_bed', 32), block); assert.equal(near(bot, ['black_bed'], 32), block); assert.equal(near(bot, ['*_door', 'bed'], 32), null);
 });

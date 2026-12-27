@@ -71,6 +71,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,
     held: bot.heldItem?.name ?? null,
     armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
+    food_carried: Object.entries(inventory).reduce((s, [n, c]) => s + (bot.registry.foodsByName[n]?.foodPoints ?? 0) * c, 0),
     inventory, empty_slots: bot.inventory.emptySlotCount(),
     blocks, far, entities, signs: signs.sort((a, b) => a.distance - b.distance),
   };

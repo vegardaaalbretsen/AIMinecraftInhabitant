@@ -15,6 +15,7 @@ import { Possessions } from './possessions.js';
 import { BodyGoneError } from './body_link.js';
 import { ModelsUnavailableError } from './queue.js';
 import { Memory } from './memory.js';
+import { Sightings } from './sightings.js';
 import { birthSeed, inWords, metIn } from './impressions.js';
 import { catchUp, metBefore } from './remember.js';
 import { NightShift } from './nightshift.js';
@@ -29,7 +30,7 @@ const RECENT_MS = 60_000; // what the body felt this lately is told to the Plann
 /** What can succeed for ever without anything coming of it. */
 const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat', 'search']);
 /** Kept for a person or a replay; a decision is not made from it. */
-const NOT_TOLD = new Set(['heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const NOT_TOLD = new Set(['creature_seen', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
 const STRONG = 0.5; // a first impression this strong is a discovery
 const DISCOVERY_GAP_MS = 300_000;
 const RESTING = new Set(['shelter', 'wait']);
@@ -47,7 +48,7 @@ export class Mind {
     this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
-    this.deaths = new Deaths();
+    this.deaths = new Deaths(); this.sightings = new Sightings();
     // A character without a birth seed is a test's; it has no first impressions to feel.
     this.memory = /Birth seed/.test(character?.sheet ?? '') ? new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper }) : null;
     this.night = this.memory && new NightShift({ memory: this.memory, queue, character });
@@ -101,6 +102,7 @@ export class Mind {
   restore() {
     if (this.memory) catchUp(this.memory);
     this.possessions.restore([...this.log.recent(2000, 'container_seen'), ...this.log.recent(200, 'loss_noticed')].sort((a, b) => a.id - b.id));
+    this.sightings.restore([...this.log.recent(400, 'creature_seen'), ...this.log.recent(400, 'action_result').filter((e) => e.details?.skill === 'search')].sort((a, b) => a.id - b.id));
     this.deaths.restore([...this.log.recent(12, 'death'), ...this.log.recent(12, 'death_place_visited'), ...this.log.recent(12, 'death_place_empty')].sort((a, b) => a.id - b.id));
     const last = (kind) => this.log.recent(1, kind)[0] ?? null;
     this.state.goals = goalsFrom(GOAL_EVENTS.flatMap((k) => this.log.recent(1000, k)).sort((a, b) => a.id - b.id));
@@ -411,7 +413,7 @@ export class Mind {
   #standing(p, fresh = false) {
     if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log) };
     const { places, lost, woke, sat } = this.own;
-    return { sat, own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
+    return { sat, sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
   }
 
   /** The few memories that fit the part being worked on and the place it is at, for the Planner. */
@@ -570,10 +572,22 @@ export class Mind {
     if (c) await this.#act(c.skill, c.args, c.id, p);
   }
 
+  /** What is left of the Director's work for such times, when sitting still is chosen in its place; asked once for each stretch of waiting. Null when there is none. */
+  #workWaits(p) {
+    const m = this.state.plan?.meanwhile; const t = p.where?.mc_time;
+    if (!m || !p.walled_in || p.is_day !== false || t == null || t > MORNING - 700) return null;
+    if (this.waitAsked && this.waitAsked.m === m && Date.now() - this.waitAsked.at < 180_000) return null;
+    const now = evaluateFinish(m.finish, p, this.#known(null)); if (now.done) return null;
+    this.waitAsked = { m, at: Date.now() };
+    return now.evidence;
+  }
+
   /** The next action of those the Planner listed after its last choice, logged, or null when it has to be asked. */
   #following(p, project) {
     const t = this.then;
-    if (!t?.list.length || t.project !== project.id || t.day !== p.is_day || !this.state.last_result?.ok || this.wakeDirector?.urgent) { this.then = null; return null; }
+    if (!t?.list.length || t.project !== project.id || t.day !== p.is_day || !this.state.last_result?.ok || this.wakeDirector?.urgent
+      || (p.is_day === false && this.state.last_result.skill === 'wait')) // a wait is over before the night is: it looks first (Halvor opened up half a minute too early)
+      { this.then = null; return null; }
     const a = t.list.shift();
     const block = this.norepeat.blocked(a.skill, a.args, p);
     if (block) { this.then = null; return null; }
@@ -646,6 +660,12 @@ export class Mind {
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
       this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
+      return null;
+    }
+    const idle = !during && a.skill === 'wait' && this.#workWaits(p);
+    if (idle) {
+      this.#record('action_blocked', { skill: a.skill, args, failed_because: 'the work chosen for such times is not done' }, chosenId);
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'work_waits', message: `Not begun: the work it chose for such times is not done (${idle}). Do a piece of it now. If nothing of it can be done, choose wait again.` });
       return null;
     }
     this.then = { project: project.id, day: p.is_day, from: chosenId, list: this.#listed(a) };
@@ -723,7 +743,7 @@ export class Mind {
     const resultId = this.#record('action_result', compact(result), chosenId);
     this.state.action = null;
     this.state.last_result = { ...compact(result), id: resultId };
-    this.state.results.push(compact(result));
+    this.state.results.push(compact(result)); this.sightings.searched(result, this.state.perception?.where?.mc_day ?? null);
     if (this.state.results.length > 20) this.state.results.shift();
     if (skill === 'look_in' && result.missing?.some((m) => /^a chest or barrel at/.test(m))) {
       const loss = this.possessions.chestGone(args);
@@ -783,6 +803,7 @@ export class Mind {
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored() });
     this.state.mood = mood(this.log, p.where, { intensity, drives });
+    for (const s of this.sightings.perceived(p)) this.#record('creature_seen', s, null);
     for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
     for (const d of this.deaths.empty(p)) this.#record('death_place_empty', { x: d.x, y: d.y, z: d.z }, null);
     for (const loss of this.possessions.perceived(p)) this.#record('loss_noticed', loss, this.state.action?.id ?? this.state.step?.id ?? null);

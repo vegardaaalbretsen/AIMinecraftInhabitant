@@ -47,7 +47,7 @@ function oreKnown(bot) {
 
 /** Why it should turn back now, or null. */
 export function turnBackReason(s) {
-  if (s.health <= 9) return 'hurt';
+  if (s.health <= (s.least ?? 9)) return 'hurt';
   if (s.food <= 6 && !s.carriesFood) return 'hungry, with nothing to eat';
   if (s.emptySlots <= 1) return 'its pockets are full';
   if (s.pickaxes === 0) return 'no pickaxe left';
