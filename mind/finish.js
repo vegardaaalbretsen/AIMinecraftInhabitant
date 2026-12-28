@@ -4,12 +4,12 @@
 
 export const FINISH_KINDS = {
   has_item: { args: { item: 'string', count: 'number' }, says: 'it carries at least <count> of <item>' },
-  owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together' },
+  owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together. wool, bed, log, planks, door and the like count every colour and wood of it' },
   materials_ready: { args: {}, says: 'it has, carried and in its chests together, everything the design still takes; what stands already counts (only with a design)' },
   built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
   block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'one single <block> is in sight within <radius> blocks of x y z. It shows one block and nothing more, so it cannot show that a larger work is done' },
-  closed_room: { args: {}, says: 'its bed stands in a room that is whole: a roof over all of it, walls without a gap, and a door. The only test that shows that a home is complete; a bed or a chest standing somewhere shows nothing of it' },
+  closed_room: { args: {}, says: 'its bed stands in a room that is whole: a roof over all of it, walls without a gap, and a door.' },
   health_at_least: { args: { count: 'number' }, says: 'its health is at least <count> of 20' },
   food_at_least: { args: { count: 'number' }, says: 'its food is at least <count> of 20' },
   slept: { args: {}, says: 'it has slept in a bed since the project began' },
@@ -34,6 +34,11 @@ export function cleanFinish(f) {
   return Object.fromEntries([['kind', f.kind], ...Object.keys(k.args).map((a) => [a, typeof f[a] === 'string' ? bareName(f[a]) : f[a]])]);
 }
 
+/** A word for every colour or wood of a thing: whoever says wool means any wool. None of these is the name of an item. */
+export const ANY = /^(wool|bed|carpet|log|planks|door|slab|stairs|fence|fence_gate|boat|sapling|leaves|axe|shovel|sword|hoe)$/;
+/** How many of an item, or of every kind of it, lie in a list of counts. */
+export const tally = (counts, item) => (ANY.test(item) ? Object.entries(counts ?? {}).reduce((s, [k, n]) => s + (k.endsWith(`_${item}`) ? n : 0), 0) : counts?.[item] ?? 0);
+
 /** Models often write "minecraft:oak_log"; the game's inventory says "oak_log". */
 export const bareName = (n) => String(n).trim().replace(/^minecraft:/, '');
 
@@ -50,11 +55,11 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
   const f = { ...f0, item: f0.item && bareName(f0.item), block: f0.block && bareName(f0.block) };
   switch (f.kind) {
     case 'has_item': {
-      const n = (p.inventory?.[f.item] ?? 0) + (p.armor ?? []).filter((a) => a === f.item).length; // what it wears it has with it
+      const n = tally(p.inventory, f.item) + (p.armor ?? []).filter((a) => a === f.item).length; // what it wears it has with it
       return { done: n >= f.count, evidence: `carries ${n} of ${f.count} ${f.item}` };
     }
     case 'owns_item': {
-      const o = owned?.(f.item) ?? { carried: p.inventory?.[f.item] ?? 0, stored: 0 };
+      const o = owned?.(f.item) ?? { carried: tally(p.inventory, f.item), stored: 0 };
       return { done: o.carried + o.stored >= f.count, evidence: `has ${o.carried + o.stored} of ${f.count} ${f.item} (carries ${o.carried}, ${o.stored} in chests)` };
     }
     case 'materials_ready': {
@@ -71,7 +76,7 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
       return { done: d != null && d <= f.radius, evidence: d == null ? 'position unknown' : `${d.toFixed(1)} blocks from the place` };
     }
     case 'block_near': {
-      const b = p.blocks?.[f.block];
+      const b = ANY.test(f.block) ? Object.entries(p.blocks ?? {}).filter(([k]) => k.endsWith(`_${f.block}`)).map(([, v]) => v).filter((v) => v.nearest).sort((q, r) => distance(q.nearest, f) - distance(r.nearest, f))[0] : p.blocks?.[f.block];
       // The perception lists the nearest of each kind to the character. If the character stands near the place,
       // that nearest one is a good stand-in; otherwise the project is not judged finished from afar.
       if (!b?.nearest) return { done: false, evidence: `sees no ${f.block}` };

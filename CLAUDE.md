@@ -91,6 +91,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/creeper-test.js [x] [z] [times]` | Closing in with a creeper about, in `dev` (about 1 min) |
 | `node tools/fight-test.js [x] [z] [times]` | Fights a skeleton and a zombie, breaking off late and early, in `dev` (about 30 s a round) |
 | `node tools/room-test.js [x] [z]` | Closes rooms of several sizes, and tries beds in walls, under planks and in the open, in `dev` (about 1 min) |
+| `node tools/growing-test.js [x] [z]` | Sows, harvests, and leads cows into a pen with food in the hand, in `dev` (about 1 min) |
 | `node tools/bed-test.js [x] [z]` | Sleeps, puts everything away and fights back, in `dev`, at night (about 30 s) |
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |
 | `node tools/furnish-test.js [x] [z]` | Builds a room with its bed, chest and furnace in it, the bed standing outside at first, in `dev` (about 3 min) |

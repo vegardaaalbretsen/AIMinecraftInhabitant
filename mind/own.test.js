@@ -33,7 +33,7 @@ test('a death is told with what it costs and what came of going back', () => {
   assert.deepEqual(losses(log).map((l) => [l.back, l.regained]), [[true, 5], [false, 0]]);
   assert.deepEqual(wokeAt(log).x, 2);
   const s = describeStakes({ p: { where: at(2, 40, 0), inventory: { coal: 3 } }, bed: null, places: [], lost: losses(log), woke: wokeAt(log) });
-  assert.match(s, /drop the 3 things.*never slept in a bed.*near 2 64 1, 38 blocks.*died 2 times.*5 of 15 things/s);
+  assert.match(s, /drop the 3 things.*wake where everybody starts.*near 2 64 1, 38 blocks.*died 2 times.*5 of 15 things/s);
 });
 
 test('a goal left lying says since when', () => {

@@ -48,6 +48,12 @@ const prey = (bot, a) => {
   const all = seenAnimals(bot, a.animal, a.called ?? null).filter((e) => a.called || !customNameOf(bot, e));
   return all.find((e) => !isBaby(bot, e)) ?? all[0] ?? null;
 };
+/** Which creatures it does see: said with a refusal, or the same one is asked for again. */
+export function creaturesInSight(bot) {
+  const head = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0); const n = {};
+  for (const e of Object.values(bot.entities)) if (e !== bot.entity && e.position && ['mob', 'animal', 'hostile', 'passive', 'water_creature', 'ambient'].includes(e.type) && dist(bot, e.position) <= SEE && canSeeEntity(bot, head, e)) n[e.name] = (n[e.name] ?? 0) + 1;
+  const l = Object.entries(n).map(([k, c]) => `${c} ${k}`); return l.length ? ` (in sight are ${l.join(', ')})` : ' (no creature at all is in sight; `search` looks for one further off)';
+}
 const isBaby = (bot, e) => !!entityMeta(bot, e, 'baby');
 const woolOf = (bot, e) => { const w = Number(entityMeta(bot, e, 'wool') ?? 0); return { color: COLORS[w & 0x0f], sheared: !!(w & 0x10) }; };
 const firstItem = (bot, test) => bot.inventory.items().find(test) ?? null;
@@ -220,7 +226,7 @@ export const ANIMALS = {
     description: 'Kill one animal it can see and pick up what it drops (meat, and what else that kind carries). With a name tag on it, only when it is asked for by that name.',
     args: animalArgs,
     timeout_s: 90, retry_when: ['sight', 'creatures'],
-    needs: (bot, a) => (prey(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}`]),
+    needs: (bot, a) => (prey(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}${creaturesInSight(bot)}`]),
     run: async (bot, a) => {
       const e = prey(bot, a); a._killed = false;
       const dead = (x) => { if (x?.id === e.id) a._killed = true; };

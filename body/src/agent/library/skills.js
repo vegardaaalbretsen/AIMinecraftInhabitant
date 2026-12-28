@@ -3243,6 +3243,7 @@ export async function takeFromChest(bot, itemName, num=-1, chest_block=null) {
         return false;
     }
     let totalTaken = 0;
+    const in_it = []; // told when it is not there: the same chest was opened seven times for the same thing
     let looked_in = 0;
     let inventory_full = false;
     for (const chest of chests) {
@@ -3275,6 +3276,8 @@ export async function takeFromChest(bot, itemName, num=-1, chest_block=null) {
         } catch (err) {
             problem = String(err.message ?? err);
         }
+        const lies = {}; for (const it of chestContainer.containerItems()) lies[it.name] = (lies[it.name] ?? 0) + it.count;
+        in_it.push(`the one at ${chest.position.x} ${chest.position.y} ${chest.position.z} holds ${Object.entries(lies).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing'}`);
         await chestContainer.close();
         // (y2d) what counts is what arrived: a withdraw that fails half way has still moved some
         if (problem) { await bot.waitForTicks(4); taken_here = Math.max(0, heldCount() - held_before); }
@@ -3290,7 +3293,7 @@ export async function takeFromChest(bot, itemName, num=-1, chest_block=null) {
     }
     if (inventory_full) return totalTaken > 0;
     if (totalTaken === 0 && looked_in > 0 && !bot.interrupt_code)
-        log(bot, looked_in > 1 ? `Could not find any ${itemName} in the ${looked_in} chests looked in.` : `Could not find any ${itemName} in the chest.`);
+        log(bot, looked_in > 1 ? `Could not find any ${itemName} in the ${looked_in} chests looked in: ${in_it.join('; ')}.` : `Could not find any ${itemName} in the chest${in_it.length ? `: ${in_it[0]}` : ''}.`);
     else if (num !== -1 && totalTaken > 0 && totalTaken < num && !bot.interrupt_code)
         log(bot, `Found only ${totalTaken} of the ${num} ${itemName} asked for.`);
     return totalTaken > 0;
