@@ -20,5 +20,11 @@
     "comfort": "She likes a comfortable place and makes one wherever she stays.",
     "attachment": "She makes herself at home wherever she stays rather than needing one place, though she keeps the whole map of her things in her head.",
     "fear": "One deep sigh, then she asks what it taught her and goes again; danger she knows leaves her calm."
+  },
+  "bound_to": {
+    "Vegard": 1.2
+  },
+  "bound_to_why": {
+    "Vegard": "The one she likes best of all; after a day or two apart she misses him and says so."
   }
 }

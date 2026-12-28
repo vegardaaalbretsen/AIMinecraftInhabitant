@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
-import { comfort, fear, bond, instincts } from './instincts.js';
+import { comfort, fear, bond, instincts, missing } from './instincts.js';
 import { mood } from './feelings.js';
 
 const make = () => { let where = { mc_day: 10, mc_time: 0, x: 0, y: 64, z: 0 }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); return { log, at: (w) => { where = { ...where, ...w }; return where; }, add: (kind, details = {}) => log.append({ source: 't', kind, details }) }; };
@@ -28,4 +28,12 @@ test('it is bound to where it has slept and built, and feels it from afar', () =
 test('a night in a hole and work torn down lower the mood, a night at home lifts it', () => {
   const one = (kind, d) => { const { log, at, add } = make(); add(kind, d); const m = mood(log, at({})); log.close(); return m; };
   assert.ok(one('night_spent', { comfort: 0.9, why: 'it is shut into a hole' }).level < 0); assert.ok(one('night_spent', { comfort: 0, why: '' }).level > 0); assert.equal(one('night_spent', { comfort: 0.45, why: '' }).level, 0); assert.match(one('own_work_lost', { blocks: 60, what: 'its wall' }).why[0], /tore down its own work/);
+});
+
+test('it misses whom it is bound to: not while together, more with time and distance, and knows when they are not in the world', () => {
+  const { log, at, add } = make(); const k = { name: 'Ola', called: 'Ola', strong: 1 }; const p = (over = {}) => ({ where: at({}), entities: [], online: ['Ola'], ...over });
+  assert.match(missing(log, p(), k)[1], /has not seen Ola yet/); add('person_met', { name: 'Ola' }); assert.ok(missing(log, p(), k)[0] < 0.05); assert.deepEqual(missing(log, p({ entities: [{ name: 'Ola' }] }), k)[0], 0);
+  at({ x: 400 }); const far = missing(log, p(), k); assert.ok(far[0] >= 0.5); assert.match(far[1], /400 blocks from here/); at({ mc_day: 11 }); assert.ok(missing(log, p(), k)[0] > far[0]); assert.match(missing(log, p({ online: [] }), k)[1], /not in this world just now/);
+  assert.equal(instincts(p(), { log, bound: [k] })['missing Ola'].level, 1); assert.equal(instincts(p(), { log })['missing Ola'], undefined);
+  assert.ok(mood(log, at({ mc_day: 10 }), { bound: [k] }).level > mood(log, at({}), {}).level); log.close();
 });
