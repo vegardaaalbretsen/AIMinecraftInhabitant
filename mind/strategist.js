@@ -33,7 +33,7 @@ Answer in this order:
 - stands: how ${s.name} really stands today, in two or three sentences: what it has that lasts, and how far that is from what it wants. Only from what is told below, counted and not flattered.
 - undoes: what has undone its work most often so far, with the numbers told below, and what would stop that.
 - keep_road: true when there is a road below and it still holds; then road is []. Change a road when a stage has turned out wrong, when everything on it is done, or when what ${s.name} wants has changed; not to put it in other words.
-- road: ${LEAST_STAGES} to ${MAX_STAGES} stages from here to the largest thing ${s.name} wants, and well past it: the first stages mend what is weak now, the later ones are what all that was for, and the last lies some fifty days ahead or more. Each is large, a matter of days and not of minutes, and leaves something that stays when ${s.name} dies. Each makes the next one possible, or much easier. It serves all the open goals together where that can be done, and it takes away what undoes the work before more is built on top of it. what: what is there when the stage is done, how much and where. opens: what can be done then that cannot be done now. days: about how many Minecraft days. finish: a test the game can answer:
+- road: ${LEAST_STAGES} to ${MAX_STAGES} stages from here ${s.dream ? `towards the dream of ${s.name}'s life, told below: it is what the road is for, and the last stage comes as near to it as can be seen from here;` : `to the largest thing ${s.name} wants, and well past it:`} the first stages mend what is weak now, the later ones are what all that was for, and the last lies some fifty days ahead or more. Each is large, a matter of days and not of minutes, and leaves something that stays when ${s.name} dies. Each makes the next one possible, or much easier. It serves all the open goals together where that can be done, and it takes away what undoes the work before more is built on top of it. what: what is there when the stage is done, how much and where. opens: what can be done then that cannot be done now. days: about how many Minecraft days. finish: a test the game can answer:
 ${finishVocabulary()}
   When a stage holds several things, test the one that comes last or is hardest to get.
   built and materials_ready belong to a single design and cannot be used here. Set every field the kind does not use to null. Use exact Minecraft names without the "minecraft:" prefix, and only places told below.
@@ -48,7 +48,7 @@ ${s.self ? `\n# What ${s.name} has found out about itself\n${s.self}\n` : ''}
 # Its life so far, counted
 ${s.facts}
 
-# All it wants, the open goals
+${s.dream ? `# The dream of ${s.name}'s life, chosen by ${s.name}\n${s.dream}\n\n` : ''}# All it wants, the open goals
 ${s.goals}
 ${s.lessons?.length ? `\n# What life has taught ${s.name}, as it wrote it down itself (some of it may no longer hold)\n${s.lessons.map((l) => `- day ${l.mc_day}: ${l.text}`).join('\n')}\n` : ''}
 # The road so far

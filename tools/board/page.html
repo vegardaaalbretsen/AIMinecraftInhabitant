@@ -170,6 +170,7 @@ function drawNow(n){
   if(n.options.length)c.append(el('h4','','What it weighed'),bullets(n.options));
   if(n.next.length&&n.doing)c.append(el('h4','','Next, if this works out'),bullets(n.next,'ol'));
   box.append(c);
+  if(n.dream)box.append(section('The dream of its life',el('p','goalnow',n.dream.text),el('p','',n.dream.why)));
   if(n.goal)box.append(section('Its goal',el('p','goalnow',n.goal.text),el('p','',n.goal.why)));
   if(n.plan.length)box.append(section('The plan',bullets(n.plan,'ol'),n.meanwhile&&el('p','muted','When that has to wait: '+n.meanwhile)));
   const r=n.road; if(r)box.append(section('The long road',el('p','',r.stands),bullets(r.stages,'ol'),r.undoes&&el('p','','What keeps undoing its work: '+r.undoes),r.reach&&el('p','','Larger, within reach: '+r.reach)),...(r.ifs.length?[section('Thought out beforehand',bullets(r.ifs))]:[]));

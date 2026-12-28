@@ -20,7 +20,7 @@ The full design is in `docs/PLAN.md`. This file holds what you need in every ses
 
 1. **Never write goals for it.** No goal list, goal type or favourite thing may appear in code, configuration or a model prompt. The examples in the plan (sheep, a named pickaxe, a swamp) are for people. If they reach the Director's prompt, the character will copy them and the project has failed.
 2. **Never forbid a goal either.** Bosses, achievements and progress are as welcome as anything else.
-3. **One owner per decision.** Only the Director changes goals. Only the Strategist changes the plan that leads to them. Only the Planner chooses actions. The Talker cannot act.
+3. **One owner per decision.** Only the Director changes the dream and the goals; the dream only after something large. Only the Strategist changes the plan that leads to them. Only the Planner chooses actions. The Talker cannot act.
 4. **Nothing else may choose for it.** Turn off every automatic Mindcraft behaviour that is a choice, such as hunting. Keep only the reflexes that keep it alive.
 5. **Success comes from the game state**, never from a model's opinion.
 6. **Record first, act second.** First impressions, tastes, goals and reasons are saved before they are used. The event log is only ever added to.
@@ -100,6 +100,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/perceive-time.js [x] [z]` | How long one look at the world takes, in `dev` (about 1 min) |
 | `node tools/hunt-test.js [x] [z] [what:direction,…]` | Tests hunting, closing in and searching in `dev` (about 3 min) |
 | `node tools/shelter-test.js <biome> [x] [z] [spots]` | Tests closing in on several spots of a landscape in `dev` (about 2 min) |
+| `node tools/dream-trial.js <life> [times] [--data dir]` | What a character would dream of now; writes nothing into its life (makes model calls) |
 | `node tools/choose-test.js [times]` | Ten invented situations for both characters (makes model calls) |
 | `node tools/replay.js <life or copy> <character> <other> [decisions] [times] [parallel]` | The replay test, rules in `docs/REPLAY.md` (makes model calls) |
 | `npm run test:skills` | Tests the skills 10 times each, plus once stopped halfway, in the `skills` world (about 20 min; start `npm run server -- skills` first) |

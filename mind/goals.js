@@ -11,7 +11,7 @@ export function goalsFrom(events) {
     if (mc_day != null) day = Math.max(day ?? 0, mc_day); // a clock set back does not make a goal older
     if (kind === 'goal_set') {
       if (!d.lasts) open.clear(); // a goal from before there could be several took the place of the last one
-      open.set(id, { id, goal: d.goal, reason: d.reason, gives_up: d.gives_up ?? null, lasts: d.lasts ?? null, since_day: day ?? null });
+      open.set(id, { id, goal: d.goal, reason: d.reason, gives_up: d.gives_up ?? null, serves: d.serves || null, lasts: d.lasts ?? null, since_day: day ?? null });
       if (d.not_yet) open.get(id).left_day = null; else { leave(); current = id; }
     } else if (kind === 'goal_resumed') { leave(); current = d.goal_id; }
     else { open.delete(d.goal_id); if (current === d.goal_id) current = null; }
@@ -33,6 +33,6 @@ export function describeGoals(open, current, planOf) {
   return open.map((g, i) => {
     const twin = sameGoal(g.goal, open.slice(0, i));
     const plan = planOf(g.id); const done = plan?.parts.filter((p) => p.done).length;
-    return `- goal ${g.id}${g.id === current?.id ? ' (BEING WORKED ON)' : ''}: ${g.goal}\n  Reason: ${g.reason}${g.gives_up ? `\n  Willing to give up for it: ${g.gives_up}` : ''}\n  ${[g.lasts && `meant as: ${g.lasts}`, g.since_day != null && `held since day ${g.since_day}`, g.id !== current?.id && (g.left_day != null ? `not worked on since day ${g.left_day}` : 'never worked on so far'), plan ? `its plan has ${done} of ${plan.parts.length} parts done` : 'it has no plan yet', twin && `it says nearly the same as goal ${twin.id}`].filter(Boolean).join('; ')}`;
+    return `- goal ${g.id}${g.id === current?.id ? ' (BEING WORKED ON)' : ''}: ${g.goal}\n  Reason: ${g.reason}${g.serves ? `\n  For the dream: ${g.serves}` : ''}${g.gives_up ? `\n  Willing to give up for it: ${g.gives_up}` : ''}\n  ${[g.lasts && `meant as: ${g.lasts}`, g.since_day != null && `held since day ${g.since_day}`, g.id !== current?.id && (g.left_day != null ? `not worked on since day ${g.left_day}` : 'never worked on so far'), plan ? `its plan has ${done} of ${plan.parts.length} parts done` : 'it has no plan yet', twin && `it says nearly the same as goal ${twin.id}`].filter(Boolean).join('; ')}`;
   }).join('\n');
 }

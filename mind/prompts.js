@@ -28,7 +28,7 @@ const lasts = { type: 'string', enum: LASTS };
 /** What it wants. The order matters: models fill the fields in order, so it looks at several wants and says why before it chooses. */
 export const CHOICE_SCHEMA = closed({
   considered: { type: 'array', items: text },
-  reason: text, goal: text, gives_up: text, lasts,
+  reason: text, goal: text, serves: text, gives_up: text, lasts,
   keep_goal: { type: 'boolean' }, goal_id: orNull('number'),
   old_goal: { type: ['string', 'null'], enum: ['later', 'finished', 'dropped', null] }, old_goal_why: orNull('string'),
   other_goals: { type: 'array', items: closed({ goal_id: { type: 'number' }, now: { type: 'string', enum: ['finished', 'dropped'] }, why: text }) },
@@ -91,6 +91,7 @@ Answer in this order:
 - reason and goal: the one that pulls at ${s.name} most, and why. Say what in ${s.name} makes it want this, and use only what is told below: never claim a liking, a memory or an event that is not there.
 - gives_up: what ${s.name} is willing to give up for it, such as time, belongings, safety or another goal. lasts: one of ${LASTS.join(', ')}.
 - keep_goal, goal_id, old_goal, old_goal_why: when ${s.name} goes on with the goal being worked on, keep_goal is true, that goal is repeated, and the other three are null. To turn to another open goal, set keep_goal to false and goal_id to its number, and repeat that goal. For a new goal, set keep_goal to false and goal_id to null. When keep_goal is false and there was a goal being worked on, old_goal says what becomes of it: later (it stays open), finished or dropped, and old_goal_why says why. finished is only for a goal whose plan has every part done.
+- serves: ${s.dream ? `how the goal brings the dream of ${s.name}'s life nearer, or what makes something else come first today, said as it is. ${s.name} may always want something else for a while; but what is wanted day after day is what a life becomes.` : 'an empty text, for as long as no dream is told below.'}
 - When the one that pulls most is a piece of something larger that ${s.name} wants too, the goal is the larger one: its plan holds the pieces, in their order, and is kept over many days.
 - What has to be done first because something happened, and is only for the sake of an open goal, is not a goal of its own: ${s.name} goes on with that goal, and the plan, which is made next, begins with it.
 - other_goals closes open goals that are not being worked on: those ${s.name} no longer wants, and those that say the same as another. wants adds goals ${s.name} has now but does not begin yet. Both may be [].
@@ -122,7 +123,10 @@ ${formatDeaths(s.deaths)}
 # What happened recently (oldest first)
 ${formatEvents(s.recent)}
 
-# Open goals
+${s.dream ? `# The dream of ${s.name}'s life, chosen by ${s.name}
+${s.dream}
+
+` : ''}# Open goals
 ${s.goals}
 ${s.road ? `\n# The long road, as the part of ${s.name} that looks ahead sees it\n${s.road}\n${s.in_reach ? `What it brings within reach, and ${s.name} may want or not: ${s.in_reach}\n` : ''}` : ''}
 ${s.promised ? `# What was promised\n${s.promised}\n\n` : ''}${s.asked ? `# What others ask of ${s.name}\n${s.asked}\n\n` : ''}# Why you are asked now
@@ -165,7 +169,10 @@ ${lessonWords(s)}
 # Why you are asked now
 ${s.trigger}
 
-${s.road ? `# The long road this plan is a piece of\n${s.road}\nThe plan goes to the goal, and as far as it can along this road at the same time.\n\n` : ''}# The plan so far
+${s.dream ? `# The dream of ${s.name}'s life, chosen by ${s.name}
+${s.dream}
+
+` : ''}${s.road ? `# The long road this plan is a piece of\n${s.road}\nThe plan goes to the goal, and as far as it can along this road at the same time.\n\n` : ''}# The plan so far
 ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
 # What lies in chests, as it last saw them
@@ -213,7 +220,10 @@ ${s.sheet.trim()}
 ${s.goal.goal}
 Reason: ${s.goal.reason}
 
-${s.road ? `# Where all this leads\n${s.road}\n\n` : ''}# The plan
+${s.dream ? `# The dream of ${s.name}'s life, chosen by ${s.name}
+${s.dream}
+
+` : ''}${s.road ? `# Where all this leads\n${s.road}\n\n` : ''}# The plan
 ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose build with the arguments {}: the design and its place are filled in. It clears, places what is carried, and stops when something runs out; what is placed cannot be lost any more, what is carried can.\n` : ''}
 # What lies in chests, as it last saw them
@@ -252,7 +262,7 @@ ${s.skills.map((k) => `- ${k.name} ${JSON.stringify(k.args)}: ${k.description}`)
 
 /** What it wrote down in the evenings that its days had taught it. Its own words, right or wrong. */
 const lessonWords = (s) => (s.lessons?.length ? `\n# What life has taught ${s.name}, as it wrote it down itself (some of it may no longer hold)\n${s.lessons.map((l) => `- day ${l.mc_day}: ${l.text}`).join('\n')}\n` : '');
-const formatTastes = (t) => (t?.length ? t.map((x) => `- ${x.text}`).join('\n') : 'Nothing stands out yet.');
+export const formatTastes = (t) => (t?.length ? t.map((x) => `- ${x.text}`).join('\n') : 'Nothing stands out yet.');
 export const formatMood = (m) => (m ? `${m.word} (${m.level}, from -1 to 1)${m.why.length ? `, because ${m.why.join('; ')}` : ''}` : 'Even.');
 
 export function formatNeeds(n) {
