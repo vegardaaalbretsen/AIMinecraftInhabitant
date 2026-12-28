@@ -27,6 +27,22 @@ export function planFor(bot, a) {
   return compile(a.design, { x: a.x, y: a.y, z: a.z, facing: a.facing }, info(bot));
 }
 
+/** A tree is no ground: nothing stands on leaves, and a foundation goes down past them, to where the ground is. */
+const TREE = /leaves|_log$|_wood$|_stem$|mushroom_block|^vine$|^snow$/;
+const noGround = (b) => isEmpty(b) || TREE.test(b.name);
+
+/** How high the floor of a building lies over the ground its site has, trees and its own foundation left out; below it is negative. Null when it cannot tell. */
+function liftOf(bot, plan, a) {
+  if (a.design?.kind !== 'building' || !plan.blocks.length) return null;
+  const own = plan.foundation[0]?.block; const skip = /^cobble/.test(own ?? '') ? own : null; const tops = [];
+  for (const k of new Set(plan.blocks.filter((b) => b.group === 'floor' || b.group === 'walls').map((b) => `${b.x},${b.z}`))) {
+    const [x, z] = k.split(',').map(Number);
+    for (let y = a.y + 12; y >= a.y - 24; y--) { const b = bot.blockAt(new Vec3(x, y, z)); if (b && !noGround(b) && b.name !== skip && !FURNITURE.test(b.name) && !/water|lava/.test(b.name)) { tops.push(y); break; } }
+  }
+  if (!tops.length) return null; tops.sort((p, q) => p - q); const level = tops[Math.floor(tops.length / 2)];
+  return { by: a.y - level, level };
+}
+
 /** The ground at a column: the top block that is not empty, near the height given. */
 function groundAt(bot, x, z, nearY, skip = null) {
   for (let y = nearY + 6; y >= nearY - 8; y--) {
@@ -43,7 +59,7 @@ export function materialsNeeded(bot, plan, contents = true) {
   for (const b of plan.blocks) if (!b.auto && (contents || b.group !== 'contents') && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) add(b.block);
   for (const f of plan.foundation) {
     let n = 0;
-    for (let y = f.top; y > f.top - 8; y--) { const b = bot.blockAt(new Vec3(f.x, y, f.z)); if (!b || !isEmpty(b)) break; n++; }
+    for (let y = f.top; y > f.top - 8; y--) { const b = bot.blockAt(new Vec3(f.x, y, f.z)); if (!b || !noGround(b)) break; n++; }
     if (n) add(f.block, n);
   }
   const cp = columnPlan(bot, plan.columns);
@@ -65,7 +81,7 @@ const CAN_WAIT = new Set(['openings', 'decoration', 'contents']);
 
 /** The item it needs for the next block of the work, in the order `build` goes: foundation, then the design. Null when nothing is left to place. */
 export function nextItem(bot, plan) {
-  for (const f of plan.foundation) if (isEmpty(bot.blockAt(new Vec3(f.x, f.top, f.z)))) return itemFor(f.block);
+  for (const f of plan.foundation) if (noGround(bot.blockAt(new Vec3(f.x, f.top, f.z)))) return itemFor(f.block);
   const left = plan.blocks.filter((x) => !x.auto && !matches(bot.blockAt(new Vec3(x.x, x.y, x.z)), x));
   const b = left.find((x) => !CAN_WAIT.has(x.group) || (inv(bot)[itemFor(x.block)] ?? 0) > 0) ?? left[0];
   if (b) return itemFor(b.block);
@@ -85,7 +101,7 @@ export function isBuilt(bot, a, plan = planFor(bot, a)) {
  * A design held against its site, before or during the work: what it takes, what stands, what is in the way. The
  * same things a builder finds by pacing out the site and counting; it changes nothing.
  */
-export function survey(bot, a) {
+export function survey(bot, a, compared = false) {
   if (!DIRS[a.facing]) return { questions: ['Which way does the front face (facing: north, south, east or west)?'] };
   if (![a.x, a.y, a.z].every(Number.isInteger)) return { questions: ['Where is its front-left corner (x, y, z, whole numbers)?'] };
   const plan = planFor(bot, a);
@@ -113,14 +129,16 @@ export function survey(bot, a) {
   const bed = (e) => /_bed$/.test(e.block); // a bed is two blocks, but one thing
   const once = (l) => l.filter((e, i) => !bed(e) || l.findIndex(bed) === i);
   let fill = 0; // the ground under and round the floor, where it falls away
-  for (const f of plan.foundation) for (let y = f.top; y > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, y, f.z))); y--) fill++;
+  for (const f of plan.foundation) for (let y = f.top; y > f.top - 8 && noGround(bot.blockAt(new Vec3(f.x, y, f.z))); y--) fill++;
   // high work needs something to stand on, which `build` asks for: better known before the walk to the site
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
   // where it lies: the corner and the front alone were read the wrong way round, and a bed was left outside its room
   const body = plan.blocks.filter((b) => !['roof', 'decoration', 'contents'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
   const rooms = plan.air.some((s) => s.part?.startsWith('inside') || s.part === 'the room underground');
-  return { questions: [], loaded: true, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  let lift = null; const over = compared ? null : liftOf(bot, plan, a);
+  if (over && (over.by >= 2 || over.by <= -3)) { const o = survey(bot, { ...a, y: over.level }, true); lift = { ...over, clear, at_level: o.loaded ? { fill: o.fill, clear: o.clear } : null, trees: flat.filter(([x, z]) => { for (let y = over.level + 1; y <= a.y + 6; y++) if (TREE.test(bot.blockAt(new Vec3(x, y, z))?.name ?? '')) return true; return false; }).length }; }
+  return { questions: [], loaded: true, lift, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 
@@ -239,9 +257,10 @@ export async function build(bot, a) {
     for (const f of plan.foundation) {
       if (stop()) return stats;
       let bottom = f.top;
-      while (bottom > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, bottom - 1, f.z)))) bottom--;
+      while (bottom > f.top - 8 && noGround(bot.blockAt(new Vec3(f.x, bottom - 1, f.z)))) bottom--;
       for (let y = bottom; y <= f.top; y++) {
-        if (!isEmpty(bot.blockAt(new Vec3(f.x, y, f.z)))) continue;
+        const there = bot.blockAt(new Vec3(f.x, y, f.z)); if (!noGround(there)) continue;
+        if (!isEmpty(there)) { if (!(await clear(bot, new Vec3(f.x, y, f.z), protect, scaffold))) continue; stats.cleared++; }
         if (without(f.block)) return stats;
         await placeOne({ x: f.x, y, z: f.z, block: f.block, props: {}, part: 'the foundation' });
       }

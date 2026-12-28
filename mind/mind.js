@@ -15,7 +15,7 @@ import { describeKnown, isOwn } from './places.js';
 import { ASK, askProblem } from './ask.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
-import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
+import { liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
@@ -314,7 +314,7 @@ export class Mind {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null;
-    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let meanwhileMet = false;
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
@@ -336,6 +336,8 @@ export class Mind {
             else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(base?.design)) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
           }
+          // asked once: whoever wants to live up in the air says so again
+          if (!problem && !liftOnce && liftWords(survey)) { liftOnce = true; problem = `${liftWords(survey)} Choose the height again, or keep it if that is how it is meant`; }
           if (!problem && site && survey?.unfurnished && JSON.stringify(site) !== JSON.stringify(base?.design)) problem = 'the design leaves open: What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?';
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
           const met = problem ? [] : a.plan.map((x) => evaluateFinish(cleanFinish(x.finish), here, now).done);
@@ -1268,6 +1270,8 @@ export class Mind {
     let s = null;
     try { s = await this.body.survey(plan.design); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (s?.loaded && this.state.plan === plan) this.survey = s;
+    const site = `${plan.design.x},${plan.design.y},${plan.design.z}`;
+    if (s?.loaded && s.lift && this.liftTold !== site && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the place of its building, ${site}`))) { this.liftTold = site; this.#wake(`something is wrong with the place of its building, ${site}: ${liftWords(s)}`, null, false); }
   }
 
   #record(kind, details, cause = null) {

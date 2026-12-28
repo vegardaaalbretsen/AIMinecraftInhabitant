@@ -74,6 +74,12 @@ function lieOf(s, things) {
   return `It covers x ${c.x[0]} to ${c.x[1]} and z ${c.z[0]} to ${c.z[1]}, its outer walls included.${out.length ? ` OUTSIDE it stand: ${out.map((o) => `${thing(o.t)} (${way(o)} of it)`).join(', ')}.` : ''}`;
 }
 
+/** What is wrong with the height of a site, or null: said as it is, with what it would take at the height of the ground. */
+export function liftWords(s) {
+  const l = s?.lift; if (!l) return null; const o = l.at_level;
+  return `${l.by > 0 ? `Its floor, at y ${l.level + l.by}, would hang ${l.by} blocks above the ground, which lies at y ${l.level} there${l.trees ? `: what seemed ground is the top of trees, which stand on ${l.trees} of its columns and can be felled` : ''}` : `Its floor, at y ${l.level + l.by}, would lie ${-l.by} blocks deep in the ground, whose top is at y ${l.level} there`}.${o ? ` With y ${l.level} instead, ${o.fill} blocks of ground to fill in and ${o.clear} to clear away; as it is, ${s.fill} to fill in and ${l.clear} to clear.` : ''}`;
+}
+
 /** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
 export function describeSurvey(s, owned, things = [], torn = null) {
   if (!s) return 'It has not been measured yet.';
@@ -95,6 +101,7 @@ export function describeSurvey(s, owned, things = [], torn = null) {
     `It still takes: ${needs.join(', ') || 'nothing more'}.`,
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
+    liftWords(s) ?? '',
     room, furnished,
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
     torn ?? '',
