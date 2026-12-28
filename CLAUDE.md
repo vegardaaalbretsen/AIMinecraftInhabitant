@@ -89,6 +89,7 @@ Create these in prompt 00 and keep this list correct.
 | `npm run test:mining -- find` | Prospects in natural terrain until it has iron and diamonds (25 min at most) |
 | `node tools/plan-test.js [minutes] [x] [z] [log]` | A test person plans and builds a hut from bare hands in `dev` (about 10 to 25 min) |
 | `node tools/creeper-test.js [x] [z] [times]` | Closing in with a creeper about, in `dev` (about 1 min) |
+| `node tools/fight-test.js [x] [z] [times]` | Fights a skeleton and a zombie, breaking off late and early, in `dev` (about 30 s a round) |
 | `node tools/bed-test.js [x] [z]` | Sleeps, puts everything away and fights back, in `dev`, at night (about 30 s) |
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |
 | `node tools/tree-test.js [x] [z] [log] [trees]` | Fells trees in `dev` and counts what is left standing (about 30 s a tree) |

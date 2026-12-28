@@ -237,11 +237,16 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
   },
   defend: {
-    description: 'Fight the hostile creatures within 16 blocks until none are left. It stops when it is badly hurt.',
-    args: {},
+    description: 'Fight the hostile creatures within 16 blocks until none are left. leave_at is the health at which it breaks off and gets away from them (10 when it is not given): it can still be hit on the way.',
+    args: { leave_at: 'number?' },
     timeout_s: 120, retry_when: ['creatures'],
     needs: (bot) => (hostilesNear(bot, 16).length ? [] : ['a hostile creature within 16 blocks']),
-    run: async (bot, a) => { a._won = await skills.defendSelf(bot, 16, 5); },
+    run: async (bot, a) => {
+      const leave = Math.min(19, Math.max(1, a.leave_at ?? 10));
+      a._won = await skills.defendSelf(bot, 16, leave);
+      // broken off among them it stood still until it was asked again, and was hit meanwhile
+      if (!a._won && !bot.interrupt_code && bot.health < leave && hostilesNear(bot, 16).length) await skills.avoidEnemies(bot, 24, 20);
+    },
     done: (bot, a) => (a._won && hostilesSeen(bot, 6).length === 0) || hostilesNear(bot, 16).length === 0,
   },
   flee: {

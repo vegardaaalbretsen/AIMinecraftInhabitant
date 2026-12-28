@@ -67,6 +67,11 @@ test('it does not announce what it has not decided, and a promise to sleep is ke
   const [p] = promises(s.log); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }), null);
   s.log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill: 'sleep', args: {} } }); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }).state, 'kept');
 });
+test('it does not announce what it is not doing', () => {
+  const doing = 'You are doing this: build {}, because the walls come next'; const o = (l, d = doing) => oversteps(l, null, { doing: d });
+  assert.match(o("You're right, I'm an idiot. Moving it now."), /announce/); assert.match(o("I'll move the chest in right away."), /announce/); assert.match(o('Fixing the wall now!'), /announce/);
+  for (const l of ['Building the walls now.', "I'm feeling fine now.", 'Hm, you are right, it stands outside.', "I'm working now.", 'Good evening. Now what?', 'Nothing now.']) assert.equal(o(l), null, l);
+});
 test('from afar it leaves alone what the other says to somebody else, but answers when called', async () => {
   const s = talker([line()], { kin: [{ name: 'Toto', called: 'Toto' }] });
   await s.hear('Ha! I do have one.', { from: 'Toto', far: true }); assert.equal(s.said.length, 0);

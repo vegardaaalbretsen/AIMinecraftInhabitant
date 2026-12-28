@@ -230,7 +230,7 @@ ${formatPerception(s.perception, s.home)}
 
 ${s.during ? `# Running now\n${s.during.skill} ${JSON.stringify(s.during.args)}, for ${s.during.seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
 ${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.blows ? `\n# What blows cost ${s.name}, from its own life\n${s.blows}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
