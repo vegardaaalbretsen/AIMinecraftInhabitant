@@ -10,6 +10,7 @@ import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satSti
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { blows, describeBlows } from './blows.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
+import { missing } from './instincts.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
@@ -59,7 +60,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
 export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {}, botName = null, kin = [], nightSkips = false }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
-    this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, strategyMs: 240_000, prepareMs: 90_000, ...timing };
+    this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, strategyMs: 240_000, prepareMs: 90_000, reachMs: 900_000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
     this.deaths = new Deaths(); this.sightings = new Sightings();
@@ -1054,6 +1055,15 @@ export class Mind {
     for (const k of this.#kinHere()) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
       this.#writeTo(k, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may say a line to them in the chat, about whatever is on your mind, or leave reply empty.`); }
   }
+  /** Far from somebody it is bound to: it may write to them, and ask where they are. Whether it does is up to it. */
+  #reachOut(p) {
+    for (const k of this.bound) {
+      if (!this.#kinHere().includes(k) || Date.now() - (this.reached?.get(k.name) ?? 0) < this.timing.reachMs) continue;
+      const [level, how] = missing(this.log, p, k); if (level < 0.6) continue;
+      (this.reached ??= new Map()).set(k.name, Date.now());
+      this.#writeTo(k, `You miss ${k.called}: ${how.replace(/\bit\b/g, 'you')}. You may write to them in the chat, for instance to ask where they are or to tell where you are yourself, or leave reply empty.`);
+    }
+  }
   /** One of the two waits a little, so that they do not both begin at once. */
   #writeTo(k, occasion) {
     const t = setTimeout(() => { if (this.running && this.body.attached && this.queue.state !== 'unavailable') this.talker.write(k.name, `${occasion} Begin with their name, ${k.called}: everybody reads the chat. request is null.`); }, (this.character.name > k.called) ? 20_000 : 0);
@@ -1195,7 +1205,7 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, online: p.online ?? null, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
-    this.#remember(p); await this.#seeHome(p); this.#keepWord(p.where);
+    this.#remember(p); await this.#seeHome(p); this.#keepWord(p.where); this.#reachOut(p);
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState(), bed: this.state.home, bound: this.bound });
     this.#bored(); this.#passing(p);

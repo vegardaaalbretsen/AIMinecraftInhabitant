@@ -170,6 +170,7 @@ function drawNow(n){
   if(n.options.length)c.append(el('h4','','What it weighed'),bullets(n.options));
   if(n.next.length&&n.doing)c.append(el('h4','','Next, if this works out'),bullets(n.next,'ol'));
   if(n.dream){ const d=section('The dream of its life',el('p','goalnow',n.dream.text)),m=el('details'); m.append(el('summary','muted','Where it comes from'),el('p','',n.dream.why)); d.append(m); box.append(d); }
+  else box.append(section('The dream of its life',el('p','muted','None yet. It asks itself what its life is to be about once its first day and night in the world are over.')));
   box.append(c);
   if(n.goal)box.append(section('Its goal',el('p','goalnow',n.goal.text),el('p','',n.goal.why)));
   if(n.plan.length)box.append(section('The plan',bullets(n.plan,'ol'),n.meanwhile&&el('p','muted','When that has to wait: '+n.meanwhile)));

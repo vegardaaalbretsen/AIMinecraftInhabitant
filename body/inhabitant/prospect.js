@@ -15,7 +15,7 @@ import { keepDry } from './dry.js';
 const AIR = new Set(['air', 'cave_air', 'void_air']);
 const ROCK = /stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|_ore$|obsidian|magma|amethyst|netherrack|basalt|blackstone|sculk/;
 /** What a hill is made of: rock, and the soil on top of it. Not trees, snow layers, or anything built. */
-const GROUND = /^(stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|grass_block|mud|sand|red_sand|sandstone|red_sandstone|terracotta|\w+_terracotta|snow_block|netherrack|basalt|blackstone|\w+_ore)$/;
+export const GROUND = /^(stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|clay|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|grass_block|mud|sand|red_sand|sandstone|red_sandstone|terracotta|\w+_terracotta|snow_block|netherrack|basalt|blackstone|\w+_ore)$/;
 export const PLUG = ['cobblestone', 'cobbled_deepslate', 'dirt', 'stone', 'andesite', 'diorite', 'granite', 'tuff', 'netherrack'];
 export const DIRS = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 const TORCH_EVERY = 8;
@@ -39,7 +39,7 @@ const key = (p) => `${p.x},${p.y},${p.z}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Ore it knows of within reach of its sight, as "x,y,z" -> name. */
-function oreKnown(bot) {
+export function oreKnown(bot) {
   const out = new Map();
   for (const p of bot.findBlocks({ matching: isOre, maxDistance: 24, count: 200 })) out.set(key(p), nameAt(bot, p));
   return out;
@@ -170,11 +170,11 @@ export async function toGround(bot) {
   return dryGround(bot, spot(bot));
 }
 
-/** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level. Returns false when it has to stop, 'open' when the ground ends in open air. */
+/** One step of tunnel in direction d; dy is -1 for a stair down, 0 for level, 1 for a stair up. Returns false when it has to stop, 'open' when the ground ends in open air. */
 export async function step(bot, d, dy) {
   const me = spot(bot);
   const feet = me.offset(d[0], dy, d[1]);
-  const cells = dy < 0 ? [feet.offset(0, 2, 0), feet.offset(0, 1, 0), feet] : [feet.offset(0, 1, 0), feet];
+  const cells = dy < 0 ? [feet.offset(0, 2, 0), feet.offset(0, 1, 0), feet] : dy > 0 ? [me.offset(0, 2, 0), feet.offset(0, 1, 0), feet] : [feet.offset(0, 1, 0), feet];
   for (const c of cells) if (!(await clear(bot, c)) || bot.interrupt_code) return false;
   const dry = await plugLeaks(bot, cells);
   if (dry !== true) return dry;

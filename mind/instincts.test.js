@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
-import { comfort, fear, bond, instincts, missing } from './instincts.js';
+import { comfort, fear, bond, instincts, missing, toldPlace } from './instincts.js';
 import { mood } from './feelings.js';
 
 const make = () => { let where = { mc_day: 10, mc_time: 0, x: 0, y: 64, z: 0 }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); return { log, at: (w) => { where = { ...where, ...w }; return where; }, add: (kind, details = {}) => log.append({ source: 't', kind, details }) }; };
@@ -36,4 +36,10 @@ test('it misses whom it is bound to: not while together, more with time and dist
   at({ x: 400 }); const far = missing(log, p(), k); assert.ok(far[0] >= 0.5); assert.match(far[1], /400 blocks from here/); at({ mc_day: 11 }); assert.ok(missing(log, p(), k)[0] > far[0]); assert.match(missing(log, p({ online: [] }), k)[1], /not in this world just now/);
   assert.equal(instincts(p(), { log, bound: [k] })['missing Ola'].level, 1); assert.equal(instincts(p(), { log })['missing Ola'], undefined);
   assert.ok(mood(log, at({ mc_day: 10 }), { bound: [k] }).level > mood(log, at({}), {}).level); log.close();
+});
+
+test('where somebody is, it knows only from having seen them or from what they said', () => {
+  const { log, at, add } = make(); const k = { name: 'Ola', called: 'Ola', strong: 1 }; const p = { where: at({}), entities: [], online: ['Ola'] };
+  add('heard', { from: 'Ola', text: 'I have 3 fish' }); assert.equal(toldPlace(log, 'Ola'), null); assert.match(missing(log, p, k)[1], /only asking in the chat or finding them/);
+  add('heard', { from: 'Ola', text: 'I am at -85 64 110' }); add('heard', { from: 'Ola', text: 'Good night' }); assert.match(missing(log, p, k)[1], /they said: "I am at -85 64 110"/); log.close();
 });

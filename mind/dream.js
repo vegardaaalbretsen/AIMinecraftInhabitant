@@ -6,7 +6,7 @@
 import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
 import { FINISH_SCHEMA, finishVocabulary, formatDeaths, formatTastes, worldFacts } from './prompts.js';
 
-const FIRST_AFTER = 2; // days lived before it is asked for the first time: a dream needs something to grow from
+const FIRST_AFTER = 1; // days lived before it is asked for the first time: a dream needs something to grow from
 const REST = 4;        // days a dream is left alone after it was thought about
 const MAX_SIGNS = 6;
 const closed = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
@@ -27,7 +27,7 @@ export function dreamDue(log, dream, day) {
   if (day == null) return null;
   if (!dream) {
     const born = log.db.prepare('SELECT MIN(mc_day) d FROM events WHERE mc_day IS NOT NULL').get()?.d;
-    return born != null && day - born >= FIRST_AFTER ? { why: 'it has lived here for some days now, and has never asked itself what its life is to be about', cause: null } : null;
+    return born != null && day - born >= FIRST_AFTER ? { why: 'it has a first day of life behind it, and has never asked itself what its life is to be about', cause: null } : null;
   }
   const last = log.db.prepare("SELECT id, mc_day, kind FROM events WHERE kind IN ('dream_set', 'dream_kept') ORDER BY id DESC LIMIT 1").get();
   const true_ = log.db.prepare("SELECT id FROM events WHERE kind = 'dream_reached' AND id > ? ORDER BY id DESC LIMIT 1").get(last?.id ?? 0);

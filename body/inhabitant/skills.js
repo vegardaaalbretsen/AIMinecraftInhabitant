@@ -25,6 +25,7 @@ import { BUILD_SKILLS } from './build/skill.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { QUARRY_SKILLS } from './quarry.js';
+import { WAY_SKILLS } from './way.js';
 import { SEARCH_SKILLS } from './search.js';
 import { SHELTER_SKILLS } from './shelter.js';
 import { withStation } from './inside.js';
@@ -309,7 +310,7 @@ export const SKILLS = {
   ...BUILD_SKILLS,
   ...PHOTO_SKILLS,
   ...PROSPECT_SKILLS,
-  ...QUARRY_SKILLS,
+  ...QUARRY_SKILLS, ...WAY_SKILLS,
   ...SEARCH_SKILLS,
   ...SHELTER_SKILLS,
 };

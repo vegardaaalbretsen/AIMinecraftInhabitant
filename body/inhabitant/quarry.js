@@ -53,7 +53,7 @@ async function toFirmGround(bot, not) {
 }
 
 /** Closed in, digging on through rock costs little more than sitting there: only somebody almost dead stays put. */
-const leastHealth = (bot) => (skills.isSheltered(bot) ? 4 : 9);
+export const leastHealth = (bot) => (skills.isSheltered(bot) ? 4 : 9);
 
 async function quarry(bot, a) {
   const start = Date.now(); const from = inv(bot)[a.item] ?? 0;
@@ -119,7 +119,7 @@ async function quarry(bot, a) {
 
 export const QUARRY_SKILLS = {
   quarry: {
-    description: 'Dig a large amount of stone (or what the ground is made of) in one go, for up to 12 minutes: stairs down until it is well inside the ground, the way in closed behind it, then a hall. Much faster and safer than collect for more than a few. item is what it should carry more of (cobblestone if left out), count how many more. Called again underground it goes on from there, and called where it is closed in it starts down from inside, without going out. To come out, go_to any place above: it digs its way.',
+    description: 'One ready-made way to get much stone (or what the ground is made of) in one go, for up to 12 minutes, always of the same shape: stairs down until it is well inside the ground, the way in closed behind it, then a hall. Much faster and safer than collect for more than a few. It leaves a hall and nothing else; dig_way gives as much stone for each block broken, in a shape and to a place of its own choosing. item is what it should carry more of (cobblestone if left out), count how many more. Called again underground it goes on from there, and called where it is closed in it starts down from inside, without going out. To come out, go_to any place above: it digs its way.',
     args: { count: 'number', item: 'string?' },
     timeout_s: 900, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {
