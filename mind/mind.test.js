@@ -15,7 +15,8 @@ const SKILLS = [
   { name: 'eat', args: {}, description: 'test', timeout_s: 5 },
   { name: 'sleep', args: {}, description: 'test', timeout_s: 5 },
 ];
-const FAST = { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5 };
+const FAST = { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5, strategyMs: 0 }; // the look ahead has tests of its own
+const decides = (c) => c.role === 'director' || c.role === 'strategist'; // what it wants, and the plan for it
 const character = { name: 'Testa', sheet: '- **Name:** Testa\n- **How bold is it?** Middling.' };
 
 /** A fake model queue. director() and planner() return the parsed answer the model would give. */
@@ -28,7 +29,7 @@ function fakeQueue({ director, planner }) {
       // a test's director() gives both halves of a decision at once: what it wants, and the plan for it
       const half = req.response_format?.json_schema?.name;
       if (half === 'plan' && q.whole) { const a = q.whole; q.whole = null; return { text: JSON.stringify(a) }; }
-      const a = role === 'director' ? director(q) : planner(q);
+      const a = decides({ role }) ? director(q) : planner(q);
       if (half === 'choice') q.whole = a;
       return { text: JSON.stringify(a) };
     },
@@ -53,7 +54,7 @@ test('the goal and its reason are logged before any action, and every action tra
   const body = new FakeBody({ skills: { collect: (a, b) => { b.perception.inventory.stuff = (b.perception.inventory.stuff ?? 0) + 1; return { ok: true }; } } });
   const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('collect', { block: 'stuff' }) });
   const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
-  await until(() => kinds(log).includes('project_finished') && queue.calls.filter((c) => c.role === 'director').length >= 2);
+  await until(() => kinds(log).includes('project_finished') && queue.calls.filter((c) => decides(c)).length >= 2);
   await mind.stop();
   const k = kinds(log);
   assert.ok(k.indexOf('goal_set') < k.indexOf('action_chosen'), 'goal before action');
@@ -64,7 +65,7 @@ test('the goal and its reason are logged before any action, and every action tra
   // finished by the game state: three collected
   assert.match(log.recent(1, 'project_finished')[0].details.evidence, /carries 3 of 3 stuff/);
   // the Director was told about the finished project
-  assert.ok(queue.calls.filter((c) => c.role === 'director').length >= 2);
+  assert.ok(queue.calls.filter((c) => decides(c)).length >= 2);
 });
 
 test('a failed action is blocked in the same place until something changes', async () => {
@@ -174,7 +175,7 @@ test('the Planner keeps working while the Director thinks', async () => {
   const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('eat') });
   const call = queue.call.bind(queue);
   queue.call = async (role, req, o) => {
-    if (role === 'director' && ++directorCalls === 3) await new Promise((r) => { release = r; }); // the daily review takes long
+    if (decides({ role }) && ++directorCalls === 3) await new Promise((r) => { release = r; }); // the daily review takes long
     return call(role, req, o);
   };
   const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: { ...FAST, directorGapMs: 0 } }).start();
@@ -317,7 +318,7 @@ test('when nothing comes of a project the Director is told, with the facts, and 
   await mind.stop();
   const s = log.recent(50, 'project_stalled').at(-1);
   assert.match(s.details.tries.join(), /eat/);
-  const asked = queue.calls.filter((c) => c.role === 'director')[2].req.messages[1].content;
+  const asked = queue.calls.filter((c) => decides(c))[2].req.messages[1].content;
   assert.match(asked, /nothing has come of the project "p1"/);
   assert.equal(log.recent(50, 'project_failed').length, 0, 'the code gives up nothing by itself');
 });
@@ -331,7 +332,7 @@ test('while something comes of it, nobody is disturbed; and the thinking time co
   const t0 = Date.now(); await until(() => Date.now() - t0 > 200 && n > 5);
   await mind.stop();
   assert.equal(log.recent(50, 'project_stalled').length, 0);
-  assert.equal(queue.calls.find((c) => c.role === 'director').req.reasoning_effort, 'low');
+  assert.equal(queue.calls.find((c) => decides(c)).req.reasoning_effort, 'low');
 });
 
 test('an action chosen while a reflex takes the body is dropped, and the Planner looks again afterwards', async () => {
@@ -357,7 +358,7 @@ test('a finish test that is already met is asked again once', async () => {
   await until(() => kinds(log).includes('action_result'));
   await mind.stop();
   assert.equal(asked, 2);
-  assert.match(queue.calls.filter((c) => c.role === 'director')[2].req.messages.at(-1).content, /already met/);
+  assert.match(queue.calls.filter((c) => decides(c))[2].req.messages.at(-1).content, /already met/);
   assert.equal(log.recent(9, 'project_set').at(-1).details.finish.count, 20);
   assert.equal(log.recent(9, 'project_finished').length, 0);
 });
@@ -385,7 +386,7 @@ test('a plan: what lies in its chest counts, the next part begins by itself, and
   assert.match(said, /1\. the first lot\n   DONE/); assert.match(said, /chest at 5 64 5.*300 aa/);
   body.perception.inventory = {}; body.event('death', { message: 'gone' });
   await until(() => log.recent(9, 'plan_kept').length === 1);
-  const asked = queue.calls.filter((c) => c.role === 'director').at(-1).req.messages[1].content;
+  const asked = queue.calls.filter((c) => decides(c)).at(-1).req.messages[1].content;
   assert.match(asked, /has 300 of 300 aa \(carries 0, 300 in chests\)/); assert.match(asked, /has 0 of 200 bb/);
   assert.equal(mind.state.project.project, 'the rest');
   await mind.stop();
@@ -422,7 +423,7 @@ test('a design is completed, measured and settled before the plan counts; the Pl
   const mind = start({ log, queue, body });
   await until(() => log.recent(9, 'project_finished').length === 1);
   await mind.stop();
-  const d = queue.calls.filter((c) => c.role === 'director');
+  const d = queue.calls.filter((c) => decides(c));
   assert.match(d[2].req.messages.at(-1).content, /How large \(size\)[^]*FORMAT/);
   assert.match(d[3].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
   assert.equal(log.recent(9, 'plan_set').at(-1).details.design.design.size, 1);
@@ -603,5 +604,5 @@ test('what stands round its bed is written down when it is home and has changed,
   const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
   await until(() => queue.calls.some((c) => c.role === 'planner')); await mind.stop();
   assert.equal(log.recent(1000, 'home_seen').length, 1);
-  assert.match(queue.calls.find((c) => c.role === 'director').req.messages[1].content, /What stands round its bed\nIts bed at 1 64 1 stands in no closed room, as it saw it on day 3/);
+  assert.match(queue.calls.find((c) => decides(c)).req.messages[1].content, /What stands round its bed\nIts bed at 1 64 1 stands in no closed room, as it saw it on day 3/);
 });

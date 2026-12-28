@@ -214,3 +214,7 @@ Live since 08:22 UTC, 28 Dec. Day 48: both went to bed at dusk by themselves (Ha
 - Next: whether Toto puts his bed inside, why both die to skeletons so often (Toto fell from 16 to 2 health in one fight), and the rest of the phase 04 list.
 - Since then: they are told what blows cost them and choose when to break off a fight; what is pointed out to them reaches the Director; empty announcements are held back. Compare deaths before and after 28 December, about 13:10 UTC.
 - Lessons from the evenings now reach the Director and the Planner, with what a death would leave. To see: does Toto put anything in a chest, and do both go back to a death spot less often while hurt.
+
+## 28 December 2026, afternoon: the Strategist
+
+Works: `mind/strategist.js`, role `strategist` in the configuration, event `strategy_set`, unit tests. Next: remeasure the time spent standing still (before: Toto 23 %, Halvor 34 %), see whether plans are remade too often, and whether the Director takes up larger wants. Next moves with conditions that the game checks are not built yet.

@@ -8,11 +8,11 @@ import { MAX_PARTS } from './plan.js';
 import { LASTS } from './goals.js';
 import { SHOWS } from './promises.js';
 
-const finishVocabulary = () => Object.entries(FINISH_KINDS)
+export const finishVocabulary = () => Object.entries(FINISH_KINDS)
   .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
 
 /** A JSON schema the model must answer in. Every field is required; unused ones are null. */
-const FINISH_SCHEMA = {
+export const FINISH_SCHEMA = {
   type: 'object', additionalProperties: false,
   required: ['kind', 'item', 'block', 'count', 'x', 'y', 'z', 'radius'],
   properties: {
@@ -53,7 +53,7 @@ const SLEEP_FROM = 12542; // the time of day from which the game lets a player s
 export const MAX_THEN = 3;
 
 /** How time and danger work, the same words for whoever decides. Facts only: what to do about them is not said. */
-const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out only where it is dark: where no torch or other light reaches. None come out in a place that is lit, at any hour, under ground or above; there they can only walk in from the dark, and one is seen coming. Above ground without light it is dark at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits. Tools wear out: one of wood breaks rock 59 times, of stone 131, of copper 190, of iron 250, and then it is gone; whoever is under ground with nothing else that breaks rock can do little there. A new one can be made on the spot by whoever has the wood for it and a crafting table along. Armour that is worn takes part of every blow away, arrows too: a whole set of leather about a quarter, of copper two fifths, of iron three fifths; a shield held up stops arrows. Health comes back by itself only from food, faster the fuller; cooked meat fills about three times what raw meat does. Nobody can fall asleep with a hostile creature within 8 blocks, and one that can walk up to a sleeper wakes it with a blow; whoever has slept in a bed wakes there after a death.`;
+export const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out only where it is dark: where no torch or other light reaches. None come out in a place that is lit, at any hour, under ground or above; there they can only walk in from the dark, and one is seen coming. Above ground without light it is dark at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits. Tools wear out: one of wood breaks rock 59 times, of stone 131, of copper 190, of iron 250, and then it is gone; whoever is under ground with nothing else that breaks rock can do little there. A new one can be made on the spot by whoever has the wood for it and a crafting table along. Armour that is worn takes part of every blow away, arrows too: a whole set of leather about a quarter, of copper two fifths, of iron three fifths; a shield held up stops arrows. Health comes back by itself only from food, faster the fuller; cooked meat fills about three times what raw meat does. Nobody can fall asleep with a hostile creature within 8 blocks, and one that can walk up to a sleeper wakes it with a blow; whoever has slept in a bed wakes there after a death.`;
 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -86,7 +86,7 @@ What ${s.name} wants comes out of ${s.name}: its nature, how it feels about the 
 How the world works: ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
 
 Answer in this order:
-- considered: three to five things ${s.name} might want now, each in a few words, each starting from a different line of what is told below, as unlike each other as they can be, and of every size, from a whim to something that would take weeks.
+- considered: three to five things ${s.name} might want now, each in a few words, each starting from a different line of what is told below, as unlike each other as they can be, and of every size, from a whim to something that would take weeks. At least one is so large that the life ${s.name} leads would be another one when it is reached. An errand that only serves an open goal is not a want: whoever makes the plan sees to those.
 - reason and goal: the one that pulls at ${s.name} most, and why. Say what in ${s.name} makes it want this, and use only what is told below: never claim a liking, a memory or an event that is not there.
 - gives_up: what ${s.name} is willing to give up for it, such as time, belongings, safety or another goal. lasts: one of ${LASTS.join(', ')}.
 - keep_goal, goal_id, old_goal, old_goal_why: when ${s.name} goes on with the goal being worked on, keep_goal is true, that goal is repeated, and the other three are null. To turn to another open goal, set keep_goal to false and goal_id to its number, and repeat that goal. For a new goal, set keep_goal to false and goal_id to null. When keep_goal is false and there was a goal being worked on, old_goal says what becomes of it: later (it stays open), finished or dropped, and old_goal_why says why. finished is only for a goal whose plan has every part done.
@@ -122,7 +122,7 @@ ${formatEvents(s.recent)}
 
 # Open goals
 ${s.goals}
-
+${s.road ? `\n# The long road, as the part of ${s.name} that looks ahead sees it\n${s.road}\n${s.in_reach ? `What it brings within reach, and ${s.name} may want or not: ${s.in_reach}\n` : ''}` : ''}
 ${s.promised ? `# What was promised\n${s.promised}\n\n` : ''}${s.asked ? `# What others ask of ${s.name}\n${s.asked}\n\n` : ''}# Why you are asked now
 ${s.trigger}`;
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
@@ -163,7 +163,7 @@ ${lessonWords(s)}
 # Why you are asked now
 ${s.trigger}
 
-# The plan so far
+${s.road ? `# The long road this plan is a piece of\n${s.road}\nThe plan goes to the goal, and as far as it can along this road at the same time.\n\n` : ''}# The plan so far
 ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
 # What lies in chests, as it last saw them
@@ -209,7 +209,7 @@ ${s.sheet.trim()}
 ${s.goal.goal}
 Reason: ${s.goal.reason}
 
-# The plan
+${s.road ? `# Where all this leads\n${s.road}\n\n` : ''}# The plan
 ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose build with the arguments {}: the design and its place are filled in. It clears, places what is carried, and stops when something runs out; what is placed cannot be lost any more, what is carried can.\n` : ''}
 # What lies in chests, as it last saw them
@@ -235,7 +235,7 @@ ${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Pla
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
-# Last actions and results (oldest first)
+${s.ifs ? `# What it has thought out beforehand, in case it happens\n${s.ifs}\n\n` : ''}# Last actions and results (oldest first)
 ${s.results.length ? s.results.map(formatResult).join('\n') : 'None yet.'}
 
 # Blocked here until something changes
@@ -325,7 +325,7 @@ export function hour(t, isDay) {
 /** A walk takes about a quarter of a second for each block. */
 const walk = (blocks) => (blocks < 60 ? '' : `, about ${Math.max(1, Math.round(blocks / 4.3 / 60))} minutes on foot`);
 
-function formatDeaths(lines) {
+export function formatDeaths(lines) {
   if (!lines?.length) return 'Nowhere yet.';
   return `${lines.join('\n')}\nThings dropped on the ground vanish after five minutes with someone nearby; while nobody is near, that time stands still.`;
 }

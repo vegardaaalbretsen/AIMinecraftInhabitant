@@ -20,7 +20,7 @@ The full design is in `docs/PLAN.md`. This file holds what you need in every ses
 
 1. **Never write goals for it.** No goal list, goal type or favourite thing may appear in code, configuration or a model prompt. The examples in the plan (sheep, a named pickaxe, a swamp) are for people. If they reach the Director's prompt, the character will copy them and the project has failed.
 2. **Never forbid a goal either.** Bosses, achievements and progress are as welcome as anything else.
-3. **One owner per decision.** Only the Director changes goals and projects. Only the Planner chooses actions. The Talker cannot act.
+3. **One owner per decision.** Only the Director changes goals. Only the Strategist changes the plan that leads to them. Only the Planner chooses actions. The Talker cannot act.
 4. **Nothing else may choose for it.** Turn off every automatic Mindcraft behaviour that is a choice, such as hunting. Keep only the reflexes that keep it alive.
 5. **Success comes from the game state**, never from a model's opinion.
 6. **Record first, act second.** First impressions, tastes, goals and reasons are saved before they are used. The event log is only ever added to.
@@ -52,7 +52,7 @@ Suggest something else only if one of these fails, and say why.
 | Folder | Holds |
 | --- | --- |
 | `body/` | The Mindcraft fork: connection, reflexes, skills, camera |
-| `mind/` | Director, Planner, Talker, night shift, needs, tastes, memory, model queue |
+| `mind/` | Director, Strategist, Planner, Talker, night shift, needs, tastes, memory, model queue |
 | `server/` | Paper setup, start and stop scripts, datapack, backups |
 | `characters/` | One temperament sheet per character. Never a goal |
 | `tools/` | Measuring models, replay tests, time-lapse, health report |

@@ -175,3 +175,18 @@ The human saw them quarry once at night and then stop, and said it is about givi
 | What the days have taught them is brought back when a goal, a plan or an action is chosen: a few lessons by meaning, a few by the moment (creatures in sight, low health, much carried) | They had written 389 lessons in the evenings, and only the memory page showed them. Halvor had learned "Banking works"; Toto "going out hurt, with low health, ends in death" the day before he did it again |
 | They are told what a death would leave them: what lies in the chests they filled themselves, what kind of thing is missing there, and a chest by the bed they have never opened | The human suggested that they learn to use a chest as a backup. Toto had put nothing in a chest in 65 days (he had tried; see below). It is told as a fact, not as advice: Halvor has also learned that tools left in the chest were missed |
 | The body remembers every block it puts down itself, and never forgets chests, beds, furnaces and tables | Toto tried seven times to store something. Six times he heard that no chest was near: he had set it into a wall and had not "seen" it since; the seventh time dirt lay on the lid. He took a wrong lesson from it (day 59: a chest stores only once it has been seen up close) |
+
+## The Strategist (28 December 2026)
+
+The plan had three layers. The human saw that the Director sits too close to the body, and that the characters need to think bigger. Agreed: a fourth layer between the Director and the Planner.
+
+| Decision | Why |
+| --- | --- |
+| Four questions, one owner each: what do I want (Director), how do I get there (Strategist), what do I do now (Planner), how do I survive this second (reflexes). Rule 3 in `CLAUDE.md` says so now | The Director chose the goal and wrote the plan in one go, and then nobody looked at the plan until something went wrong |
+| The Strategist writes every plan, and looks ahead every 4 minutes while the body works. Nobody waits for it | Halvor's plan counted on 24 copper ingots he had lost; it was noticed only when the crafting failed |
+| It keeps a road: 2 to 7 large stages over some fifty days or more, each with what it opens up and a test the game answers. The Director, the plan and the Planner read it | After 60 days nearly every goal was a matter of days, and little had been built up that lasts |
+| When the plan does not hold, it makes a new one itself. The goal stays the Director's | One owner per decision |
+| It may name something larger that comes within reach. The Director is told, and is free to pass it by | Bigger wants have to come from its own life, not from us (rules 1 and 2) |
+| It thinks out beforehand what may happen and what is best then. The Planner reads that | It is advice, not a script: the Planner still chooses |
+
+Tried on both real lives before it went live (about 21 s a call): it noticed by itself that Toto's bed stands outside his finished hut while the plan had him sleep there. Not measured yet: whether they stand still less, or get further.
