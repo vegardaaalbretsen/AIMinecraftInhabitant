@@ -75,3 +75,10 @@ test('it is told when a wait was for want of a tool, and that a bed will take it
   assert.match(satStill(log), /For 6 of those it had nothing with it that breaks rock/);
   assert.match(hour(12000, true), /slept in in 30 seconds/); assert.match(hour(12700, true), /can be slept in now/); assert.doesNotMatch(hour(5000, true), /bed/);
 });
+
+test('it is told what a death would leave it with', () => {
+  const o = { p: { where: { x: 0, z: 0 }, inventory: { coal: 3 } }, bed: null, places: [], lost: [], woke: null };
+  assert.match(describeStakes({ ...o, chests: [], unopened: [{ block: 'chest', x: 1, y: 2, z: 3 }] }), /own nothing at all.*a chest at 1 2 3 that it has never opened/);
+  const s = describeStakes({ ...o, chests: [{ mine: true, contents: { cobblestone: 9, stone_pickaxe: 1 } }, { mine: false, contents: { bread: 4 } }] });
+  assert.match(s, /filled itself: 9 cobblestone, 1 stone_pickaxe; no weapon, nothing to eat among it/); assert.doesNotMatch(s, /bread/);
+});

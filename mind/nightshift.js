@@ -124,6 +124,7 @@ export class NightShift {
     for (const c of answer.taste_changes ?? []) this.memory.proposeTaste({ ...c, event_ids: (c.event_ids ?? []).filter((n) => shown.has(n) || !this.log.get(n)) }, event);
     this.db.prepare('INSERT INTO self_pages (mc_day, text, diary_id) VALUES (?, ?, ?)').run(day, this.selfPage(self), id);
     this.log.append({ source: 'mind', kind: 'self_written', details: { day, lines: self.length }, cause_id: event });
+    await this.learnLessons();
     return id;
   }
 
@@ -157,6 +158,15 @@ export class NightShift {
   }
 
   /** Vectors for texts, or null when the model for them does not answer: recall then goes by words. */
+  /** Works out the meaning of the lessons that have none yet, a few at a time, in the background. */
+  async learnLessons() {
+    const open = this.memory.lessonsWithoutVector();
+    for (let i = 0; i < open.length; i += 24) {
+      const part = open.slice(i, i + 24); const v = await this.embed(part.map((l) => l.text)); if (!v) return;
+      part.forEach((l, k) => { if (v[k]) this.memory.addLessonVector(l, v[k]); });
+    }
+  }
+
   async embed(texts) {
     if (!texts.length) return [];
     try { return (await this.queue.call('embedding', { input: texts }, { kind: 'embed' })).vectors ?? null; } catch { return null; }

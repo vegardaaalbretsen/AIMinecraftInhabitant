@@ -3,6 +3,7 @@
 const NEAR = 24;      // blocks: what was put within this distance belongs to one place
 const LEAST = 4;      // marks: less than this is a stop on the way, not a place
 const FURNITURE = /chest$|barrel$|furnace$|smoker$|crafting_table$|_door$|_bed$|anvil$|campfire$|_sign$|lightning_rod$|_table$/;
+const EATS = /^(cooked_.*|bread|apple|golden_apple|carrot|baked_potato|potato|beef|porkchop|mutton|chicken|rabbit|cod|salmon|.*_stew|.*_soup|melon_slice|sweet_berries|glow_berries|pumpkin_pie|cookie|dried_kelp|rotten_flesh)$/;
 const PLUG = /^(dirt|grass_block)$/; // what it closes itself in with for a night
 const sum = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
 const list = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v} ${k}`).join(', ');
@@ -123,7 +124,11 @@ export function describeHome(h) {
 }
 
 /** What it stands to lose, in words. @param {{p:any, bed:any, places:object[], lost:object[], woke:any}} o */
-export function describeStakes({ p, bed, places, lost: all, woke }) {
+export function describeStakes({ p, bed, places, lost: all, woke, chests = null, unopened = [] }) {
+  const full = (chests ?? []).filter((c) => c.mine && sum(c.contents)); const left = {};
+  for (const c of full) for (const [k, v] of Object.entries(c.contents)) left[k] = (left[k] ?? 0) + v;
+  const kindsOf = (re) => Object.keys(left).some((k) => re.test(k)); const none = [[/_pickaxe$/, 'nothing that breaks rock'], [/_(sword|axe)$|bow$/, 'no weapon'], [EATS, 'nothing to eat']].filter(([re]) => !kindsOf(re)).map(([, w]) => w);
+  const after = chests == null ? '' : full.length ? `After that it would own what lies in the chests it has filled itself: ${list(left)}${none.length ? `; ${none.join(', ')} among it` : ''}.` : 'After that it would own nothing at all: it has put nothing away in any chest.';
   const w = p?.where; const n = sum(p?.inventory); const kinds = Object.keys(p?.inventory ?? {}).length; const main = places[0];
   const wake = bed ?? woke; const from = (a) => (w?.x == null ? '' : `, ${Math.round(flat(a, w))} blocks from here${main ? ` and ${Math.round(flat(a, main))} blocks from the place where most of its work stands` : ''}`);
   const with_ = all.filter((l) => sum(l.dropped));
@@ -132,5 +137,7 @@ export function describeStakes({ p, bed, places, lost: all, woke }) {
     bed ? `It would wake at its bed at ${bed.x} ${bed.y} ${bed.z}${from(bed)}, as long as the bed stands.`
       : `It has never slept in a bed, so it would wake where everybody starts${wake ? `: last time near ${Math.round(wake.x)} ${Math.round(wake.y)} ${Math.round(wake.z)}${from(wake)}` : ''}. Sleeping in a bed makes that the place.`,
     with_.length ? `It has died ${all.length} times. ${with_.length} times it dropped things: ${with_.filter((l) => l.back).length} times it got back to the spot, ${with_.filter((l) => l.regained).length} times it got something back, ${sum(with_.map((l) => l.regained))} of ${sum(with_.map((l) => sum(l.dropped)))} things in all.` : (all.length ? `It has died ${all.length} times.` : ''),
+    after,
+    unopened.length ? `By its bed stand${unopened.length > 1 ? '' : 's'} ${unopened.map((c) => `a ${c.block} at ${c.x} ${c.y} ${c.z}`).join(', ')} that it has never opened.` : '',
   ].filter(Boolean).join(' ');
 }
