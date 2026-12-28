@@ -1329,9 +1329,9 @@ export class Mind {
     const key = JSON.stringify(plan.design); if (this.looked?.key === key) return;
     let r = null; try { r = await this.body.survey({ ...plan.design, look: true }); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (this.state.plan !== plan) return;
-    this.looked = { key, picture: r?.picture ?? null, shut: !!r?.shut };
+    this.looked = { key, picture: r?.picture ?? null, shut: !!r?.shut || !!r?.questions?.length };
     const { x, y, z } = plan.design; const words = `nobody could get into the building of its plan, at ${x} ${y} ${z}, as it is drawn`;
-    if (r?.shut && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(words))) this.#wake(`${words}: something stands in its door or before it, or the door leads nowhere. The picture shows it. The drawing can be put on the table again and changed`, null, false);
+    if (this.looked.shut && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(words))) this.#wake(`${words}: something stands in its door or before it, or the door leads nowhere. ${r?.questions?.length ? r.questions.join(' ') : 'The picture shows it.'} The drawing can be put on the table again and changed`, null, false);
   }
 
   #record(kind, details, cause = null) {

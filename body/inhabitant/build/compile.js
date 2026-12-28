@@ -146,7 +146,8 @@ function building(d, fr, put, air, out, hand) {
   }
 
   // doors and windows
-  const openings = withSymmetry(d.openings.map((o) => ({ ...o })), d.symmetry, (wall) => wallCells(wall, cells, perimeter, isCorner).length);
+  // doors first: a window is held against them
+  const openings = withSymmetry([...d.openings].sort((a, b) => (b.type === 'door') - (a.type === 'door')).map((o) => ({ ...o })), d.symmetry, (wall) => wallCells(wall, cells, perimeter, isCorner).length);
   const doors = []; const windows = [];
   for (const [i, o] of openings.entries()) {
     const cellsOn = wallCells(o.wall, cells, perimeter, isCorner);
@@ -170,6 +171,7 @@ function building(d, fr, put, air, out, hand) {
         doors.push({ x, z, fy, wall: o.wall });
       } else {
         if (o.sill + o.height - 1 > wh) { out.questions.push(`The window on the ${o.wall} wall is taller than the wall (${wh}). How high should it be?`); break; }
+        const over = doors.find((dr) => dr.x === x && dr.z === z && o.sill <= 2 && dr.fy === fy); if (over) { out.questions.push(`The window on the ${o.wall} wall is drawn over the door at [${x}, ${z}] and shuts it. Which of the two moves, or does the window begin above the door (sill 3 or more)?`); break; }
         for (let y = fy + o.sill; y < fy + o.sill + o.height; y++) put(x, y, z, m.window, `a window in the ${o.wall} wall`, 'openings');
         windows.push({ x, z, fy, wall: o.wall, sill: o.sill });
       }
@@ -274,7 +276,7 @@ function building(d, fr, put, air, out, hand) {
       if (nextToCorner && !doors.some((dr) => Math.abs(dr.x - cx) + Math.abs(dr.z - cz) <= 1 && dr.fy === fy)) put(cx, fy + 1, cz, x.block, 'in a corner inside', 'decoration');
     }
   }
-  drawn(d, fr, put, air, out, hand, cells);
+  drawn(d, fr, put, air, out, { ...hand, doors }, cells);
   furnish(d, fr, put, out, { room: new Set([...cells].filter((k) => !perimeter.has(k))), levels, W, D, inner: 1, held: hand.held,
     keep: new Map(doors.map((dr) => { const [ox, oz] = LOCAL[dr.wall]; return [`${dr.x - ox},${dr.fy + 1},${dr.z - oz}`, 'the way in at the door']; })) });
   // the site is levelled: two blocks round it are cleared as high as the building, so a slope does not bury a wall,
@@ -285,11 +287,13 @@ function building(d, fr, put, air, out, hand) {
 }
 
 /** What is drawn by hand, in its order, over all that stands so far. */
-function drawn(d, fr, put, air, out, { states, cut }, cells) {
+function drawn(d, fr, put, air, out, { states, cut, doors }, cells) {
   const lowest = new Map(); const mine = new Set();
   for (const x of d.details ?? []) {
     const a = x.from; const b = x.to ?? x.from; const lo = [0, 1, 2].map((k) => Math.min(a[k], b[k])); const hi = [0, 1, 2].map((k) => Math.max(a[k], b[k])); const s = states(x.block); const can = (n) => !s.size || s.has(n);
     const props = {}; const what = x.what ?? 'a detail drawn by hand';
+    const door = doors.find((dr) => dr.x >= lo[0] && dr.x <= hi[0] && dr.z >= lo[2] && dr.z <= hi[2] && dr.fy + 1 <= hi[1] && dr.fy + 2 >= lo[1] && !(x.hollow && dr.x > lo[0] && dr.x < hi[0] && dr.z > lo[2] && dr.z < hi[2]));
+    if (door) { out.questions.push(`The detail "${what}" (${x.block}, from [${x.from}]) is drawn over the door at [${door.x}, ${door.fy + 1} to ${door.fy + 2}, ${door.z}], which would then not be there. Where does it begin and end instead?`); continue; }
     if (x.facing && can('facing')) { const [dx, dz] = LOCAL[x.facing]; props.facing = fr.dir(dx, dz); }
     if (x.half) { if (/_slab$/.test(x.block)) props.type = x.half; else if (can('half')) props.half = x.half; }
     if (x.axis && can('axis')) props.axis = x.axis === 'up' ? 'y' : ['east', 'west'].includes(x.axis === 'across' ? fr.dir(1, 0) : fr.dir(0, 1)) ? 'x' : 'z';

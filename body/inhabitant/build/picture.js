@@ -56,7 +56,9 @@ function walkWords(at, inside) {
   const stands = ([x, y, z]) => !solid(key(x, y, z)) && !solid(key(x, y + 1, z)) && (ladder(key(x, y, z)) || ladder(key(x, y - 1, z)) || solid(key(x, y - 1, z)) || y === 1); // y 1 outside is the ground
   const doors = [...at].filter(([, b]) => /_door$/.test(b.block) && b.props?.half !== 'upper').map(([k]) => parse(k));
   const near = (c) => c[0] >= -14 && c[2] >= -14 && c[0] <= 46 && c[2] <= 46 && c[1] >= 1 && c[1] <= 44;
-  const seen = new Set(doors.map((c) => key(...c))); const todo = [...doors];
+  // only a door one can step up to from the open leads in
+  const open = doors.filter(([x, y, z]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const c = [x + a, y, z + b]; return !inside.has(key(...c)) && stands(c); }));
+  const seen = new Set(open.map((c) => key(...c))); const todo = [...open];
   while (todo.length) {
     const [x, y, z] = todo.pop(); const next = [];
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const dy of [0, 1, -1, -2, -3]) {
@@ -73,5 +75,6 @@ function walkWords(at, inside) {
   for (let n = 0; n < 13; n++) { const on = []; for (const [x, y, z] of wave) for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const k = key(x + a, y + b, z + c); if (lit.has(k) || solid(k) || !near([x + a, y + b + 1, z + c])) continue; lit.add(k); on.push([x + a, y + b, z + c]); } wave = on; }
   const dark = spots.filter((c) => !lit.has(key(...c))).length;
   const shut = ![...by.values()].some((s) => s.reached);
-  return { shut, words: `What the drawing shows of the inside: ${[...by].sort((a, b) => a[0] - b[0]).map(([y, s]) => `on the floor at up ${y} there are ${s.all} places to stand, and ${s.reached === s.all ? 'all of them can be walked to from outside' : s.reached ? `only ${s.reached} of them can be walked to from outside` : 'NONE of them can be walked to from outside'}`).join('; ')}. ${dark ? `${dark} of these ${spots.length} places lie where no light in the drawing reaches: creatures can come out there.` : 'Light reaches all of them.'}` };
+  const before = shut ? doors.flatMap(([x, y, z]) => [[0, -1], [0, 1], [1, 0], [-1, 0]].flatMap(([a, b]) => [y, y + 1].map((h) => [x + a, h, z + b])).filter((c) => solid(key(...c)) && !/ wall$|corner post/.test(at.get(key(...c)).part ?? '')).map((c) => `${at.get(key(...c)).block} at [${c.join(', ')}] (${at.get(key(...c)).part})`)) : [];
+  return { shut, words: `What the drawing shows of the inside: ${[...by].sort((a, b) => a[0] - b[0]).map(([y, s]) => `on the floor at up ${y} there are ${s.all} places to stand, and ${s.reached === s.all ? 'all of them can be walked to from outside' : s.reached ? `only ${s.reached} of them can be walked to from outside` : 'NONE of them can be walked to from outside'}`).join('; ')}. ${dark ? `${dark} of these ${spots.length} places lie where no light in the drawing reaches: creatures can come out there.` : 'Light reaches all of them.'}${before.length ? ` Right by the door stand: ${[...new Set(before)].slice(0, 6).join('; ')}.` : ''}` };
 }

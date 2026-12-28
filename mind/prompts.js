@@ -330,7 +330,7 @@ function lightWords({ spots, dark, nearest }, { night = false, enclosed = false 
   if (!dark && enclosed) return 'Light: it is lit in here, so nothing can come out inside.';
   if (!dark && night) return 'Light: the ground within 10 blocks is lit, so nothing comes out on that. It is open all the same, and it is night: in the dark beyond they come out everywhere, see it from 16 blocks and more, and walk or shoot into the light. No torch stops them; walls, a roof and a shut door do.';
   if (!dark) return 'Light: it is light everywhere within 10 blocks that it can see, so nothing comes out there now. What has come out in a dark place can still walk up to it.';
-  return `Light: ${dark === spots ? 'it is dark all round' : `${dark} of the ${spots} places to stand within 10 blocks are dark, the nearest ${nearest.distance} blocks away at ${nearest.x} ${nearest.y} ${nearest.z}, and the rest are lit`}. Creatures can come out in the dark ones; a torch lights about 13 blocks round it.`;
+  return `Light: ${dark === spots ? 'it is dark all round' : `${dark} of the ${spots} places to stand within 10 blocks are dark, the nearest ${nearest.distance} blocks away at ${nearest.x} ${nearest.y} ${nearest.z}, and the rest are lit`}. Creatures can come out in the dark ones; a torch lights about 13 blocks round it.${enclosed ? '' : ' From there they walk to the lit ones and strike: a lit spot with dark ones beside it is not a safe one, by torchlight or not.'}`;
 }
 
 /** Whether it carries what a tool that breaks rock is made from: planks or cobblestone for the head, sticks, and a table. */
