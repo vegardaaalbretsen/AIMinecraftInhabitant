@@ -1,6 +1,7 @@
 // The build skill: carries out a design the caller gives (see design.js). Building again continues where it stopped.
 import Vec3 from 'vec3';
 import { DIRS } from './compile.js';
+import { matches } from './place.js';
 import { build, planFor, missingMaterials, materialsNeeded, nextItem, isBuilt, rockInWay } from './builder.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
@@ -20,7 +21,9 @@ export const BUILD_SKILLS = {
       const have = bot.inventory.items().filter((i) => i.name === next).reduce((n, i) => n + i.count, 0);
       const miss = next && have < Math.min(16, materialsNeeded(bot, plan)[next] ?? 1) ? missingMaterials(bot, plan) : [];
       const designItems = new Set(plan.blocks.map((b) => b.block));
-      if (plan.size.top - a.y > 3 && !bot.inventory.items().some((i) => SCAFFOLD.includes(i.name) && !designItems.has(i.name) && i.count >= 8)) {
+      // only when what comes next is out of reach from the ground: a floor was refused for want of blocks to climb on
+      const first = plan.blocks.find((b) => !b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b));
+      if (first && first.y - a.y > 3 && !bot.inventory.items().some((i) => SCAFFOLD.includes(i.name) && !designItems.has(i.name) && i.count >= 8)) {
         miss.push(`8 or more blocks to stand on while building high (${SCAFFOLD.filter((s) => !designItems.has(s)).slice(0, 3).join(', ')}), taken down afterwards`);
       }
       const rock = rockInWay(bot, plan); const n = Object.values(rock).reduce((s, v) => s + v, 0);

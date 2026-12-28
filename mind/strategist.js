@@ -5,7 +5,7 @@
 // few minutes it looks over the road, the plan and what may go wrong, and when the plan no longer fits it makes a new one.
 //
 // Rule 1: nothing here says what to want or where a road should lead.
-import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+import { checkFinish, cleanFinish, evaluateFinish, OF_A_DESIGN } from './finish.js';
 import { FINISH_SCHEMA, finishVocabulary, worldFacts, formatPerception, formatEvents, formatDeaths } from './prompts.js';
 
 export const MAX_STAGES = 7; const LEAST_STAGES = 2; const MAX_IFS = 4;
@@ -36,7 +36,7 @@ Answer in this order:
 - road: ${LEAST_STAGES} to ${MAX_STAGES} stages from here ${s.dream ? `towards the dream of ${s.name}'s life, told below: it is what the road is for, and the last stage comes as near to it as can be seen from here;` : `to the largest thing ${s.name} wants, and well past it:`} the first stages mend what is weak now, the later ones are what all that was for, and the last lies some fifty days ahead or more. Each is large, a matter of days and not of minutes, and leaves something that stays when ${s.name} dies. Each makes the next one possible, or much easier. It serves all the open goals together where that can be done, and it takes away what undoes the work before more is built on top of it. what: what is there when the stage is done, how much and where. opens: what can be done then that cannot be done now. days: about how many Minecraft days. finish: a test the game can answer:
 ${finishVocabulary()}
   When a stage holds several things, test the one that comes last or is hardest to get.
-  built and materials_ready belong to a single design and cannot be used here. Set every field the kind does not use to null. Use exact Minecraft names without the "minecraft:" prefix, and only places told below.
+  built, stands, site_ready and materials_ready belong to a single design and cannot be used here. Set every field the kind does not use to null. Use exact Minecraft names without the "minecraft:" prefix, and only places told below.
 - in_reach: something larger than anything ${s.name} wants yet, that this road brings within reach, in one sentence that also says which line of its own life, its nature or what it has found out about itself it grows from. Another person who stood in the same place with the same things would want something else. It is for the part that decides what it wants, which is free to pass it by. null when nothing comes to mind.
 - plan_fits and plan_problem: hold the plan it works on now against what is told below. plan_fits is false only when something in it is not so, cannot work, or works against the road: it counts on things ${s.name} no longer has, leaves out something without which it must fail, or spends days on what leads nowhere. Then plan_problem says exactly what, with the numbers, and the plan is made anew. Otherwise plan_fits is true and plan_problem null. A plan that is only slower than another fits: changing it costs what has been begun.
 - if_so: up to ${MAX_IFS} things that may well happen in the work ahead, from what has happened before: when, a thing ${s.name} can see or notice, and then, what is best done at that moment and why. Things that anybody would do by themselves are left out.
@@ -79,7 +79,7 @@ export function checkStrategy(a, before) {
     if (!Array.isArray(a.road) || a.road.length < LEAST_STAGES || a.road.length > MAX_STAGES) return `the road needs ${LEAST_STAGES} to ${MAX_STAGES} stages`;
     for (const [i, s] of a.road.entries()) {
       if (!s?.what?.trim() || !s.opens?.trim()) return `stage ${i + 1} does not say what is there when it is done, or what it opens`;
-      const bad = checkFinish(s.finish) ?? (['built', 'materials_ready'].includes(s.finish.kind) ? `${s.finish.kind} belongs to a single design and cannot be used for a stage` : null);
+      const bad = checkFinish(s.finish) ?? (OF_A_DESIGN.includes(s.finish.kind) ? `${s.finish.kind} belongs to a single design and cannot be used for a stage` : null);
       if (bad) return `stage ${i + 1}: ${bad}`;
     }
   }

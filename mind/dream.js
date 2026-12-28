@@ -3,7 +3,7 @@
 // about again after something large. Goals come and go beneath it.
 //
 // Rule 1: nothing here says what to dream of, and no example is given. Rule 5: whether it has come true, the game shows.
-import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+import { checkFinish, cleanFinish, evaluateFinish, OF_A_DESIGN } from './finish.js';
 import { FINISH_SCHEMA, finishVocabulary, formatDeaths, formatTastes, worldFacts } from './prompts.js';
 
 const FIRST_AFTER = 1; // days lived before it is asked for the first time: a dream needs something to grow from
@@ -59,7 +59,7 @@ Answer in this order:
 - other_life: how ${n} would live once it has come true, and what has to become different in how ${n} lives now for it to happen at all.
 - shows: one to ${MAX_SIGNS} things that would be so in the game when it has come true, all of them together, none of them so now. The last and largest of it has to be among them, and in the full number it takes: when all of these are so, nothing of the dream may still be missing. what: the thing in words. finish: a test the game can answer:
 ${finishVocabulary()}
-  built and materials_ready belong to a single design and cannot be used here. Set every field the kind does not use to null. Use exact Minecraft names without the "minecraft:" prefix, and only places told below.
+  built, stands, site_ready and materials_ready belong to a single design and cannot be used here. Set every field the kind does not use to null. Use exact Minecraft names without the "minecraft:" prefix, and only places told below.
 
 Answer with JSON only.`;
   const user = `# Who ${n} is
@@ -92,7 +92,7 @@ export function checkDream(a, before, p, known) {
   if (before && !a.what_changed?.trim()) return 'the dream is given up, but what_changed does not say what happened';
   if (!Array.isArray(a.shows) || !a.shows.length || a.shows.length > MAX_SIGNS) return `shows needs one to ${MAX_SIGNS} things`;
   for (const [i, s] of a.shows.entries()) {
-    const bad = checkFinish(s?.finish) ?? (['built', 'materials_ready'].includes(s.finish.kind) ? `${s.finish.kind} belongs to a single design and cannot be used` : null);
+    const bad = checkFinish(s?.finish) ?? (OF_A_DESIGN.includes(s.finish.kind) ? `${s.finish.kind} belongs to a single design and cannot be used` : null);
     if (bad) return `shows ${i + 1}: ${bad}`;
   }
   if (cameTrue({ shows: a.shows.map((s) => ({ ...s, finish: cleanFinish(s.finish) })) }, p, known)) return 'everything in shows is so already today: a dream is far away';

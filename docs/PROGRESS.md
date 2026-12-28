@@ -4,6 +4,11 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- **World `highland` (port 25572), 28 Dec, 20:20 UTC: `vegard2` (A), `frida2` (C), `toto4` (D, the perfect player).** From 18:11 to 20:16 nobody built anything: two hours of gathering, errands for wool and beds, and near-drownings by the shore. Deaths: Vegard 2, Toto (`toto3`) 2, Frida 0. Causes found and mended: see the last rows in `docs/DECISIONS.md`.
+  - Seen in the game with a test person: `clear_site` (48 blocks and 9 of hole in 41 s, a chest left alone) and a building begun with one load (86 of 169 blocks), `tools/site-test.js`; sowing, harvesting and breeding, `tools/growing-test.js`.
+  - Seen in a life: `stored`. **Not seen yet in a life**: a plot cleared, any wall, crops, animals kept, `leave` and `empty_furnace`, prospecting past the first ore.
+  - Known: walking still leaves blocks behind (it now costs the search more to put one down), and what closed a shelter stays standing until somebody clears it.
+  - Next: watch whether the three clear a plot and build. If `toto4` does not, look for the fault in the brain and not in the person.
 - The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. The richer sheets `A` and `B` replaced the old ones; the lives `vegard`, `frida` and `toto2` share one new world, `valley` (port 25571). `dig_way` (digging in any shape) and the memory of holes and of other people's places have passed unit tests only: still to be seen in the game. In the old world Halvor finished a building and slept in a bed inside it on day 71, 14:51 UTC.
 - Cleaned up (28 Dec): the one-off tests `quarry-test`, `wait-test`, `escape-test`, `vein-test`, `water-test` and `night-trial`, and the lives `test2` and `test3`, are gone from the project. Where they are named further down, look in Git.
 - Buildings that are used (28 Dec, see `docs/DECISIONS.md`): designs hold a bed, chest and furnace; tested with a test person (`tools/furnish-test.js`). **Not seen yet**: Halvor or Toto with a bed inside a building of their own, and goals that are larger than before. Watch both.

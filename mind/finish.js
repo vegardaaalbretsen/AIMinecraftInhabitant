@@ -7,6 +7,8 @@ export const FINISH_KINDS = {
   owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together. wool, bed, log, planks, door and the like count every colour and wood of it' },
   stored: { args: { item: 'string', count: 'number' }, says: 'at least <count> of <item> lie in its chests, as it last saw them. What it still carries does not count: this is the test for putting something away, which owns_item cannot show' },
   materials_ready: { args: {}, says: 'it has, carried and in its chests together, everything the design still takes; what stands already counts (only with a design)' },
+  site_ready: { args: {}, says: 'the plot for the design, and two blocks round it, is bare and level: no tree, pillar or loose block on it and no hole in it (only with a design)' },
+  stands: { args: { count: 'number' }, says: 'at least <count> blocks of the design stand in the world, in their place (only with a design)' },
   built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
   block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'one single <block> is in sight within <radius> blocks of x y z. It shows one block and nothing more, so it cannot show that a larger work is done' },
@@ -15,6 +17,9 @@ export const FINISH_KINDS = {
   food_at_least: { args: { count: 'number' }, says: 'its food is at least <count> of 20' },
   slept: { args: {}, says: 'it has slept in a bed since the project began' },
 };
+
+/** Tests that hold a design against the world: without one they say nothing. */
+export const OF_A_DESIGN = ['built', 'materials_ready', 'site_ready', 'stands'];
 
 /** Returns what is wrong with a finish test, or null if it is well formed. */
 export function checkFinish(f) {
@@ -71,6 +76,16 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
       if (!survey?.loaded) return { done: false, evidence: 'the design has not been measured from here' };
       const lacks = Object.entries(survey.needs).map(([k, n]) => { const o = owned?.(k) ?? { carried: 0, stored: 0 }; return [k, n - o.carried - o.stored]; }).filter(([, n]) => n > 0);
       return { done: !lacks.length, evidence: lacks.length ? `still lacks ${lacks.map(([k, n]) => `${n} ${k}`).join(', ')}` : 'has everything the design still takes' };
+    }
+    case 'site_ready': {
+      if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };
+      if (survey.right > survey.total / 20) return { done: true, evidence: `${survey.right} blocks of the design stand there already` };
+      const y = survey.yard ?? { above: survey.clear ?? 0, holes: survey.fill ?? 0 };
+      return { done: !y.above && !y.holes, evidence: y.above || y.holes ? `${y.above} blocks still stand on the plot and ${y.holes} blocks of hole are in it` : 'the plot is bare and level' };
+    }
+    case 'stands': {
+      if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };
+      return { done: survey.right >= f.count, evidence: `${survey.right} blocks of the design stand, of the ${f.count} meant here and ${survey.total} in all` };
     }
     case 'built': {
       if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };
