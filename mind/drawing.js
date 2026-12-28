@@ -21,10 +21,25 @@ const unwrap = (c) => { if (!plainObject(c)) return {}; const k = KINDS.find((n)
 
 /** What lies on the table after an answer: only what it names is changed, null takes a part away. */
 export function putDown(design, a) {
-  const next = a.anew ? {} : { ...(design ?? {}) };
-  for (const [k, v] of Object.entries(unwrap(a.change))) if (v === null) delete next[k]; else next[k] = v;
-  if (Array.isArray(a.more) && a.more.length) next.details = [...(Array.isArray(next.details) ? next.details : []), ...a.more.filter(plainObject)];
+  const next = a.anew ? {} : { ...(design ?? {}) }; const c = { ...(plainObject(a.change) ? a.change : {}) };
+  // a patch beside a dwelling, put down under its own name, is a second thing: once it made the whole drawing a patch
+  if (next.kind || c.kind || c.footprint) for (const k of KINDS) if (plainObject(c[k]) && k !== (next.kind ?? c.kind)) delete c[k];
+  if (next.kind && KINDS.includes(c.kind) && c.kind !== next.kind) delete c.kind;
+  for (const [k, v] of Object.entries(unwrap(c))) if (v === null) delete next[k]; else next[k] = v;
+  if (Array.isArray(a.more) && a.more.length) next.details = [...(Array.isArray(next.details) ? next.details : []), ...a.more.filter((x) => plainObject(x) && !KINDS.includes(x.kind))];
   return next;
+}
+
+/** The other works an answer puts beside the one on the table: each needs a drawing of its own. */
+export function besides(design, a) {
+  const kind = a.anew ? a.change?.kind : design?.kind ?? a.change?.kind; const c = plainObject(a.change) ? a.change : {}; if (!kind && !c.footprint) return [];
+  return [...new Set([...KINDS.filter((k) => plainObject(c[k])), ...(Array.isArray(a.more) ? a.more : []).map((x) => x?.kind)])].filter((k) => KINDS.includes(k) && k !== kind);
+}
+
+/** A drawing that was turned into a patch by that fault, as it was meant. */
+export function mended(d) {
+  if (d?.kind !== 'garden' || !(d.floors && d.wall_height && d.roof && d.materials)) return d;
+  const { border, gate, soil, plants, ...rest } = d; return { ...rest, kind: 'building' };
 }
 
 /**
@@ -83,6 +98,7 @@ export async function draw({ s, old = null, ask, look, onSheet = () => {} }) {
   for (let sheet = 1; sheet <= SHEETS; sheet++) {
     let a; try { a = await ask(drawingMessages(s, { design, picture, problem, notes, sheet })); if (!plainObject(a)) throw new SyntaxError('no answer'); } catch (e) { if (!(e instanceof SyntaxError)) throw e; problem = `The last answer could not be read (${e.message}), so nothing on the table was changed.`; onSheet(sheet, null, { questions: [problem] }); continue; }
     if (a.ideas?.length) ideas = a.ideas; if (a.seen?.trim()) { seen = a.seen.trim(); notes.push(seen.slice(0, 400)); }
+    const more = besides(design, a); if (more.length) notes.push(`(One sheet holds one work. Left off this one: ${more.join(', ')}. Each can be drawn by itself afterwards, in a plan of its own.)`);
     const next = putDown(design, a); const same = JSON.stringify(next) === shown;
     if (same && good && a.done) return { design: next, sheets: sheet, ideas, seen };
     if (same && a.done && !good && old && !problem) return { design: next, sheets: sheet, ideas, seen };

@@ -17,6 +17,7 @@ import Vec3 from 'vec3';
 
 import { placeBed } from './bed.js';
 import { GROWING } from './growing.js';
+import { ANY } from './names.js';
 import { NEEDS_ROOM, bedWays, overBed, roomWords } from './spots.js';
 import { lacking, inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
@@ -132,6 +133,12 @@ export const SKILLS = {
     args: { item: 'string', count: 'number?' },
     timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
+      if (ANY.test(a.item) && !item(a.item)) { // bed, planks, door: the kind it has the things for
+        const kinds = Object.keys(bot.registry.itemsByName).filter((n) => n.endsWith(`_${a.item}`) && mc.getItemCraftingRecipes(n)?.length); const have = inv(bot);
+        const short = (n) => Math.min(...mc.getItemCraftingRecipes(n).map((r) => Object.entries(r[0]).reduce((t, [k, c]) => t + Math.max(0, c - (have[k] ?? 0)), 0)));
+        const best = kinds.sort((x, y) => short(x) - short(y))[0]; if (!best) return [`a recipe for ${a.item}`];
+        if (short(best) > 0) return [`${lacking(mc.getItemCraftingRecipes(best), have, best)} (the kind of ${a.item} it is nearest to; all of one kind go into one)`]; a.item = best;
+      }
       if (!item(a.item) || !mc.getItemCraftingRecipes(a.item)?.length) return [`a recipe for ${a.item}`];
       const id = mc.getItemId(a.item);
       if (bot.recipesFor(id, null, 1, null).length) return [];

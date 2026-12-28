@@ -101,8 +101,9 @@ export const SOCIAL = {
       if (!seenPlayer(bot, a.player)) miss.push(`${a.player} in sight${whoIsIn(bot)}`);
       return miss;
     },
-    run: async (bot, a) => { a._t0 = Date.now(); await skills.giveToPlayer(bot, a.item, a.player, a.count ?? 1); await wait(800); },
+    run: async (bot, a) => { a._t0 = Date.now(); a._got = await skills.giveToPlayer(bot, a.item, a.player, a.count ?? 1); await wait(800); },
     done: (bot, a, before) => {
+      if (a._got) return true; // seen flying to them, even when the game had not said yet what it was
       const given = (bot.inhabitant?.collectedBy?.(a.player, a._t0 ?? Date.now()) ?? []).filter((c) => c.item === a.item).reduce((n, c) => n + c.count, 0);
       return (inv(bot)[a.item] ?? 0) <= (before[a.item] ?? 0) - (a.count ?? 1) && given >= (a.count ?? 1);
     },

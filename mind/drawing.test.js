@@ -32,3 +32,11 @@ test('what somebody explained is know-how from then on, beside what one knew bef
   const w = craftOf(log, { knows: '**Roofs.** Old.' }, () => 'Fay'); assert.match(w, /Old\.[\s\S]*- Fay, day \?: Do it so\.\n- Fay, day \?: And so\.$/);
   assert.deepEqual(goodAt({ knows: '**Roofs.** a\n\n**The ground.** b' }), ['roofs', 'the ground']); assert.equal(teachers([{ called: 'X' }]), null); assert.match(teachers([{ called: 'Fay', good_at: ['roofs'] }]), /Fay knows.*roofs.*asked/); log.close();
 });
+
+test('a patch put down beside a dwelling does not make the dwelling a patch', async () => {
+  const { putDown, besides, mended } = await import('./drawing.js');
+  const d = { kind: 'building', floors: 2, wall_height: 5, roof: { shape: 'gable' }, materials: { walls: 'oak_planks' } }; const a = { change: { footprint: { shape: 'rect', width: 11, depth: 13 }, garden: { kind: 'garden', soil: 'farmland' } }, more: [{ kind: 'fence', points: [] }, { block: 'torch', from: [0, 1, 0] }] };
+  const n = putDown(d, a); assert.equal(n.kind, 'building'); assert.equal(n.soil, undefined); assert.equal(n.footprint.depth, 13); assert.equal(n.details.length, 1); assert.deepEqual(besides(d, a), ['garden', 'fence']);
+  assert.equal(putDown(null, { change: { garden: { soil: 'farmland' } } }).kind, 'garden'); assert.equal(putDown(null, { change: { building: { floors: 1 } } }).kind, 'building');
+  assert.deepEqual(mended({ ...d, kind: 'garden', soil: 'farmland', border: 'oak_log' }), d); assert.equal(mended({ kind: 'garden', soil: 'farmland' }).kind, 'garden');
+});

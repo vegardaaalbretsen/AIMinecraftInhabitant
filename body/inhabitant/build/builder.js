@@ -11,7 +11,7 @@ import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
 import { picture } from './picture.js';
 import { blockInfo } from './info.js';
-import { placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
+import { SOWN, placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
 import { openGround, standingOn } from './ground.js';
 
@@ -66,7 +66,7 @@ export function materialsNeeded(bot, plan, contents = true) {
   }
   const cp = columnPlan(bot, plan.columns);
   for (const c of plan.columns) {
-    if (c.mode === 'replace_top') { add(c.block); continue; }
+    if (c.mode === 'replace_top') { if (c.block !== 'farmland') add(c.block); continue; } // earth is tilled where it lies
     const p = cp.get(c);
     for (const b of p ? p.stack : [c.block]) add(b);
   }
@@ -246,6 +246,12 @@ export async function build(bot, a) {
   const reserved = bot.reserved_blocks ?? (bot.reserved_blocks = new Map());
   for (const it of designItems) reserved.set(it, Date.now() + 3600_000); // Mindcraft's own paths do not build with them
 
+  // nobody can carry tilled earth or a growing plant: the one is made with a hoe, the other sown
+  const hoe = () => bot.inventory.items().find((i) => i.name.endsWith('_hoe')) ?? null;
+  const onto = async (p, it) => { if (bot.entity.position.distanceTo(p.offset(0.5, 1, 0.5)) > 3.6) await skills.goToPosition(bot, p.x, p.y + 1, p.z, 2); await bot.equip(it, 'hand'); await bot.activateBlock(bot.blockAt(p), new Vec3(0, 1, 0)); await new Promise((r) => setTimeout(r, 250)); };
+  const till = async (p) => { const up = p.offset(0, 1, 0); if (!isEmpty(bot.blockAt(up)) || !/^(air|cave_air)$/.test(bot.blockAt(up)?.name ?? '')) await clear(bot, up, protect, scaffold); if (bot.blockAt(p)?.name !== 'farmland') { if (!/^(grass_block|dirt|dirt_path)$/.test(bot.blockAt(p)?.name ?? '')) return false; await onto(p, hoe()); } return bot.blockAt(p)?.name === 'farmland'; };
+  const sow = async (p, seed, crop) => { const it = bot.inventory.items().find((i) => i.name === seed); if (!it || bot.blockAt(p)?.name !== 'farmland') return false; await onto(p, it); return bot.blockAt(p.offset(0, 1, 0))?.name === crop; };
+
   const placeOne = async (b, reason = b.part) => {
     const pos = new Vec3(b.x, b.y, b.z);
     if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
@@ -294,10 +300,11 @@ export async function build(bot, a) {
     for (const c of plan.columns.filter((c) => !c.after).concat(plan.columns.filter((c) => c.after))) {
       if (stop()) return stats;
       if (columnDone(bot, c, cp)) { stats.already++; continue; }
-      if (without(c.block)) return stats;
+      if (c.block === 'farmland' ? !hoe() && without('hoe') : without(c.block)) return stats;
       if (c.mode === 'replace_top') {
         const g = groundAt(bot, c.x, c.z, c.near_y);
         if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
+        if (c.block === 'farmland') { if (await till(new Vec3(c.x, g, c.z))) stats.placed++; else stats.failed.push({ x: c.x, y: g, z: c.z, block: 'farmland', why: `${bot.blockAt(new Vec3(c.x, g, c.z))?.name} cannot be tilled, or something stands on it` }); continue; }
         if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z), protect, scaffold); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
         continue;
       }
@@ -307,6 +314,7 @@ export async function build(bot, a) {
         const y = p.ground + 1 + i;
         const cur = bot.blockAt(new Vec3(c.x, y, c.z))?.name;
         if (cur === b) continue;
+        if (SOWN[b]) { if (await sow(new Vec3(c.x, y - 1, c.z), SOWN[b], b)) stats.placed++; else stats.failed.push({ x: c.x, y, z: c.z, block: b, why: 'it could not be sown there' }); continue; }
         if (!isEmpty(bot.blockAt(new Vec3(c.x, y, c.z)))) await clear(bot, new Vec3(c.x, y, c.z), protect, scaffold); // a gate where a post must go, or the like
         await placeOne({ x: c.x, y, z: c.z, block: b, props: b === c.block ? (c.props ?? {}) : {}, part: i === p.stack.length - 1 ? c.part : `${c.part}, raised where the ground drops` });
       }

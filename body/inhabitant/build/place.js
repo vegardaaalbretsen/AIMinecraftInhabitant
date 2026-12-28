@@ -17,7 +17,9 @@ export const isEmpty = (b) => !b || EMPTY.has(b.name) || (b.boundingBox === 'emp
 const solid = (b) => !!b && b.boundingBox === 'block' && !USES.test(b.name);
 
 /** The name of the item that places this block. */
-export const itemFor = (block) => block.replace(/_wall_(torch|sign|banner|head|skull)$/, '_$1').replace(/^wall_torch$/, 'torch');
+/** What is in the hand for a block that is sown and not set. */
+export const SOWN = { wheat: 'wheat_seeds', beetroots: 'beetroot_seeds', carrots: 'carrot', potatoes: 'potato', melon_stem: 'melon_seeds', pumpkin_stem: 'pumpkin_seeds' };
+export const itemFor = (block) => SOWN[block] ?? block.replace(/_wall_(torch|sign|banner|head|skull)$/, '_$1').replace(/^wall_torch$/, 'torch');
 
 /** Grass spreads over dirt in the light and dies where it is covered: the same block to a builder, or it never gets done. */
 const SOIL = new Set(['dirt', 'grass_block']);
