@@ -192,7 +192,7 @@ export class Mind {
     } else if (kind === 'heard') { this.#heard(details);
     } else if (kind === 'person_near') { this.#came(details.name);
     } else if (kind === 'person_left') { this.near.delete(details.name);
-    } else if (kind === 'danger' || kind === 'damaged' || kind === 'received') {
+    } else if (kind === 'danger' || kind === 'damaged' || kind === 'received' || kind === 'thrown_near') {
       if (kind === 'danger') this.#remark(`A ${details.creature} has just come into sight, ${details.distance} blocks from you.`, this.#lastId('danger'));
       this.wakeup?.(); // the Planner may want to react sooner than its next turn
     }

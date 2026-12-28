@@ -3664,7 +3664,9 @@ export async function giveToPlayer(bot, itemType, username, num=1) {
     };
     bot.on('physicsTick', holdAim);
     let given = false, taken_back = false;
-    const onCollect = (collector) => {
+    const onCollect = (collector, entity) => {
+        let name = null; try { name = entity?.getDroppedItem?.()?.name ?? null; } catch { /* not known: counted as before */ }
+        if (name && name !== itemType) return; // they picked up something else beside it
         if (collector?.username === username) given = true;
         else if (collector === bot.entity) taken_back = true;
     };
@@ -3705,7 +3707,7 @@ export async function giveToPlayer(bot, itemType, username, num=1) {
         return true;
     }
     if (taken_back) log(bot, `Failed to give ${itemType} to ${username}: you picked it up again before they did.`);
-    else log(bot, `Tossed ${itemType} to ${username}, but they have not picked it up yet${plan.in_reach < 1 ? ': it lies near them, where they have to walk to it' : ''}.`);
+    else log(bot, `Tossed ${itemType} to ${username}, but they have not picked it up yet. It lies at ${Math.floor(plan.rest.x)} ${Math.floor(plan.rest.y)} ${Math.floor(plan.rest.z)}; walking over it takes it back${plan.in_reach < 1 ? ': it lies near them, where they have to walk to it' : ''}.`);
     return false;
 }
 

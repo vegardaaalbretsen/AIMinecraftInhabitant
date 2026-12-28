@@ -8,7 +8,15 @@ import { canSeeEntity } from './perceive.js';
 const WAIT_AT = 6;      // blocks: further behind than this, the leader stops and waits
 const GIVE_UP_AT = 24;  // blocks: further than this ...
 const GIVE_UP_S = 30;   // ... for this long, and the one being led has wandered off
+const LIES_MS = 3000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Who threw what has just appeared: the nearest player whose hands it can have come from, or null when that is itself. */
+export function threwIt(bot, at) {
+  const hand = (e) => e.position.offset(0, 1.3, 0).distanceTo(at);
+  const best = Object.values(bot.players).filter((p) => p.entity && p.entity !== bot.entity && hand(p.entity) < 1.6).sort((a, b) => hand(a.entity) - hand(b.entity))[0];
+  return !best || (bot.entity && hand(bot.entity) <= hand(best.entity)) ? null : best.username;
+}
 
 /**
  * Watches who throws and who picks up items. The game shows a player throwing an item from their hand and the item
@@ -19,11 +27,15 @@ export function installSocial(bot, emit) {
   const collected = [];      // {by, item, count, at}, the last 100 pickups by players
   bot.on('entitySpawn', (e) => {
     if (e.name !== 'item' || !e.position) return;
-    for (const p of Object.values(bot.players)) {
-      const pe = p.entity;
-      if (!pe || pe === bot.entity) continue;
-      if (pe.position.offset(0, 1.3, 0).distanceTo(e.position) < 1.6) { thrower.set(e.id, p.username); break; }
-    }
+    const from = threwIt(bot, e.position); if (!from) return;
+    thrower.set(e.id, from);
+    // thrown its way and still lying there: said, or the two of them look for it, throw again and take back their own
+    setTimeout(() => {
+      try {
+        if (!thrower.has(e.id) || !bot.entities[e.id] || !(dist(bot, e.position) <= 6)) return; const it = e.getDroppedItem?.(); if (!it?.name) return;
+        const p = e.position.floored(); emit('thrown_near', { from, item: it.name, count: it.count ?? 1, x: p.x, y: p.y, z: p.z, note: 'it lies on the ground there and has not been picked up' });
+      } catch { /* gone in the meantime */ }
+    }, LIES_MS);
   });
   bot.on('playerCollect', (collector, item) => {
     let it = null;
