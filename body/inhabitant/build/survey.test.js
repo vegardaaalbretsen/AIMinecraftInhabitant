@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { survey, nextItem, planFor, tooHard } from './builder.js';
 import { matches } from './place.js';
+import { liftWords } from '../../../mind/plan.js';
 
 /** A flat world with its top ground block at y 64; blocks put in it are remembered. */
 function world(put = {}) {
@@ -111,4 +112,11 @@ test('what comes with another block is put down by that other one: a head by its
   const foot = { block: 'red_bed', x: 5, y: 65, z: 5, props: { facing: 'west', part: 'foot' } }; const head = { block: 'red_bed', x: 4, y: 65, z: 5, props: { facing: 'west', part: 'head' }, auto: true };
   const low = { block: 'oak_door', x: 1, y: 65, z: 1, props: {} }; const up = { block: 'oak_door', x: 1, y: 66, z: 1, props: {}, auto: true };
   const all = [low, up, foot, head]; assert.equal(comesWith(all, head), foot); assert.equal(comesWith(all, up), low);
+});
+
+test('a site chosen on top of a tree is told as that, with what it would take on the ground, and leaves carry no foundation', () => {
+  const put = {}; for (let x = -1; x < 6; x++) for (let z = -5; z < 2; z++) for (let y = 68; y <= 70; y++) put[`${x},${y},${z}`] = 'oak_leaves'; for (let y = 65; y < 68; y++) put[`2,${y},-2`] = 'oak_log';
+  const s = survey(world(put), { ...site, y: 70 }); assert.equal(s.lift.by, 6); assert.equal(s.lift.level, 64); assert.equal(s.lift.at_level.fill, 0); assert.ok(s.lift.trees >= 25);
+  assert.ok(s.fill >= 125, 'down through the leaves to the ground'); assert.equal(survey(world(), site).lift, null);
+  assert.match(liftWords(s), /hang 6 blocks above the ground, which lies at y 64 there: what seemed ground is the top of trees.*With y 64 instead, 0 blocks/);
 });
