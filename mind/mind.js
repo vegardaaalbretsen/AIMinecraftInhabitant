@@ -1250,6 +1250,7 @@ export class Mind {
 
   async #perceive() {
     const p = await this.body.perceive();
+    if (p.online && this.talker) p.online_called = p.online.map((n) => this.talker.called(n));
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, online: p.online ?? null, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
     this.#remember(p); await this.#seeHome(p); await this.#seeOthers(p); this.#keepWord(p.where); this.#reachOut(p);

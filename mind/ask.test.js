@@ -28,3 +28,8 @@ test('the part that chooses actions chooses to ask, the talker says it, and the 
   const r = log.recent(9, 'action_result')[0].details; assert.equal(r.skill, 'ask'); assert.equal(r.ok, true, JSON.stringify(r)); assert.match(told, /You have decided to ask Ola for this: nine of the stuff/);
   assert.equal(log.recent(9, 'asked_for_help')[0].details.to, 'OlaBody'); assert.equal(log.recent(9, 'said')[0].details.to_whom, 'OlaBody');
 });
+test('a request that calls one by name does not go to another whose name begins alike', () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); const on = ['OlaNor', 'Ola'];
+  assert.match(askProblem(log, { player: 'OlaNor', what: 'Ola, bring the rope' }, on), /words are to Ola, and player is OlaNor/);
+  assert.equal(askProblem(log, { player: 'Ola', what: 'Ola, bring the rope' }, on), null); assert.equal(askProblem(log, { player: 'OlaNor', what: 'Hello, bring the rope' }, on), null); log.close();
+});

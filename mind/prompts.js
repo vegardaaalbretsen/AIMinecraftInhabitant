@@ -289,7 +289,7 @@ export function formatPerception(p, home) {
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
-    p.online ? `Players in this world at this moment, near or far: ${p.online.join(', ') || 'nobody else'}. Nobody else is in it now.` : null,
+    p.online ? `Players in this world at this moment, near or far: ${(p.online_called ?? p.online).join(', ') || 'nobody else'}. Nobody else is in it now.` : null,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].filter((l) => l != null).join('\n');
 }
