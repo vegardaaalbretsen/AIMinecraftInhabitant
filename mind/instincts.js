@@ -30,6 +30,12 @@ export function bond(log, where) {
 }
 const bondWords = (b) => `the place it is bound to most is around x ${b.x}, z ${b.z}, where it has slept ${b.nights} time(s) and put down ${b.blocks} blocks with its own hands: ${b.far <= 60 ? 'it is there' : `${b.far} blocks from here`}`;
 
+/** Where somebody said they were, in their own words: the last line of theirs with a place in it. */
+export function toldPlace(log, name) {
+  const e = log.db.prepare("SELECT mc_day, json_extract(details, '$.text') text FROM events WHERE kind = 'heard' AND json_extract(details, '$.from') = ? ORDER BY id DESC LIMIT 60").all(name).find((r) => /-?\d+\D{1,8}-?\d+/.test(r.text ?? ''));
+  return e ? `on day ${e.mc_day} they said: "${e.text.slice(0, 160)}"` : null;
+}
+
 /**
  * How it is to be away from somebody it is bound to: nothing while they are together, more with time and with distance.
  * @param {{name:string, called:string, strong:number}} k
@@ -38,7 +44,7 @@ export function missing(log, p, k) {
   if ((p.entities ?? []).some((e) => e.name === k.name)) return [0, `${k.called} is right here`];
   const w = p.where ?? {}; const about = (kinds, key) => log.db.prepare(`SELECT mc_day, mc_time, x, z FROM events WHERE kind IN (${kinds.map(() => '?').join()}) AND mc_day IS NOT NULL AND json_extract(details, '$.${key}') = ? ORDER BY id DESC LIMIT 1`).get(...kinds, k.name);
   const seen = about(['person_met', 'person_near', 'person_left'], 'name'); const heard = about(['heard'], 'from'); const days = (e) => Math.max(0, at(w) - at(e)) / DAY;
-  const gone = p.online && !p.online.includes(k.name) ? `. ${k.called} is not in this world just now` : ''; const ago = (d) => (d < 0.05 ? 'just now' : d < 1 ? `${Math.max(1, Math.round(d * 20))} minutes ago` : `${Math.round(d * 10) / 10} days ago`);
+  const told = toldPlace(log, k.name); const gone = p.online && !p.online.includes(k.name) ? `. ${k.called} is not in this world just now` : `. Where ${k.called} is now it does not know${told ? `, but ${told}` : ' and has not been told; only asking in the chat or finding them shows it'}`; const ago = (d) => (d < 0.05 ? 'just now' : d < 1 ? `${Math.max(1, Math.round(d * 20))} minutes ago` : `${Math.round(d * 10) / 10} days ago`);
   if (!seen) return [(heard ? 0.4 : 0.6) * k.strong, `it has not seen ${k.called} yet in this world${heard ? `, only heard from there, ${ago(days(heard))}` : ''}${gone}`];
   const far = seen.x == null || w.x == null ? 0 : flat(seen, w); const alone = Math.min(days(seen), heard ? days(heard) + days(seen) / 2 : Infinity);
   return [(0.5 * Math.min(1, alone) + 0.5 * Math.min(1, Math.max(0, far - 40) / 300)) * k.strong, `it last saw ${k.called} ${ago(days(seen))}, ${far < 1 ? 'here' : `${Math.round(far)} blocks from here, around x ${Math.round(seen.x)}, z ${Math.round(seen.z)}`}${heard ? `, and last heard a word ${ago(days(heard))}` : ''}${gone}`];

@@ -47,7 +47,8 @@ export function installHearing(bot, emit, hears = {}) {
     const away = far == null || far > HEARS;
     if (!s.private && away && !calls(s, hears)) return; // said too far away, and not to it
     const at = far != null && far <= HEARS ? lookedAt(bot, e) : null;
-    emit('heard', { ...s, distance: far, ...(away && !s.private ? { far: true } : {}), ...(at ? { looking_at: at } : {}) });
+    // how far off somebody is shows only to the eye: through rock a line in the chat tells nothing of where it comes from
+    emit('heard', { ...s, distance: far != null && seenPlayer(bot, s.from) ? far : null, ...(away && !s.private ? { far: true } : {}), ...(at ? { looking_at: at } : {}) });
   });
 
   const here = new Map(); // name -> when last near

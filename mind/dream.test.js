@@ -13,7 +13,7 @@ const p = { inventory: {} }; const old = dreamFrom(dream(), 3);
 
 test('a dream is asked for after some days of life, and again only after something large', () => {
   let where = { mc_day: 5 }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); const add = (kind, details = {}) => { log.append({ source: 't', kind, details }); };
-  add('spawned'); assert.equal(dreamDue(log, null, 6), null); assert.match(dreamDue(log, null, 7).why, /some days/);
+  add('spawned'); assert.equal(dreamDue(log, null, 5), null); assert.match(dreamDue(log, null, 6).why, /first day of life/);
   where = { mc_day: 7 }; add('dream_set', old); assert.equal(dreamDue(log, old, 20), null, 'nothing large has happened');
   add('death', { message: 'it fell' }); assert.equal(dreamDue(log, old, 9), null, 'too soon'); assert.match(dreamDue(log, old, 11).why, /it died \(it fell\)/);
   where = { mc_day: 11 }; add('dream_kept'); assert.equal(dreamDue(log, old, 30), null); add('dream_reached'); assert.match(dreamDue(log, old, 11).why, /come true/);
