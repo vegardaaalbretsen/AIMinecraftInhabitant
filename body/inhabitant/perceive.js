@@ -3,6 +3,7 @@ import { whereIs } from './interface.js';
 import Vec3 from 'vec3';
 import { canSeeEntity } from './known.js';
 import { scan } from './scan.js';
+import { darkSpots } from './light.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
 const WOOL = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
@@ -67,6 +68,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
     is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, thundering: !!bot.isRaining && bot.thunderState > 0, sleeping: !!bot.isSleeping,
     in_water: !!me.isInWater, on_ground: !!me.onGround,
+    lit: safe(() => darkSpots((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), !!bot.time?.isDay, (p) => bot.inhabitant?.recalls?.(p) != null)) ?? null,
     roof: roofAbove(bot), walled_in: walledIn(bot),
     effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
     biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,

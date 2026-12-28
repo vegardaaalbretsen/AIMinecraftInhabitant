@@ -47,6 +47,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   bot._client.on('registry_data', (packet) => {
     if (String(packet.id).endsWith('damage_type') && packet.entries) bot.inhabitant = { ...(bot.inhabitant ?? {}), damageTypes: packet.entries.map((e) => String(e.key).replace('minecraft:', '')) };
   });
+  keepOwnThings();
   watchAggro(bot);
   installReflexes(bot);
 
@@ -223,3 +224,10 @@ function guardChat(bot, emit) {
 const flat = (r) => (typeof r === 'string' ? r : JSON.stringify(r)).slice(0, 500);
 
 export { whereIs };
+
+/** No path goes through a bed, a furnace or a table: Halvor dug through his own bed on the way to his chest. The pathfinder spares only chests by itself. */
+function keepOwnThings() {
+  const M = pathfinderPkg.Movements.prototype; if (M.sparesOwnThings) return;
+  M.sparesOwnThings = true; const safe = M.safeToBreak;
+  M.safeToBreak = function (block, ...rest) { return !/_bed$|chest$|barrel$|furnace$|smoker$|crafting_table$|shulker_box$|anvil$|brewing_stand$|enchanting_table$/.test(block?.name ?? '') && safe.call(this, block, ...rest); };
+}

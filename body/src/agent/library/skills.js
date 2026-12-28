@@ -5470,6 +5470,8 @@ function shelterPlan(bot, cell, hostiles) {
     return cells;
 }
 
+/** What nobody digs away by accident: a sleeper who woke on his bed dug his pit through it. */
+const OWN_THINGS = /_bed$|chest$|barrel$|furnace$|smoker$|crafting_table$|shulker_box$|anvil$|brewing_stand$|enchanting_table$/;
 /** True when the bot stands on 2-deep soft ground it can dig down into and cap over its head with zero starting blocks. */
 function canDigBunker(bot) {
     const cell = bot.entity.position.offset(0, 0.01, 0).floored();
@@ -5478,6 +5480,7 @@ function canDigBunker(bot) {
     const d1 = cell.offset(0, -1, 0), d2 = cell.offset(0, -2, 0), d3 = cell.offset(0, -3, 0);
     const b1 = bot.blockAt(d1), b2 = bot.blockAt(d2);
     if (!b1 || !b2 || b1.boundingBox !== 'block' || b2.boundingBox !== 'block') return false;
+    if (OWN_THINGS.test(b1.name) || OWN_THINGS.test(b2.name)) return false;
     if (!b1.diggable || !b2.diggable || bot.digTime(b1) >= 1000 || bot.digTime(b2) >= 1000) return false;
     // avoid falling blocks (sand/gravel) that would suffocate when capped or collapse walls
     if (/sand|gravel|concrete_powder/.test(b1.name) || /sand|gravel|concrete_powder/.test(b2.name)) return false;
@@ -5511,7 +5514,7 @@ export async function digIn(bot) {
     const down = cell.offset(0, -1, 0);
     const need_no_pit = shelterPlan(bot, cell, hostiles).length;
     const skip_pit = bot.health <= 7 && archersInSight(bot, 22).length > 0 && count() >= need_no_pit;
-    let pit = !skip_pit && !!under && under.boundingBox === 'block' && under.diggable && bot.digTime(under) < 1500
+    let pit = !skip_pit && !!under && !OWN_THINGS.test(under.name) && under.boundingBox === 'block' && under.diggable && bot.digTime(under) < 1500
         && solidAt(bot, down.offset(0, -1, 0)) && SIDES.every(side => solidAt(bot, down.plus(side)))
         && !SIDES.some(side => /water|lava/.test(bot.blockAt(cell.plus(side))?.name ?? ''));
     const need = shelterPlan(bot, pit ? down : cell, hostiles).length;
