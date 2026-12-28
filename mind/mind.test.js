@@ -492,6 +492,16 @@ test('a building drawn without a wish is kept only after it was asked once how i
   assert.equal(log.recent(20, 'model_answer_invalid').filter((e) => /ever having said how it should be/.test(e.details.problem)).length, 1);
 });
 
+test('whoever plans sees how its building looks, and is told once when nobody could get into it', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; const design = { design_json: '{"kind":"building"}', x: 1, y: 64, z: 2, facing: 'south' }; const plan = planOf(['put it up', fin('built')]); let drawnOnce = false;
+  const survey = (a) => (a.look ? { questions: [], picture: 'THE PICTURE', shut: drawnOnce } : { questions: [], loaded: true, total: 40, right: 2, parts: {}, needs: { aa: 10 }, clear: 0, built: false });
+  const queue = fakeQueue({ director: () => { if (++n > 2) return keepAnswer(); if (n === 2) drawnOnce = true; return goalAnswer({ design, plan }); }, planner: () => act('eat') });
+  const mind = start({ log, queue, body: new FakeBody({ survey, skills: { eat: () => ({ ok: true }) } }) });
+  await until(() => log.recent(20, 'plan_kept').length >= 1); await mind.stop();
+  assert.equal(log.recent(50, 'director_woke').filter((e) => /nobody could get into the building/.test(e.details.trigger)).length, 1);
+  assert.match(queue.calls.filter((c) => decides(c)).at(-1).req.messages[1].content, /How the drawing looks:[^]*THE PICTURE/);
+});
+
 test('several goals: one is put aside with its plan and taken up again where it stopped, also after a restart', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; let first = null;
   const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
