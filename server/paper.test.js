@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parseProperties, mergeProperties, wantedProperties, applyAntiXray, readAntiXray, eulaAccepted } from './paper.js';
+import { parseProperties, mergeProperties, wantedProperties, applyAntiXray, readAntiXray, eulaAccepted, rulesOf } from './paper.js';
 import { loadConfig } from '../config/load.js';
 
 const config = loadConfig();
@@ -23,6 +23,8 @@ test('the configured server only listens on this computer and keeps the plan set
   assert.equal(p['allow-flight'], 'true');
   assert.equal(p['pause-when-empty-seconds'], '60');
   assert.equal(config.server.gamerules.players_sleeping_percentage, '101');
+  assert.equal(rulesOf(config.server, config.lives.dev).players_sleeping_percentage, '100', 'in dev the night is skipped when all sleep');
+  assert.equal(rulesOf(config.server, config.lives.test).players_sleeping_percentage, '101');
   // Mob griefing stays on (sheep regrow wool); our own plugin keeps creepers from breaking blocks instead.
   assert.equal(config.server.gamerules.mob_griefing, 'true');
   assert.match(readFileSync(new URL('./plugin/src/no/cogito/inhabitant/WorldRules.java', import.meta.url), 'utf8'), /instanceof Creeper\) event\.blockList\(\)\.clear\(\)/);

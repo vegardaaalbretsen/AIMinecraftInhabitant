@@ -120,3 +120,7 @@ The human saw both shut in by late afternoon, one of them in a cave, the other w
 - **Waiting while the work for the night is not done** is sent back once in three minutes with that work named. The Director chose the work, so this holds the Planner to it; choosing to wait a second time is accepted.
 - **Night ends at 24000 in what it is told,** not 23500, and nothing follows a wait by itself in the dark: Halvor opened his cell half a minute before sunrise and met a zombie.
 - **Closed in, it may quarry down to 4 health** (9 elsewhere).
+
+## In `dev` the night is skipped when everyone sleeps (28 Dec 2026)
+
+The plan says beds never skip the night (percentage 101). Now that they sleep, that meant lying still for 9 minutes of every 20. The human chose to turn skipping on for Halvor and Toto's world: `players_sleeping_percentage` 100 in `lives.dev.gamerules`; every other world keeps 101. It takes everybody online, so one who stays up, or a visitor, keeps the night long. Days pass faster in real time, so the numbers in the plan per real day (diary entries, days) go up for this world.
