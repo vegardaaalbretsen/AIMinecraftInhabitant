@@ -5,6 +5,7 @@ import { canSeeEntity, noticesPlayer } from './known.js';
 import { scan } from './scan.js';
 import { darkSpots, glow, GLOWS } from './light.js';
 import { furnitureOf } from './spots.js';
+import { placesToDig } from './footing.js';
 import { closedSpace, makeable, oreLeft } from './possible.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
@@ -78,6 +79,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     roof: roofAbove(bot), walled_in: walledIn(bot),
     closed_space: scanBlocks ? safe(() => closedSpace((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), (p) => [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([x, y, z]) => bot.inhabitant?.recalls?.(p.offset(x, y, z)) != null) || !!bot.inhabitant?.canSeeSpot?.(p))) ?? null : null,
     can_make: scanBlocks ? safe(() => { const near = (n) => n in inventory || blocks[n]?.nearest?.distance <= 16; return makeable(bot, { table: near('crafting_table'), furnace: near('furnace') }); }) ?? null : null,
+    dig_from: scanBlocks ? safe(() => placesToDig(bot)) ?? [] : [],
     ore_left: scanBlocks ? safe(() => oreLeft(bot)) ?? {} : {},
     effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
     biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,

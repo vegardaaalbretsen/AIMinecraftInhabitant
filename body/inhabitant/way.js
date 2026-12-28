@@ -1,14 +1,16 @@
 // Digging one stretch of way: which direction, up, down or level, how long, how wide and how high is for the mind to say.
-// Stairs, a passage, a cellar, a mine of its own pattern: all are stretches after one another. `quarry` and `prospect`
-// are ready-made shapes; with only those, everybody dug the same hole.
+// Stairs, a passage, a cellar, a mine of its own pattern: all are stretches after one another. There was a ready-made
+// quarry beside it, always of one shape; six of seven stones came from that, and everybody dug the same hole.
 //
 // Fair play: it goes where it was told, whatever lies beside it, and says only what it has seen.
 import * as skills from '../src/agent/library/skills.js';
 import { inv } from './helpers.js';
 import { keepDry } from './dry.js';
 import { sink } from './inside.js';
-import { leastHealth } from './quarry.js';
-import { DIRS, GROUND, PLUG, spot, solid, nameAt, buried, step, clear, plugLeaks, torch, rememberDug, turnBackReason, oreKnown } from './prospect.js';
+import { DIRS, GROUND, PLUG, spot, solid, nameAt, buried, step, clear, plugLeaks, torch, rememberDug, ownDigging, turnBackReason, oreKnown } from './prospect.js';
+
+/** Closed in, digging on through rock costs little more than sitting there: only somebody almost dead stays put. */
+export const leastHealth = (bot) => (skills.isSheltered(bot) ? 4 : 9);
 
 const MINUTES = 12;
 const SLOPES = { down: -1, level: 0, up: 1 };
@@ -26,7 +28,7 @@ const SHUT = new Set(); // what it set itself to close a way behind it: it may o
 /** What stands in the way that is no ground: a trunk, a wall, a chest. Deep in the ground cobblestone is a hole it closed itself. */
 function inTheWay(bot, p) {
   const n = nameAt(bot, p); if (!n || !solid(bot, p) || GROUND.test(n) || /^(snow|\w*ice|obsidian|magma_block|\w*amethyst\w*|sculk\w*)$/.test(n)) return null;
-  return SHUT.has(`${p}`) || (/^cobble/.test(n) && buried(bot, p)) ? null : n;
+  return SHUT.has(`${p}`) || (/^cobble/.test(n) && (buried(bot, p) || ownDigging(bot, p, 1))) ? null : n;
 }
 
 /** What stopped it, seen where it stopped: "could not get further" sent three people into the same sea all day long. */
@@ -48,6 +50,10 @@ async function way(bot, a) {
   const look = () => { let n = 0; for (const [k, name] of oreKnown(bot)) if (!known.has(k)) { known.set(k, name); n++; const [x, y, z] = k.split(',').map(Number); (seen[name] ??= { count: 0, nearest: { x, y, z } }).count++; } return n; };
   const trouble = () => turnBackReason({ least, health: bot.health, food: bot.food, carriesFood: Object.keys(inv(bot)).some((n) => bot.registry.foodsByName[n]), emptySlots: bot.inventory.emptySlotCount(),
     pickaxes: Object.keys(inv(bot)).filter((n) => n.endsWith('_pickaxe')).length, msLeft: MINUTES * 60_000 - (Date.now() - start) });
+  if (a.x != null && a.z != null) { // from a place it named
+    const y = a.y ?? spot(bot).y; await skills.goToPosition(bot, a.x, y, a.z, 1);
+    if (Math.hypot(spot(bot).x - a.x, spot(bot).z - a.z) > 3) { if (!bot.interrupt_code) skills.log(bot, `It did not get to ${a.x} ${y} ${a.z}, where it was to begin.`); return { length: 0, ended: 'it did not get to where it was to begin' }; }
+  }
   if (dy < 0 && skills.isSheltered(bot) && !buried(bot, spot(bot))) await sink(bot); // closed in near the surface: down from here, without opening it
   const from = spot(bot); let ended = null;
   while (a._dug < length && !ended && !bot.interrupt_code) {
@@ -83,8 +89,8 @@ async function way(bot, a) {
 
 export const WAY_SKILLS = {
   dig_way: {
-    description: 'Dig one stretch of way or room, in a shape of its own choosing, and stand at its end: direction (north, south, east, west), slope (down or up for stairs of one block a step, level if left out), length in blocks (up to 100), width (1 to 5, else 1) and height (2 to 4, else 2). All that breaks is picked up, stone as well as any ore in the way. Stretches after one another make any shape: stairs that turn, a passage home, a cellar, a mine with branches of any spacing. It can end sooner: with item and count when it carries that many more, with stop_at_ore yes when it sees ore it had not seen. close_behind yes fills the cut behind it at the end. Lights the way with torches it carries, stops before trunks, walls and other things that are no ground, and says which ore it saw.',
-    args: { direction: 'string', slope: 'string?', length: 'number', width: 'number?', height: 'number?', item: 'string?', count: 'number?', stop_at_ore: 'string?', close_behind: 'string?' },
+    description: 'Dig one stretch of way or room, in a shape of its own choosing, and stand at its end: direction (north, south, east, west), slope (down or up for stairs of one block a step, level if left out), length in blocks (up to 100), width (1 to 5, else 1) and height (2 to 4, else 2). It begins where it stands, or at x y z when given: it walks there first. All that breaks is picked up, stone as well as any ore in the way: each block of length gives width times height, so 10 long, 5 wide and 4 high is 200. Stretches after one another make any shape: stairs that turn, a passage home, a cellar, a mine with branches of any spacing. It can end sooner: with item and count when it carries that many more, with stop_at_ore yes when it sees ore it had not seen. close_behind yes fills the cut behind it at the end. Lights the way with torches it carries, stops before trunks, walls and other things that are no ground, and says which ore it saw.',
+    args: { direction: 'string', slope: 'string?', length: 'number', x: 'number?', y: 'number?', z: 'number?', width: 'number?', height: 'number?', item: 'string?', count: 'number?', stop_at_ore: 'string?', close_behind: 'string?' },
     timeout_s: 900, retry_when: ['inventory', 'body'],
     needs: (bot, a) => {
       const miss = [];
