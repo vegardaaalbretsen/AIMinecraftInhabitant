@@ -20,7 +20,7 @@ export function drivesOf(t) {
 const when = (e) => e.mc_day * DAY + (e.mc_time ?? 0);
 
 /** What an event does to the mood, or null. `felt` is how strongly it feels anything, `company` how much people matter to it. */
-function push(e, felt, company) {
+function push(e, felt, company, bound = []) {
   const d = e.details ?? {};
   const v = {
     death: () => (d.message ? [-0.6, `it died (${d.message})`] : null), // the body reports a death twice; this one has the cause
@@ -31,7 +31,7 @@ function push(e, felt, company) {
     project_finished: () => [0.25, 'it finished a piece of work'],
     goal_finished: () => [0.6, `it reached a goal: ${d.goal}`],
     received: () => [0.3, `${d.from ?? 'someone'} gave it ${d.item ?? 'something'}`],
-    person_met: () => [0.15 * company, `it saw ${d.name}`],
+    person_met: () => { const b = bound.find((k) => k.name === d.name); return b ? [0.35 * b.strong, `it was together with ${b.called}`] : [0.15 * company, `it saw ${d.name}`]; },
     promise_broken: () => (d.by === 'self' ? [-0.15, `it did not do what it had promised ${d.to}`] : [-0.3, `${d.by} broke a promise`]),
     promise_kept: () => (d.by === 'self' ? [0.15, `it kept its word to ${d.to}`] : [0.25, `${d.by} kept a promise`]),
     slept: () => [0.15, 'it slept'],
@@ -60,7 +60,7 @@ export function idle(log, now = Date.now()) {
 }
 
 /** @returns {{level:number, word:string, why:string[]}} from -1 (as low as it gets) to 1 */
-export function mood(log, where, { intensity = 1, drives = {} } = {}) {
+export function mood(log, where, { intensity = 1, drives = {}, bound = [] } = {}) {
   if (where?.mc_day == null) return { level: 0, word: 'even', why: [] };
   const now = where.mc_day * DAY + (where.mc_time ?? 0);
   const rows = log.db.prepare(`SELECT kind, details, mc_day, mc_time FROM events WHERE mc_day IS NOT NULL AND kind IN (${PUSHES.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 300`).all(...PUSHES);
@@ -68,7 +68,7 @@ export function mood(log, where, { intensity = 1, drives = {} } = {}) {
   for (const r of rows) {
     const age = Math.max(0, now - when(r));
     if (age > 3 * DAY) continue;
-    const p = push({ ...r, details: JSON.parse(r.details) }, intensity, drives.company ?? 1);
+    const p = push({ ...r, details: JSON.parse(r.details) }, intensity, drives.company ?? 1, bound);
     if (p) by.set(p[1], (by.get(p[1]) ?? 0) + p[0] * 0.5 ** (age / HALF_LIFE));
   }
   const still = idle(log).felt; if (still >= 1) by.set('it sat about with nothing to do', -0.08 * still * intensity * (drives.curiosity ?? 1));
@@ -82,7 +82,7 @@ const word = (v) => (v <= -0.6 ? 'very low' : v <= -0.2 ? 'low' : v < 0.2 ? 'eve
  * The body's needs and the character's own drives, each from 0 (fine) to 1 (urgent).
  * @param {{log?:any, lastSleptDay?:number|null, drives?:object, stored?:object}} o stored: what lies in its chests
  */
-export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {}, home = null, bed = null } = {}) {
+export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {}, home = null, bed = null, bound = [] } = {}) {
   const out = needs(p, { lastSleptDay });
   if (!log || p?.where?.mc_day == null) return out;
   const now = p.where.mc_day * DAY + (p.where.mc_time ?? 0);
@@ -109,5 +109,5 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   drive('curiosity', since(['first_impressions']), 2, 'came across anything new', 'it remembers nothing new yet');
   drive('pride', since(['project_finished', 'goal_finished']), 2, 'finished a piece of work', 'it remembers no finished work yet');
   drive('company', since(['person_met', 'received', 'heard']), 3, 'saw or heard anyone', 'it does not remember seeing anyone');
-  return { ...out, ...instincts(p, { log, home, bed, drives }) };
+  return { ...out, ...instincts(p, { log, home, bed, drives, bound }) };
 }

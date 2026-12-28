@@ -69,6 +69,7 @@ export class Mind {
     this.talker = new Talker({ log, memory: this.memory, queue, character, botName, kin, say: (text, to) => this.body.say(text, to),
       now: () => this.#telling(), where: () => this.state.perception?.where ?? null, onRequest: (r) => this.#asked(r) });
     this.names = [character?.name, botName].filter(Boolean); this.kin = kin;
+    this.bound = kin.filter((k) => character?.temper?.bound_to?.[k.called] > 0).map((k) => ({ ...k, strong: Math.min(1.7, character.temper.bound_to[k.called]) }));
     this.nightRule = nightSkips ? 'When everybody who is in this world lies in bed at the same time, the night is over within seconds, for all of them; one who stays up keeps the night going for everybody. Who means to sleep and who does not can only be known by asking in the chat.' : null;
     this.near = new Map(); // who is near now -> since when this visit lasts
     this.held = null; // {by, until}: told to stop
@@ -200,7 +201,7 @@ export class Mind {
     // before dark, so that the work for the night is there when the night is.
     if (t != null && t < MORNING && this.nightTold !== day && t >= EVENING) {
       this.nightTold = day;
-      if (this.nightRule && t < DARK + 2400) for (const k of this.kin) this.#writeTo(k, `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`);
+      if (this.nightRule && t < DARK + 2400) for (const k of this.#kinHere()) this.#writeTo(k, `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`);
       if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
@@ -1050,7 +1051,7 @@ export class Mind {
   /** A new day, and it has not spoken with another who lives here since the day before: it may write them a line. */
   #write(day) {
     if (!this.running || !this.body.attached || this.queue.state === 'unavailable') return;
-    for (const k of this.kin) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
+    for (const k of this.#kinHere()) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
       this.#writeTo(k, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may say a line to them in the chat, about whatever is on your mind, or leave reply empty.`); }
   }
   /** One of the two waits a little, so that they do not both begin at once. */
@@ -1060,6 +1061,8 @@ export class Mind {
   }
 
   /** Something worth a word while somebody is near. The Talker says it only now and then. */
+  /** Those of its kind who are in the world now: nobody is written to who is not there (Toto was asked to bed before he had been born). */
+  #kinHere() { const on = this.state.perception?.online; return on ? this.kin.filter((k) => on.includes(k.name)) : this.kin; }
   #remark(what, cause) { for (const name of this.near.keys()) if (!this.kin.some((k) => k.name === name)) this.#first(name, what, cause); }
   #first(name, occasion, cause, memories = null) { if (this.running && this.body.attached && this.queue.state !== 'unavailable') this.talker.first(name, occasion, cause, { visit: this.near.get(name) ?? 0, memories }); }
 
@@ -1145,6 +1148,7 @@ export class Mind {
       s.strategy?.road?.length ? `The road you see ahead of you for the coming weeks, as you have thought it out yourself: ${s.strategy.road.map((r) => `${r.done ? '(done) ' : ''}${r.what}`).join(' / ')}. You are at this stage of it: ${(s.strategy.road.find((r) => !r.done) ?? s.strategy.road.at(-1)).what}${s.strategy.in_reach ? ` Something larger still that it could lead to, if you want it: ${s.strategy.in_reach}` : ''}` : null,
       w.x == null ? null : `You are at ${Math.round(w.x)} ${Math.round(w.y)} ${Math.round(w.z)}, in the ${String(p.biome ?? w.dimension).replace(/_/g, ' ')}. It is day ${w.mc_day}, ${hour(w.mc_time, p.is_day)}${p.raining ? ', raining' : ''}. ${p.roof ? 'There is something over your head.' : 'The sky is open above you.'}`,
       `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}. ${toolWords(p)}${Object.entries(p.wear ?? {}).filter(([k]) => /axe$|shovel$/.test(k)).map(([k, n]) => ` The ${k.replace(/_/g, ' ')} is good for ${n} more blocks.`).join('')}`,
+      p.online ? `In this world at this moment, besides you: ${p.online.map((n) => this.talker.called(n)).join(', ') || 'nobody'}. Whoever is not named here is not in it now, and hears nothing you say.` : null,
       near ? `Near you: ${near}.` : null,
       s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
       places ? `Where you have put things that stay:\n${places}` : null,
@@ -1189,13 +1193,13 @@ export class Mind {
 
   async #perceive() {
     const p = await this.body.perceive();
-    this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
+    this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, online: p.online ?? null, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
     this.#remember(p); await this.#seeHome(p); this.#keepWord(p.where);
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
-    this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState(), bed: this.state.home });
+    this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState(), bed: this.state.home, bound: this.bound });
     this.#bored(); this.#passing(p);
-    this.state.mood = mood(this.log, p.where, { intensity, drives });
+    this.state.mood = mood(this.log, p.where, { intensity, drives, bound: this.bound });
     for (const s of this.sightings.perceived(p)) this.#record('creature_seen', s, null);
     for (const d of this.deaths.perceived(p)) this.#record('death_place_visited', { x: d.x, y: d.y, z: d.z }, null);
     for (const d of this.deaths.empty(p)) this.#record('death_place_empty', { x: d.x, y: d.y, z: d.z }, null);

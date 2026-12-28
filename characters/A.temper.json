@@ -20,5 +20,11 @@
     "comfort": "Sleeps badly anywhere but his own roof, though he works through rain without complaint.",
     "attachment": "Sleeps well only under his own roof, goes round finished work once more, and fears leaving no sign that he was here.",
     "fear": "He remembers precisely what hurt him and goes round it for a long time before he settles it."
+  },
+  "bound_to": {
+    "Frida": 1.6
+  },
+  "bound_to_why": {
+    "Frida": "The human's wish: he is bound to her as strongly as to his own place. The best thing he knows; being far from her for long feels wrong to him."
   }
 }

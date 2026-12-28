@@ -16,7 +16,7 @@ import { IdunTransport } from './idun.js';
 import { temperOf } from './impressions.js';
 import { drivesOf } from './feelings.js';
 
-const temperament = (t) => ({ ...temperOf(t), drives: drivesOf(t?.drives) });
+const temperament = (t) => ({ ...temperOf(t), drives: drivesOf(t?.drives), bound_to: t?.bound_to ?? {} }); // bound_to: people by name, and how strongly
 
 export const STATUS_FILE = 'status.json';
 export const STOP_FILE = 'stop.request';
