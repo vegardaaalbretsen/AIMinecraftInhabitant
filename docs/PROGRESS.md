@@ -4,6 +4,7 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. New sheets `A2`, `B2` and the lives `halvor` and `toto2` (one new world, port 25571) are in the settings.
 - Buildings that are used (28 Dec, see `docs/DECISIONS.md`): designs hold a bed, chest and furnace; tested with a test person (`tools/furnish-test.js`). **Not seen yet**: Halvor or Toto with a bed inside a building of their own, and goals that are larger than before. Watch both.
 - **04 (talking), branch `phase_04`, 28 Dec.** See "Talking" in `docs/DECISIONS.md`.
   - Works in the real game with two test players (`tools/hear-test.js`, all passed): hearing within 32 blocks, private messages from afar, speaking aloud and in private, never a command, noticing who comes and goes, following somebody.

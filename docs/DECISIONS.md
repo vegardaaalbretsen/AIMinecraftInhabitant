@@ -220,3 +220,20 @@ The human saw small houses without a bed in them, and Toto tearing down half of 
 The human asked whether the mind needs an orchestrator above the parts. Proposed: no extra model. `mind/mind.js` already does that work: it holds the one shared state, wakes each part and hands it what it needs. A model on top would add a call to every step and a second owner to every decision. What failed here was that one part was not handed something another part knew.
 
 Have their goals become larger? Not yet. Since the Strategist began, the only new goal was a meal; the roads are larger (40 to 45 days), the goals are not. The Director is now told that when what it wants most is a piece of something larger, the larger thing can be the goal.
+
+### The dream of a life, and three instincts (28 December 2026)
+
+The human proposed an overall goal, basic instincts, richer characters and a fresh start. Agreed, on the condition that they choose the overall goal themselves (rule 1).
+
+| Decision | Why |
+| --- | --- |
+| A dream above the goals (`mind/dream.js`): what the life is about, a matter of a hundred days or more, with a test the game answers. The Director owns it; no example is given anywhere | The largest thing they could choose was a goal, and "finish the hut" was one. The road only made a longer way to it |
+| It is asked for after two days of life, and thought about again only after something large (a death, own work lost, a long goal reached, a chapter ended), at most every four days. Giving it up takes a reason, which is logged | A dream needs something to grow from, and one that changes with every bad day is none |
+| Every goal says what it does for the dream, or why something else comes first (`serves`). It may always want something else | A link is asked for, not obedience |
+| The road leads to the dream. The plan, the Planner and the Talker read it, and the board shows it | What one part knows, the others have to know |
+| Comfort, attachment and fear (`mind/instincts.js`), worked out by code from the game and the log: what it is like to be where it is; how far it is from where it has slept and built; whether it stands near a place where it died, or sees what killed it | They read hunger and danger as numbers, and felt nothing about a bare hole or about tearing down their own building |
+| A night in its own room lifts the mood, a night in a hole lowers it, and so does tearing down its own work | Feelings, never rules |
+| New sheets `A2` and `B2`, a page each: all the human wrote is kept; added are values, shame, envy, safety, setbacks and how they are with others. The added parts were written by Claude at the human's request and are for the human to correct | The old sheets said how they talk, hardly what they care about |
+| A fresh start is a new world with new lives (`halvor`, `toto2`). The first ones keep their sheets, worlds and memories, and can be started again | Their memories are full of lessons learnt from faults in our code |
+
+Tried on both lives before it went live, twice each: Toto dreamt of a tall copper tower that friends can see from afar, both times; Halvor of a hall dug deep under his bed, or of his place finished and himself in full armour. Neither was suggested by anything in the prompt.

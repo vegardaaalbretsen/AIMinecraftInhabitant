@@ -275,7 +275,7 @@ export function createControl(config, deps = {}) {
           state: busy.get(`person:${name}`) ?? (run ? (live ? s.state : 'starting') : 'stopped'),
           note: notes.get(`person:${name}`) ?? null,
           health: live ? s.health : null, food: live ? s.food : null, sleeping: live ? s.sleeping : false,
-          goal: m?.goal?.goal ?? null, doing: run && m?.action ? actionWords(m.action.skill, m.action.args) : null, safe_since: run ? m?.safe_since ?? null : null,
+          goal: m?.goal?.goal ?? null, dream: m?.dream?.dream ?? null, doing: run && m?.action ? actionWords(m.action.skill, m.action.args) : null, safe_since: run ? m?.safe_since ?? null : null,
         };
       }),
     };
