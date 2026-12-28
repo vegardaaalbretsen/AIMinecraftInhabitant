@@ -72,7 +72,6 @@ Ask the human when a phase needs one of these. Do not choose silently.
 | --- | --- | --- |
 | When is the demo? | 05 | None |
 | What temperament does each character start with? | 01 | None. Copy `characters/TEMPLATE.md` |
-| Which language does it speak? | 04 | The one the player writes in |
 | What does death mean to it? | 01 | It respawns, remembers it and avoids the place for a while |
 
 ## A life that adds up (27 December 2026)
@@ -141,3 +140,17 @@ The human visited: both sat in holes waiting for day and never minded, Halvor sl
 The human saw Toto close himself into a two-block cell in a lit cave. It was his own choice (24 of 24 such cells since the morning were chosen, not reflexes), but made on what we told him: that night and caves are dangerous, and never that a torch keeps creatures from coming out. He wore full copper, had 20 health, nothing hostile in sight, and turned down the trees 9 blocks away that he needed for a tool. Perception now counts the places to stand within 10 blocks that are dark enough for creatures to come out (`body/inhabitant/light.js`, only blocks it has seen), the facts say that none come out where it is lit, and the line that "what came out in the dark is still about" is said only in the last minute before light. No rule against closing itself in.
 
 No path or pit goes through its own bed, furnace or table any more: Halvor broke his own bed on the way to his chest.
+
+## Talking (28 December 2026)
+
+The human settled two things: the characters speak **English**, and they talk both with people and **with each other**.
+
+| Decision | Why |
+| --- | --- |
+| A small request gets one answer, from the Planner, and the Talker says nothing before it. A large one is acknowledged, and the Director answers | Tried with both characters: the Talker's "I heard you" already said yes or no, and then the real answer came on top of it |
+| Counts (deaths, nights slept, goals reached) are worked out by code and told to the Talker | Halvor said he had died 18 times. The log says 29; he had read the old number in one of his own goals |
+| Every number and creature in a line has to be in what the Talker was told, and a line about the past has to name its events. A line that fails is sent back, at most twice | The same rule as for the diary |
+| A promise says what the game has to show for it to be kept: given, led, followed, waited, or the goal reached. Trust is added up from logged events each time | Rule 5. It can always say why it trusts somebody or not |
+| The stop word is obeyed by code, at once and for two minutes or until "go on". It has to be the whole line. The characters cannot stop each other | It must work also when the models do not |
+| Two characters answer each other at most 4 times in 15 minutes, and may write one another a private line once a day | They would go on for ever, and they live 900 blocks apart, so they would hardly ever meet |
+| An event from the body is logged before the mind hears of it | It was the other way round, so a reaction pointed at the event before the one that caused it |

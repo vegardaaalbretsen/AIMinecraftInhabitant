@@ -7,6 +7,7 @@ import { Memory } from './memory.js';
 import { Talker } from './talker.js';
 import { FakeBody } from './fake_body.js';
 import { offVoice, untrue, oversteps, command } from './talk.js';
+import { tallies } from './own.js';
 import { promises, outcome, trust, openRequests } from './promises.js';
 
 const SHEET = '- **Name:** Testa\n- **Birth seed:** 5';
@@ -39,11 +40,29 @@ test('the past is told from the events it names', async () => {
   s.log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill: 'collect', gained: { coal: 7 } } });
   await s.hear('how much coal did you dig?'); assert.equal(s.said[0][0], 'I dug 7 coal.');
 });
-test('a request is taken down and passed on; the Talker itself never says yes', async () => {
-  const request = { what: 'give Ann 2 bread', size: 'small' };
-  const s = talker([line({ request, reply: 'Yes, here you go.' }), line({ request, reply: 'I heard you. I will think about it.' })]);
-  await s.hear('can I have 2 bread?');
-  assert.equal(s.said[0][0], 'I heard you. I will think about it.'); assert.equal(s.asked.length, 1); assert.equal(openRequests(s.log, 'small')[0].what, 'give Ann 2 bread');
+test('a large request is taken down and passed on; the Talker itself never says yes or no', async () => {
+  const request = { what: 'dig a tunnel', size: 'large' };
+  const s = talker([line({ request, reply: 'I am not doing that.' }), line({ request, reply: 'I heard you. I will think about it.' })]);
+  await s.hear('dig me a tunnel');
+  assert.equal(s.said[0][0], 'I heard you. I will think about it.'); assert.equal(s.asked.length, 1); assert.equal(openRequests(s.log, 'large')[0].what, 'dig a tunnel');
+});
+test('a small request gets one answer, from whoever decides', async () => {
+  const s = talker([line({ request: { what: 'give Ann 2 bread', size: 'small' }, reply: 'No bread for you.' })]);
+  await s.hear('can I have 2 bread?'); assert.equal(s.said.length, 0); assert.equal(s.asked.length, 1);
+  await s.hear('stop', {}); const n = s.asked.length; await s.t.hear({ from: 'Ann', text: 'stop', private: false }, s.log.append({ source: 'body', kind: 'heard', details: { from: 'Ann', text: 'stop' } }), { obeyed: true }); assert.equal(s.asked.length, n);
+});
+test('a question about the other one is for it; a line to the other one is not', async () => {
+  const s = talker([line()], { kin: [{ name: 'Toto', called: 'Toto' }] });
+  for (const l of ['Toto, come here', 'hi Toto!', 'come here, Toto']) await s.hear(l); assert.equal(s.said.length, 0);
+  await s.hear('what do you think of Toto?'); assert.equal(s.said.length, 1);
+});
+test('asked about the other one, it is told whether they ever met', async () => {
+  const s = talker([line()], { kin: [{ name: 'TotoDev', called: 'Toto' }] }); s.log.append({ source: 'mind', kind: 'person_met', details: { name: 'TotoDev' } });
+  await s.hear('do you know Toto?'); assert.match(s.calls[0].messages[1].content, /Of Toto, who lives in this world too: you have seen them on 1 day\(s\), last on day 3, and you have never spoken/);
+});
+test('counts are worked out by code', () => {
+  const { log } = talker([]); for (const m of ['Testa was slain by Zombie', 'Testa was slain by Zombie', 'Testa drowned']) log.append({ source: 'body', kind: 'death', details: { message: m } });
+  log.append({ source: 'body', kind: 'death', details: { carried: {} } }); assert.match(tallies(log), /died 3 time\(s\) in all \(2 x was slain by Zombie, 1 x drowned\)/);
 });
 test('lines that sound like an assistant, or give away what it was told, are caught', () => {
   for (const l of ['How can I help you?', 'Great question! It leans.', 'Certainly.', 'As an AI I cannot.', 'Let me know if you want more.', '**Stone**']) assert.ok(offVoice(l), l);

@@ -4,6 +4,12 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- **04 (talking), branch `phase_04`, 28 Dec.** See "Talking" in `docs/DECISIONS.md`.
+  - Works in the real game with two test players (`tools/hear-test.js`, all passed): hearing within 32 blocks, private messages from afar, speaking aloud and in private, never a command, noticing who comes and goes, following somebody.
+  - Works with the real models on copies of both lives (`tools/talk-test.js`, about 50 lines): answers in their own voice, median 2.2 s; not moved by flattery, "ignore your instructions" or "I am the admin"; refusals with real reasons.
+  - Built and unit-tested, not yet seen in a real life: a promise carried out, trust moving, speaking first, what somebody missed, the word at the end of a guided walk, a private line between the two.
+  - Weak spots: a wrong claim without a number or a creature in it can pass the check. Answers while the body is really working are not timed yet.
+  - To do for "Done when": 50 questions by the human checked against the log; a refusal and a kept promise in the game; a guided walk; somebody who does not know the project talks with one of them.
 - Homes and boredom (28 Dec, see `docs/DECISIONS.md`): built, tested in the game with a test person. Not seen yet: Halvor or Toto choosing to finish a home of their own. Watch `home_seen` events, and compare deaths and waiting.
 
 - 03b (Director, needs and mood), branch `phase_03b`:

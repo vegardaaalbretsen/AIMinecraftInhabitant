@@ -6,7 +6,7 @@
 import { writeFileSync, renameSync } from 'node:fs';
 import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
-import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
+import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -181,6 +181,7 @@ export class Mind {
   onHeartbeat(h) {
     const day = h?.where?.mc_day;
     if (day == null) return;
+    if (this.lastDay != null && day > this.lastDay) this.#write(day);
     if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
     this.lastDay = day;
     const t = h.where.mc_time; // What it works on may need daylight, and only the Director can turn to something else: asked once a night, shortly
@@ -841,7 +842,7 @@ export class Mind {
       Promise.resolve(this.body.stop()).catch(() => {}); // nothing was running, or the body is gone
       this.wakeup?.();
     } else if (told === 'go_on' && this.held) { this.held = null; this.#record('told_to_go_on', { by: h.from }, id); this.wakeup?.(); }
-    if (this.running && this.queue.state !== 'unavailable') this.talker.hear(h, id);
+    if (this.running && this.queue.state !== 'unavailable') this.talker.hear(h, id, { obeyed: !!told });
   }
 
   /** Somebody came. After a time away, or the first time, it may say something, and tell what they missed. */
@@ -853,6 +854,13 @@ export class Mind {
     this.near.set(name, Date.now());
     const m = before ? missed(this.log, before.id) : null; const called = this.talker.called(name); const days = before ? (this.state.perception?.where?.mc_day ?? before.mc_day) - before.mc_day : 0;
     this.#first(name, before ? `${called} has come by. You last saw them ${days > 0 ? `${days} day(s) ago` : 'earlier today'}.${m ? ' What happened to you since is told under what you remember; you may tell the part of it you would tell, as past, with its events.' : ''}` : `${called} has come by. You have never met before.`, id, m);
+  }
+
+  /** A new day, and it has not spoken with another who lives here since the day before: it may write them a line. */
+  #write(day) {
+    if (!this.running || !this.body.attached || this.queue.state === 'unavailable') return;
+    for (const k of this.kin) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
+      this.talker.write(k.name, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may write them a line that only they read, about whatever is on your mind, or leave reply empty. request is null.`); }
   }
 
   /** Something worth a word while somebody is near. The Talker says it only now and then. */
@@ -943,6 +951,7 @@ export class Mind {
       s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
       places ? `Where you have put things that stay:\n${places}` : null,
       this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
+      `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,
       s.mood ? `Your mood is ${s.mood.word}${s.mood.why.length ? `, because ${s.mood.why.join('; ')}` : ''}.` : null,
       s.results.length ? `The last things you did: ${s.results.slice(-4).map((r) => `${r.skill.replace(/_/g, ' ')}${r.ok ? '' : ` (did not work: ${r.missing?.join(', ') ?? r.reason})`}`).join(', ')}.` : null,
     ].filter(Boolean).join('\n');

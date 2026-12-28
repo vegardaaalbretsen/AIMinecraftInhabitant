@@ -56,6 +56,16 @@ export function describeOwn(places, where, opened = new Set()) {
   }).join('\n');
 }
 
+/** What it can say in exact numbers: a count is never left to a model, which took 18 for 29. */
+export function tallies(log) {
+  const n = (sql) => log.db.prepare(sql).get(); const deaths = log.db.prepare("SELECT mc_day, x, y, z, json_extract(details, '$.message') m FROM events WHERE kind = 'death' AND json_extract(details, '$.message') IS NOT NULL ORDER BY id").all();
+  const how = {}; for (const d of deaths) { const k = String(d.m).replace(/^\S+ /, '').replace(/ using .*$/, ''); how[k] = (how[k] ?? 0) + 1; }
+  const goals = log.db.prepare("SELECT json_extract(details, '$.goal') g FROM events WHERE kind = 'goal_finished' ORDER BY id").all();
+  const born = n('SELECT MIN(mc_day) d FROM events')?.d; const slept = n("SELECT COUNT(*) c FROM events WHERE kind = 'slept'").c;
+  return [`died ${deaths.length} time(s) in all${deaths.length ? ` (${list(how, 8).replace(/(\d+) ([^,]+)/g, '$1 x $2')}), the last time on day ${deaths.at(-1).mc_day}: ${String(deaths.at(-1).m).replace(/^\S+ /, '')}${deaths.at(-1).x == null ? '' : `, at ${Math.round(deaths.at(-1).x)} ${Math.round(deaths.at(-1).y)} ${Math.round(deaths.at(-1).z)}`}` : ''}`,
+    `slept in a bed ${slept} time(s)`, `reached ${goals.length} goal(s)${goals.length ? `, the last ones: ${goals.slice(-3).map((g) => g.g).join(' / ')}` : ''}`, born == null ? null : `been in this world since day ${born}`].filter(Boolean).join('; ');
+}
+
 /** Every death with things on it, and what came of them. */
 export function losses(log) {
   const rows = log.db.prepare(`SELECT id, x, y, z, real_time, kind, details FROM events WHERE kind IN ('death', 'death_place_visited')

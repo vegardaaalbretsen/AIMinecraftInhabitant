@@ -93,6 +93,8 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |
 | `node tools/tree-test.js [x] [z] [log] [trees]` | Fells trees in `dev` and counts what is left standing (about 30 s a tree) |
 | `node tools/night-work-test.js [x] [z]` | Crafts, cooks and quarries while closed in, in `dev` (about 3 min) |
+| `node tools/talk-test.js <life> --file <lines>` | Talks with a character on a copy of its life: one conversation a line, `+` goes on with the last (makes model calls) |
+| `node tools/hear-test.js [x] [z]` | Hearing, speaking, private messages and following with two test players, in `dev` (about 1 min) |
 | `node tools/perceive-time.js [x] [z]` | How long one look at the world takes, in `dev` (about 1 min) |
 | `node tools/hunt-test.js [x] [z] [what:direction,…]` | Tests hunting, closing in and searching in `dev` (about 3 min) |
 | `node tools/shelter-test.js <biome> [x] [z] [spots]` | Tests closing in on several spots of a landscape in `dev` (about 2 min) |
