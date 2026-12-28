@@ -22,7 +22,7 @@ export const LOOK_SCHEMA = {
 export function lookMessages(s, image) {
   const system = `You are the eyes of ${s.name}, who lives in a Minecraft survival world, and the picture is what ${s.name} sees at this moment. First look, then feel.
 
-sees: what is really there, plainly, in two or three sentences, as somebody would who has never been told what it is meant to be. Say nothing that the picture does not show: what it is meant to be and what one would expect in it is no proof that it is there, and what lies in the dark or behind a wall is not seen.
+sees: what is really there, plainly, in two or three sentences, as somebody would who has never been told what it is meant to be. Say nothing that the picture does not show: what it is meant to be and what one would expect in it is no proof that it is there. Thin brown twigs lying flat on the ground are fallen leaves, which belong to the woods. What lies in the dark or behind a wall is not seen.
 wrong: what is broken, open, missing, in the way or left lying about: gaps in a wall or a roof, a doorway with no door in it, blocks that belong to nothing, torn up ground, something standing half in the earth. From the ground a flat roof does not show, so a roof is missing only where the sky is seen through the walls or one looks in from above. where: how to find it, by left and right in the picture, high or low, and by compass where that is plain. [] when there is nothing.
 strikes: how it strikes ${s.name}, in ${s.name}'s own voice and in one or two sentences: the shape, the size, the stuff it is made of, how it sits in the land, whether it is good to look at. Judge as ${s.name} would, from who ${s.name} is, and be honest: what is ugly, dull or a mess is called so, and what is good is enjoyed.
 would_change: what ${s.name} would do about it, as precisely as the eye can say it, or null.
@@ -53,10 +53,13 @@ export const mistaken = (l, names) => Object.entries(THINGS).filter(([w, re]) =>
 /** In words, for whoever decides. */
 export const lookWords = (l) => `It saw: ${l.sees}${l.wrong?.length ? ` What is wrong with it: ${l.wrong.map((w) => `${w.what}${w.where ? ` (${w.where})` : ''}`).join('; ')}.` : ''} How it struck it: "${l.strikes}"${l.would_change ? ` It would change: ${l.would_change}` : ''}${l.content ? '' : ' It is not content with it as it is.'}${l.mistaken?.length ? ` In truth no ${l.mistaken.join(' and no ')} is known there: what looked like one is not.` : ''}`;
 
+/** Looks from before the camera knew every block (it drew dead leaves as white boxes) carry no number and prove nothing. */
+export const EYE = 2;
+
 /** What it saw when it last looked at its places, the newest first, one a place. */
 export function lately(log, n = 2) {
   const out = [];
   // the eye can be wrong: what is known block by block is surer
   for (const r of log.db.prepare("SELECT mc_day, details FROM events WHERE kind = 'looked_at' ORDER BY id DESC LIMIT 12").all()) { const d = JSON.parse(r.details); if (out.length < n && !out.some((o) => Math.hypot(o.at.x - d.at.x, o.at.z - d.at.z) <= 16)) out.push({ ...d, day: r.mc_day }); }
-  return out.map((d) => `- when it stepped back and looked at what stands around ${d.at.x} ${d.at.y} ${d.at.z}, on day ${d.day} (by eye, which can be mistaken; what it perceives block by block is surer): ${lookWords(d)}`).join('\n') || null;
+  return out.map((d) => d.eye !== EYE ? `- its look at what stands around ${d.at.x} ${d.at.y} ${d.at.z} on day ${d.day} was not to be trusted: loose things it believed it saw there may not exist. Only what it perceives block by block counts, until it looks again` : `- when it stepped back and looked at what stands around ${d.at.x} ${d.at.y} ${d.at.z}, on day ${d.day} (by eye, which can be mistaken; what it perceives block by block is surer): ${lookWords(d)}`).join('\n') || null;
 }

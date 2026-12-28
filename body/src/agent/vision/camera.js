@@ -3,6 +3,8 @@ import { WorldView } from 'prismarine-viewer/viewer/lib/worldView.js';
 import { getBufferFromStream } from 'prismarine-viewer/viewer/lib/simpleUtils.js';
 import { getVersion, supportedVersions } from 'prismarine-viewer/viewer/lib/version.js';
 
+import { drawable } from '../../../inhabitant/build/drawable.js';
+import { createRequire } from 'module';
 import THREE from 'three';
 import { createCanvas } from 'node-canvas-webgl/lib/index.js';
 import fs from 'fs/promises';
@@ -10,6 +12,7 @@ import { Vec3 } from 'vec3';
 import { EventEmitter } from 'events';
 
 import worker_threads from 'worker_threads';
+const require = createRequire(import.meta.url);
 global.Worker = worker_threads.Worker;
 // the viewer's entity models use THREE as a global, the way its browser bundle provides it
 global.THREE = THREE;
@@ -65,6 +68,8 @@ export class Camera extends EventEmitter {
         // prismarine-viewer only has block models and textures for some versions, so use the closest set it has.
         // chunks still have to be decoded with the real version, or block state ids map to the wrong blocks.
         const assetVersion = getVersion(this.bot.version) ?? supportedVersions[supportedVersions.length - 1];
+        // its models are of an older version than the server: without this, newer blocks are question marks and chests and beds are missing
+        this.viewer.world.blockStatesData = drawable(require(`prismarine-viewer/public/blocksStates/${assetVersion}.json`), this.bot.registry.blocksArray);
         this.viewer.setVersion(assetVersion);
         if (assetVersion !== this.bot.version) {
             for (const worker of this.viewer.world.workers) {

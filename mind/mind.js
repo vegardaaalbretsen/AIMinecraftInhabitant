@@ -13,7 +13,7 @@ import { blows, describeBlows } from './blows.js';
 import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
-import { look, lookWords, lately, mistaken } from './looking.js';
+import { look, lookWords, lately, mistaken, EYE } from './looking.js';
 import { placesByKind, describeKinds } from './kinds.js';
 import { describeKnown, isOwn, putItself, namesToKeep } from './places.js';
 import { ASK, askProblem } from './ask.js';
@@ -1094,7 +1094,7 @@ export class Mind {
     try {
       const l = await look(this.queue, { name: this.character.name, sheet: this.character.sheet, from, at, facts: b ? (b.done ? 'It has finished building it.' : 'It is still at work on it: what has not been built yet is not broken.') : null, there: this.#standsAt(at) }, file, { eventId: cause, maxTokens: this.#maxTokens('eyes', 6000) });
       l.mistaken = mistaken(l, (this.lastFurniture ?? []).filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= 16).map((f) => f.name));
-      this.#record('looked_at', { at: { x: at.x, y: at.y, z: at.z }, from, file: String(file).split(/[\\/]/).pop(), ...l }, cause); this.own = null;
+      this.#record('looked_at', { eye: EYE, at: { x: at.x, y: at.y, z: at.z }, from, file: String(file).split(/[\\/]/).pop(), ...l }, cause); this.own = null;
       return { ...result, details: { ...result.details, told: lookWords(l) } };
     } catch (e) { this.#record('mind_error', { where: 'eyes', message: String(e?.message ?? e).slice(0, 300) }, cause); return { ...result, details: { ...result.details, told: 'it looked, and could not make out what it saw' } }; }
   }
