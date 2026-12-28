@@ -124,7 +124,7 @@ test('a site chosen on top of a tree is told as that, with what it would take on
 test('what lies under the floor of a new building is told, and where there is free ground', () => {
   const s = survey(world({ '1,63,-1': 'black_bed', '1,63,-2': 'black_bed', '3,62,-3': 'chest' }), site);
   assert.deepEqual(s.stands.things.map((t) => t.block).sort(), ['black_bed', 'chest']); assert.equal(s.elsewhere.length, 3);
-  const words = groundWords(s, (t) => t.block === 'chest'); assert.match(words, /UNDER ITS FLOOR stand .*black_bed at 1 63 -\d \(not its own\)/); assert.match(words, /chest at 3 62 -3 \(its own\)/); assert.match(words, /Ground for the same outline/);
+  const words = groundWords(s, (t) => t.block === 'chest'); assert.match(words, /UNDER ITS FLOOR stand .*black_bed at 1 63 -\d \(somebody else put it there\)/); assert.match(words, /chest at 3 62 -3 \(put there by itself\)/); assert.match(words, /Ground for the same outline/);
   assert.equal(groundWords(survey(world(), site)), null, 'on empty ground nothing is said');
   const old = survey(world(Object.fromEntries([0, 1, 2, 3, 4].flatMap((x) => [65, 66].map((y) => [`${x},${y},-2`, 'oak_planks'])))), site); assert.match(groundWords(old), /10 blocks somebody has built with/);
   assert.ok(old.elsewhere.every((g) => Math.abs(g.x) >= 5 || Math.abs(g.z) >= 1));
