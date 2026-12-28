@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /** The parts of the mind as a person reads them. A part that is not here is shown under its own name. */
-export const PARTS = { director: 'Director', strategist: 'Strategist', planner: 'Planner', talker: 'Talker', night_shift: 'Night shift', build_critic: 'Build critic' };
+export const PARTS = { director: 'Director', strategist: 'Strategist', planner: 'Planner', talker: 'Talker', night_shift: 'Night shift', build_critic: 'Build critic', eyes: 'Eyes' };
 /** What happened between the thoughts: it is what the next thought answers to. */
 const HAPPENED = ['action_result', 'death', 'reflex_started', 'heard', 'project_finished', 'project_stalled', 'goal_finished', 'goal_dropped', 'model_answer_invalid', 'mind_error', 'slept'];
 const PAGE = 40;

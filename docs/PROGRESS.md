@@ -4,7 +4,9 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- 28 Dec 22:20 UTC: homes are kept whole, places have a sort, and pillars are noticed. `node tools/tidy-test.js` passed 8 of 8 in `dev` (pillar of nine taken down, items picked up, in by the door, own wall left alone, no cell indoors, hole mended, out when shut in). To watch in the lives: whether they take their pillars down and mend what is open. Pillars from before this are noticed only from three blocks high and in sight. How a place looks to them is still blocks and counts, not a picture.
+- 28 Dec 22:20 UTC: they see what they build (`looked_at`, role `eyes`). `node tools/look-test.js` in `dev`: a real picture and one real call found the hole, the missing door and the forgotten pillar. Known: the eye is sometimes wrong. One camera at a time on this computer (`data/_camera.lock`), about 350 MB while it is open. To watch: whether a look leads to a repair. Toto (`toto4`) died at 22:00 UTC at night, shot after fleeing his home, whose doorway had no door.
+
+- 28 Dec 22:20 UTC: homes are kept whole, places have a sort, and pillars are noticed. `node tools/tidy-test.js` passed 8 of 8 in `dev` (pillar of nine taken down, items picked up, in by the door, own wall left alone, no cell indoors, hole mended, out when shut in). To watch in the lives: whether they take their pillars down and mend what is open. Pillars from before this are noticed only from three blocks high and in sight.
 
 - 28 Dec 21:10 UTC, live in `vegard2`, `frida2` and `toto4`:
   - People within 32 blocks are noticed, also behind a tree or a wall, unless they sneak. Passed with two test players in `dev`; not yet watched in a life.

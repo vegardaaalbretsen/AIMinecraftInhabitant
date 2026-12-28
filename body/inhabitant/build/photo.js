@@ -4,7 +4,7 @@
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import path from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, statSync, rmSync } from 'node:fs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', '..');
@@ -22,10 +22,21 @@ function closeCamera(cam) {
   for (const w of cam.viewer?.world?.workers ?? []) { try { w.terminate(); } catch { /* gone */ } }
 }
 
+/** One camera at a time on this computer, whoever's eyes they are: three at once would take a gigabyte. Returns what gives the turn back. */
+async function turnForCamera(bot) {
+  const lock = path.join(ROOT, 'data', '_camera.lock');
+  for (let i = 0; i < 60; i++) {
+    try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); return () => { try { rmSync(lock); } catch { /* gone */ } }; } catch { /* somebody else is looking */ }
+    try { if (Date.now() - statSync(lock).mtimeMs > 120_000) rmSync(lock); } catch { /* given back just now */ }
+    if (bot.interrupt_code) throw new Error('Stopped before it had looked.'); await wait(1000);
+  }
+  throw new Error('It did not get to look.');
+}
+
 export const PHOTO_SKILLS = {
-  photograph: {
-    description: 'Take a picture of what is at x y z from distance blocks away (default 10), to look at it.',
-    args: { x: 'number', y: 'number', z: 'number', distance: 'number?' },
+  look_at: {
+    description: 'Step back and really look at what is at x y z, with its eyes: what it sees, what is wrong with it and how it strikes it. It walks to a spot in the open distance blocks away (default 10; for a whole building more than its width); with from_here yes it looks from where it stands, as for a room from within. For something of its own, of somebody else, or a view.',
+    args: { x: 'number', y: 'number', z: 'number', distance: 'number?', from_here: 'string?' },
     timeout_s: 180, retry_when: [],
     needs: (bot, a) => (bot.blockAt(new Vec3(a.x, a.y, a.z)) ? [] : [`the place at ${a.x} ${a.y} ${a.z} to be loaded`]),
     run: async (bot, a) => {
@@ -46,8 +57,8 @@ export const PHOTO_SKILLS = {
         }
         return null;
       };
-      let placed = false;
-      for (const dist of [d, d + 3, d - 3, d + 6]) {
+      let placed = a.from_here === 'yes';
+      if (!placed) for (const dist of [d, d + 3, d - 3, d + 6]) {
         for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, 3.14]) {
           if (bot.interrupt_code) return;
           const ang = base + turn;
@@ -66,7 +77,7 @@ export const PHOTO_SKILLS = {
       const { Camera } = await import('../../src/agent/vision/camera.js');
       const dir = path.join(ROOT, 'data', bot.inhabitant?.lifeName ?? 'photos', 'photos');
       mkdirSync(dir, { recursive: true });
-      const cam = new Camera(bot, dir, 4);
+      const free = await turnForCamera(bot); const cam = new Camera(bot, dir, 4);
       try {
         await Promise.race([new Promise((r) => cam.once('ready', r)), wait(60_000)]);
         if (!cam.ready) throw new Error(`The camera did not start: ${cam.error?.message ?? 'timed out'}`);
@@ -80,7 +91,7 @@ export const PHOTO_SKILLS = {
         writeFileSync(file, buf);
         a._file = file;
         return { file, from: bot.entity.position.floored(), looking_at: { x: a.x, y: a.y, z: a.z } };
-      } finally { closeCamera(cam); }
+      } finally { closeCamera(cam); free(); }
     },
     done: (bot, a) => !!a._file,
   },

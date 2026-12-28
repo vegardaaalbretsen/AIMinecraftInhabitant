@@ -133,7 +133,7 @@ if (res.ok && !argv.includes('--no-look')) {
   for (let round = 1; round <= 3; round++) {
     // aimed at mid-height, from far enough that the whole height fits in the picture
     const height = plan.size.top - site.y;
-    const photo = await runner.run('photograph', { x: cx, y: site.y + Math.round(height / 2), z: cz, distance: Math.max(span + 7, Math.round(height * 1.6) + span) });
+    const photo = await runner.run('look_at', { x: cx, y: site.y + Math.round(height / 2), z: cz, distance: Math.max(span + 7, Math.round(height * 1.6) + span) });
     if (!photo.ok) { console.log(`[test] no picture: ${photo.reason} ${String(photo.message).slice(-200)}`); break; }
     const c = await critique(queue, { design, file: photo.details.file, eventId: chosenId });
     critiques.push({ round, file: photo.details.file, ...c });
