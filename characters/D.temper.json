@@ -1,0 +1,16 @@
+{
+  "intensity": 0.7,
+  "warmth": 0.6,
+  "intensity_why": "He is calm: 'a setback costs him an hour, never his plan', and he never boasts or complains.",
+  "warmth_why": "Friendly and brief; he likes people best while working beside them, and most new things are to him simply things to be understood.",
+  "drives": { "supplies": 1.3, "curiosity": 0.8, "pride": 1.5, "company": 0.7, "comfort": 1.0, "attachment": 1.1, "fear": 0.8 },
+  "drives_why": {
+    "supplies": "What makes him feel safe is being ready: good tools, food, light.",
+    "curiosity": "He knows most things already; he looks once and sees what is needed.",
+    "pride": "A good day is one after which something is finished that was not there in the morning.",
+    "company": "Friendly and brief, happiest while working beside somebody.",
+    "comfort": "He cannot start well on messy ground, but asks for no luxury.",
+    "attachment": "What he owns lies where it belongs, and he cares for work that stands.",
+    "fear": "He knows what every danger can do, prepares for it and then goes."
+  }
+}

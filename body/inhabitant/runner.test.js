@@ -112,7 +112,7 @@ test('dying during a skill is reported as died, and a reflex taking over as inte
 
 test('every skill has the whole contract', () => {
   const names = Object.keys(SKILLS);
-  assert.ok(names.length >= 10 && names.length <= 45, names.join(', ')); // a short list keeps the Planner's prompt small
+  assert.ok(names.length >= 10 && names.length <= 50, names.join(', ')); // a short list keeps the Planner's prompt small
   for (const [name, s] of Object.entries(SKILLS)) {
     for (const k of ['description', 'args', 'timeout_s', 'retry_when', 'needs', 'run', 'done']) assert.ok(s[k] != null, `${name} lacks ${k}`);
     assert.ok(s.timeout_s > 0 && s.timeout_s <= 900, `${name} timeout`);

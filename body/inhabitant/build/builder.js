@@ -14,8 +14,9 @@ import { blockInfo } from './info.js';
 import { SOWN, placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
 import { openGround, standingOn } from './ground.js';
+import { plotOf, siteWork } from './site.js';
 
-const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
+export const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
 const REPAIR_ROUNDS = 3;
 /** Nothing to clear in a room: it is empty, or somebody's bed, chest or furnace stands there. Clearing those out would break the home the walls are for. */
 const roomy = (b) => isEmpty(b) || FURNITURE.test(b.name);
@@ -31,7 +32,7 @@ export function planFor(bot, a) {
 
 /** A tree is no ground: nothing stands on leaves, and a foundation goes down past them, to where the ground is. */
 const TREE = /leaves|_log$|_wood$|_stem$|mushroom_block|^vine$|^snow$/;
-const noGround = (b) => isEmpty(b) || TREE.test(b.name);
+export const noGround = (b) => isEmpty(b) || TREE.test(b.name);
 
 /** How high the floor of a building lies over the ground its site has, trees and its own foundation left out; below it is negative. Null when it cannot tell. */
 function liftOf(bot, plan, a) {
@@ -144,9 +145,11 @@ export function survey(bot, a, compared = false) {
   if (over && (over.by >= 2 || over.by <= -3)) { const o = survey(bot, { ...a, y: over.level }, true); lift = { ...over, clear, at_level: o.loaded ? { fill: o.fill, clear: o.clear } : null, trees: flat.filter(([x, z]) => { for (let y = over.level + 1; y <= a.y + 6; y++) if (TREE.test(bot.blockAt(new Vec3(x, y, z))?.name ?? '')) return true; return false; }).length }; }
   const covers = { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') };
   const stands = compared || a.design.kind !== 'building' || right === total ? null : standingOn(bot, plan, covers, a.y);
+  const plot = compared || a.design.kind !== 'building' || right > total / 20 ? null : siteWork(bot, plotOf(plan, a.y));
+  const yard = plot?.loaded ? { above: plot.above.length, holes: plot.holes.length } : null;
   // elsewhere is only looked for while there is something to choose
   const elsewhere = stands && (stands.things.length || stands.count > 3 || clear > total / 4) && right < total / 4 ? openGround(bot, a, covers) : null;
-  return { questions: [], loaded: true, lift, stands, elsewhere, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  return { questions: [], loaded: true, yard, lift, stands, elsewhere, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 
@@ -184,7 +187,7 @@ function holdOnLadder(bot) {
 }
 
 /** Walk until the spot is within reach, without standing in it. */
-async function approach(bot, pos, protect, scaffold) {
+export async function approach(bot, pos, protect, scaffold) {
   const eye = () => bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
   const inside = () => { const f = bot.entity.position.floored(); return (f.x === pos.x && f.z === pos.z && (f.y === pos.y || f.y + 1 === pos.y)); };
   if (eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH - 0.4 && !inside()) return true;
@@ -202,7 +205,7 @@ async function approach(bot, pos, protect, scaffold) {
  * the best tool it carries, and never more than 15 seconds on it. Mindcraft's breakBlockAt walked its own way and
  * could not get there from a ladder, and tried for ever.
  */
-async function clear(bot, pos, protect = new Set(), scaffold = null) {
+export async function clear(bot, pos, protect = new Set(), scaffold = null) {
   const b = bot.blockAt(pos);
   if (!b || isEmpty(b) || b.name === 'bedrock' || b.hardness == null || b.hardness < 0) return isEmpty(b);
   // by hand it takes many times as long and gives nothing: that is for the mind to know of, not for the body to begin
@@ -276,6 +279,7 @@ export async function build(bot, a) {
     // 2. the foundation, from the bottom of each hole up
     for (const f of plan.foundation) {
       if (stop()) return stats;
+      if (!noGround(bot.blockAt(new Vec3(f.x, f.top, f.z)))) continue; // ground, or a lid somebody has put on a shaft
       let bottom = f.top;
       while (bottom > f.top - 8 && noGround(bot.blockAt(new Vec3(f.x, bottom - 1, f.z)))) bottom--;
       for (let y = bottom; y <= f.top; y++) {

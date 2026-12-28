@@ -4118,7 +4118,7 @@ export async function goToGoal(bot, goal) {
     for (let block of dontBreakBlocks) {
         nonDestructiveMovements.blocksCantBreak.add(mc.getBlockId(block));
     }
-    nonDestructiveMovements.placeCost = 2;
+    nonDestructiveMovements.placeCost = 6; // rather a few steps round than a pillar left standing
     nonDestructiveMovements.digCost = 10;
 
     const destructiveMovements = new pf.Movements(bot);
@@ -4152,7 +4152,7 @@ export async function goToGoal(bot, goal) {
     // so it would go through the wall of a house rather than walk round to its door
     const intactMovements = new pf.Movements(bot);
     intactMovements.canDig = false;
-    intactMovements.placeCost = 2;
+    intactMovements.placeCost = 6;
     // this search is the scout: it only marks its landings on farmland. Charging for them here makes it look
     // all over a field for a cheaper way and run out of its half second, and then the next search digs
     intactMovements.trampleCost = 0;

@@ -25,6 +25,7 @@ import { ANIMALS } from './animals.js';
 import { SOCIAL } from './social.js';
 import { CONTAINER_SKILLS } from './containers.js';
 import { BUILD_SKILLS } from './build/skill.js';
+import { SITE_SKILLS } from './build/site.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { QUARRY_SKILLS } from './quarry.js';
@@ -350,7 +351,7 @@ export const SKILLS = {
   ...ANIMALS, ...GROWING,
   ...SOCIAL,
   ...CONTAINER_SKILLS,
-  ...BUILD_SKILLS,
+  ...BUILD_SKILLS, ...SITE_SKILLS,
   ...PHOTO_SKILLS,
   ...PROSPECT_SKILLS,
   ...QUARRY_SKILLS, ...WAY_SKILLS,

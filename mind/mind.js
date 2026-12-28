@@ -8,7 +8,7 @@ import path from 'node:path';
 import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
-import { tally, cleanFinish, evaluateFinish, bareName } from './finish.js';
+import { tally, cleanFinish, evaluateFinish, bareName, OF_A_DESIGN } from './finish.js';
 import { blows, describeBlows } from './blows.js';
 import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
@@ -19,7 +19,7 @@ import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
-import { groundWords, roomWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
+import { gathersFirst, groundWords, roomWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
@@ -318,7 +318,7 @@ export class Mind {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, ...this.#craft(), goal, ...words }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
-    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let groundOnce = false; let roomOnce = false; let meanwhileMet = false;
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let groundOnce = false; let roomOnce = false; let firstOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
@@ -349,6 +349,7 @@ export class Mind {
           if (!problem && !liftOnce && liftWords(survey)) { liftOnce = true; problem = `${liftWords(survey)} Choose the height again, or keep it if that is how it is meant`; }
           if (!problem && !groundOnce && site && !a.keep_design && groundWords(survey)) { groundOnce = true; problem = `${groundWords(survey, (t) => putItself(this.log, t))} Choose the place again (the drawing is kept with the same wish, only x, y and z change), or keep it, if that is how it is meant, with what stands there moved first in the plan`; }
           if (!problem && !roomOnce && site && !a.keep_design && roomWords(survey)) { roomOnce = true; problem = roomWords(survey, this.character.name); }
+          if (!problem && !firstOnce && site && gathersFirst(a.plan, survey, this.character.name)) { firstOnce = true; problem = gathersFirst(a.plan, survey, this.character.name); }
           if (!problem && site && survey?.unfurnished && JSON.stringify(site) !== JSON.stringify(base?.design)) problem = 'the design leaves open: What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?';
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
           const met = problem ? [] : a.plan.map((x) => evaluateFinish(cleanFinish(x.finish), here, now).done);
@@ -385,7 +386,7 @@ export class Mind {
       if (!answer) messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: told ?? `Your last answer was not usable: ${problem}. Answer again.` });
     }
     // only the drawing did not come right: the work before it can begin, and the drawing is asked for again when that is done
-    if (!settled && undrawn) { const plan = undrawn.plan.filter((x) => !['built', 'materials_ready'].includes(x.finish?.kind)); if (plan.length && !this.#checkPlan({ ...undrawn, plan, design: null }, null, base)) settled = { ...undrawn, plan, site: null, survey: null }; }
+    if (!settled && undrawn) { const plan = undrawn.plan.filter((x) => !OF_A_DESIGN.includes(x.finish?.kind)); if (plan.length && !this.#checkPlan({ ...undrawn, plan, design: null }, null, base)) settled = { ...undrawn, plan, site: null, survey: null }; }
     answer ??= settled; // it was sound; only the second look at what it takes did not lead anywhere
     if (this.state.goal?.id !== goal.id) { this.state.goal = goal; this.state.plan = base; this.state.project = null; this.survey = null; }
     if (!answer) { await sleep(this.timing.retryMs); again(); return; }
@@ -896,7 +897,7 @@ export class Mind {
       let args; try { args = JSON.parse(t?.args_json || '{}'); } catch { break; }
       if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t?.skill) || t.skill === 'wait') break; // it waits only when it has looked and found nothing better
       for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
-      if (t.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
+      if (this.#ofDesign(t.skill, args)) args = { ...this.state.plan.design };
       out.push({ skill: t.skill, args });
     }
     return out;
@@ -911,6 +912,9 @@ export class Mind {
     if (!got) { if (!during) await this.#pause(this.timing.retryMs); return null; }
     return this.#settle(got.a, got.args, p, project, during);
   }
+
+  /** Whether an action is work on the design of the plan, which the plan owns: a plot named by its own numbers is not. */
+  #ofDesign(skill, args) { return !!this.state.plan?.design && (skill === 'build' || (skill === 'clear_site' && (this.state.project?.finish?.kind === 'site_ready' || !Number.isFinite(args?.width)))); }
 
   /** One question to the Planner. Returns its answer with the arguments read, or null when it cannot be used. Changes nothing. */
   async #ask(p, project, { during = null, ahead = null } = {}) {
@@ -933,7 +937,7 @@ export class Mind {
     try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
     if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
     // The plan owns the design. The Planner only says that it is time to work on it.
-    if (a.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
+    if (this.#ofDesign(a.skill, args)) args = { ...this.state.plan.design };
     if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
       this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
       return null;
@@ -1322,6 +1326,8 @@ export class Mind {
     if (s?.loaded && this.state.plan === plan) this.survey = s;
     await this.#lookAt(plan);
     const site = `${plan.design.x},${plan.design.y},${plan.design.z}`;
+    // a plan from before anybody was told how a site is begun: asked about once for each place
+    if (plan === this.state.plan && this.siteAsked !== site && gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }) && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the site at ${site}`))) { this.siteAsked = site; this.#wake(`nothing has been done yet on the site at ${site}, and the plan leaves it so until everything is gathered: ${gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }, this.character.name)}`, plan.id); }
     if (s?.loaded && s.lift && this.liftTold !== site && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the place of its building, ${site}`))) { this.liftTold = site; this.#wake(`something is wrong with the place of its building, ${site}: ${liftWords(s)}`, null, false); }
   }
 

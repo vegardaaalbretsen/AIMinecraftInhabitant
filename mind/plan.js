@@ -4,7 +4,7 @@
 // Only the Strategist writes or changes it (rule 3). Code keeps the list, checks each part against the game, and moves
 // on to the next open part in the Director's own order. A plan outlives nights, deaths and restarts: it is an event,
 // and what is done is read back from the events that followed it.
-import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+import { checkFinish, cleanFinish, evaluateFinish, OF_A_DESIGN } from './finish.js';
 import { mended } from './drawing.js';
 
 export const MAX_PARTS = 12;
@@ -19,9 +19,23 @@ export function checkParts(parts, hasDesign) {
     if (bad) return `part ${i + 1}: ${bad}`;
     if (p.finish.kind === 'built' && !hasDesign) return `part ${i + 1} ends when the design is built, but there is no design; describe it in design`;
   }
-  if (!hasDesign && parts.some((p) => p.finish.kind === 'materials_ready')) return 'a part ends when the materials for the design are ready, but there is no design';
+  const lone = hasDesign ? null : parts.find((p) => OF_A_DESIGN.includes(p.finish.kind));
+  if (lone) return `a part ends with ${lone.finish.kind}, which is held against a design, but there is no design`;
   if (hasDesign && !parts.some((p) => p.finish.kind === 'built')) return 'there is a design, but no part of the plan ends with it built';
   return null;
+}
+
+/**
+ * A building of which nothing is to be seen before everything for it is gathered, or null. Every one of 42 plans was laid
+ * so, each upset began it afresh, and in five days not one block of a wall was set. A question, asked once: the order is
+ * its owner's.
+ */
+export function gathersFirst(parts, survey, name = 'it') {
+  if (!survey || (survey.loaded && survey.right > survey.total / 20)) return null;
+  const site = parts.findIndex((p) => !p.done && ['site_ready', 'stands', 'built'].includes(p.finish.kind));
+  if (site < 0 || parts[site].finish.kind !== 'built' || parts.slice(0, site).filter((p) => !p.done).length < 2) return null;
+  const y = survey.yard;
+  return `by this plan nothing is to be seen on the site before part ${site + 1}: everything is gathered first, and whatever upsets the days before that leaves ${name} with nothing standing. A builder begins with the plot${y ? ` (here ${y.above} blocks stand on it and ${y.holes} blocks of hole are in it)` : ''}: what comes off it, wood, earth and stone, is already material, and a place that is bare and level is the first thing one sees of a home. site_ready is the test for that part, and stands for a first piece of the building, a floor or the lowest rows of its walls, as soon as there is enough for them`;
 }
 
 export const cleanParts = (parts) => parts.map((p) => ({ what: p.what.trim(), finish: cleanFinish(p.finish) }));
