@@ -54,3 +54,19 @@ test('the bed it lies down in is its bed at once, and a visitor is not taken for
   assert.deepEqual(mind.state.home, { x: 1, y: 2, z: 3 }); assert.equal(log.recent(9, 'home_set').length, 1, 'the other half is the same bed');
   assert.equal(mind.talker.called('Ola'), 'Ola'); assert.match(mind.talker.called('OlaNor'), /OlaNor \(a visitor, not the Ola who lives here\)/); assert.match(mind.talker.called('Testa99'), /not you/); assert.equal(mind.talker.called('Kari'), 'Kari');
 });
+
+test('a plan whose drawing never comes right is begun without it, and an answer that goes in circles is asked afresh', async (t) => {
+  const log = new EventLog(':memory:', { lifeId: 't', where: () => ({ mc_day: 0 }) }); const seen = [];
+  const f = { kind: 'has_item', item: 'stuff', block: null, count: 9, x: null, y: null, z: null, radius: null }; const part = (kind) => ({ what: `part ${kind}`, finish: kind === 'built' ? { ...f, kind, item: null, count: null } : f });
+  const queue = { state: 'available', stats: () => ({}), async call(role, req) {
+    const half = req.response_format?.json_schema?.name;
+    if (half === 'choice') return { text: JSON.stringify({ considered: [], keep_goal: false, goal: 'g', reason: 'r', serves: '', gives_up: '', lasts: 'weeks', goal_id: null, old_goal: null, other_goals: [], wants: [], requests: [] }) };
+    if (half === 'plan') { seen.push(req.messages.length); return { text: JSON.stringify({ keep_plan: false, do_again: [], keep_design: false, design: { design_json: seen.length > 3 ? 'Error: no' : '{"kind":"building"}', x: 0, y: 64, z: 0, facing: 'south' }, plan: [part('has_item'), part('built')], meanwhile: null }) }; }
+    return { text: JSON.stringify({ options: [], why: 'w', step: 's', skill: 'eat', args_json: '{}', then: [], if_not: null, impossible: null }) };
+  } };
+  const body = new FakeBody({ skills: { eat: () => new Promise(() => {}) } }); body.link.survey = async () => ({ questions: ['How high?'], format: 'THE FORMAT' });
+  const mind = new Mind({ log, queue, body: body.link, character: { name: 'Testa', sheet: 'x' }, skills: [{ name: 'eat', args: {}, description: 't', timeout_s: 5 }], timing: { plannerGapMs: 1, directorGapMs: 0, retryMs: 5, strategyMs: 0, prepareMs: 0 } }).start(); t.after(() => mind.stop(50));
+  const at = Date.now(); while (!log.recent(9, 'plan_set').length && Date.now() - at < 3000) await new Promise((r) => setTimeout(r, 5));
+  const plan = log.recent(9, 'plan_set')[0].details; assert.deepEqual(plan.parts.map((x) => x.what), ['part has_item']); assert.equal(plan.design, null);
+  assert.deepEqual(seen, [2, 4, 2, 4, 6, 2]);
+});

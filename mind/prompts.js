@@ -175,7 +175,7 @@ ${s.dream}
 ` : ''}${s.road ? `# The long road this plan is a piece of\n${s.road}\nThe plan goes to the goal, and as far as it can along this road at the same time.\n\n` : ''}# The plan so far
 ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
-# What lies in chests, as it last saw them
+${s.format ? `# How a design is written, for design_json\n${s.format}\n\n` : ''}# What lies in chests, as it last saw them
 ${s.stores}
 
 # Its needs (0 is fine, 1 is urgent)
