@@ -214,11 +214,11 @@ export const SKILLS = {
   store: {
     description: 'Put items it carries into a chest it has seen. count -1 means all of that item. With item "all" it puts away everything it carries at once, except the items named in keep, separated by commas.',
     args: { item: 'string', count: 'number?', keep: 'string?' },
-    timeout_s: 120, retry_when: ['inventory'],
+    timeout_s: 120, retry_when: ['inventory', 'sight'],
     needs: (bot, a) => {
       const miss = [];
       if (a.item === 'all' ? !toStore(bot, a).length : !has(bot, a.item)) miss.push(a.item === 'all' ? 'anything to put away' : `${a.item} in its inventory`);
-      if (!near(bot, ['chest', 'barrel'], 16)) miss.push('a chest it has seen nearby');
+      if (!near(bot, ['chest', 'barrel'], 16)) miss.push('a chest or barrel it knows of within 16 blocks');
       return miss;
     },
     run: async (bot, a) => {
@@ -232,7 +232,7 @@ export const SKILLS = {
     description: 'Take items out of a chest it has seen.',
     args: { item: 'string', count: 'number?' },
     timeout_s: 120, retry_when: ['sight'],
-    needs: (bot) => (near(bot, ['chest', 'barrel'], 16) ? [] : ['a chest it has seen nearby']),
+    needs: (bot) => (near(bot, ['chest', 'barrel'], 16) ? [] : ['a chest or barrel it knows of within 16 blocks']),
     run: (bot, a) => skills.takeFromChest(bot, a.item, a.count ?? -1, near(bot, ['chest', 'barrel'], 16)),
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
   },
