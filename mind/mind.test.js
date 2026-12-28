@@ -15,7 +15,7 @@ const SKILLS = [
   { name: 'eat', args: {}, description: 'test', timeout_s: 5 },
   { name: 'sleep', args: {}, description: 'test', timeout_s: 5 },
 ];
-const FAST = { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5, strategyMs: 0 }; // the look ahead has tests of its own
+const FAST = { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5, strategyMs: 0, prepareMs: 0 }; // the look ahead has tests of its own
 const decides = (c) => c.role === 'director' || c.role === 'strategist'; // what it wants, and the plan for it
 const character = { name: 'Testa', sheet: '- **Name:** Testa\n- **How bold is it?** Middling.' };
 

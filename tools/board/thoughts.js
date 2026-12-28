@@ -10,11 +10,11 @@ export const PARTS = { director: 'Director', strategist: 'Strategist', planner: 
 const HAPPENED = ['action_result', 'death', 'reflex_started', 'heard', 'project_finished', 'project_stalled', 'goal_finished', 'goal_dropped', 'model_answer_invalid', 'mind_error', 'slept'];
 const PAGE = 40;
 
-const LABELS = { why: 'Why', reason: 'Why', options: 'What it could do', considered: 'What it might want', gives_up: 'What it gives up', then: 'Next, if this works out', plan: 'The plan', road: 'The road',
+const LABELS = { why: 'Why', reason: 'Why', options: 'What it could do', considered: 'What it might want', gives_up: 'What it gives up', then: 'Next, if this works out', if_not: 'If it does not work out', plan: 'The plan', road: 'The road',
   stands: 'How it stands', undoes: 'What keeps undoing its work', in_reach: 'Something larger within reach', if_so: 'Thought out beforehand', plan_problem: 'What is wrong with the plan', meanwhile: 'When the work has to wait',
   wants: 'Wants for later', other_goals: 'Other goals', requests: 'Requests', willing_why: 'How willing it is', old_goal_why: 'About the old goal', intends: 'Means to', learned: 'Learned', impossible: 'Cannot go on', step: 'Step', terms: 'Terms', promise: 'Promise' };
 /** Fields the title says already, or that only the code needs. */
-const QUIET = { planner: ['skill', 'args_json'], favour: ['answer'], choice: ['goal', 'keep_goal', 'goal_id', 'lasts', 'old_goal', 'willing'], plan: ['keep_plan', 'keep_design', 'do_again'], strategy: ['keep_road', 'plan_fits'], talk: ['reply', 'event_ids', 'about'] };
+const QUIET = { planner: ['skill', 'args_json'], ahead: ['skill', 'args_json'], favour: ['answer'], choice: ['goal', 'keep_goal', 'goal_id', 'lasts', 'old_goal', 'willing'], plan: ['keep_plan', 'keep_design', 'do_again'], strategy: ['keep_road', 'plan_fits'], talk: ['reply', 'event_ids', 'about'] };
 
 const plain = (s) => String(s).replaceAll('_', ' ');
 const list = (o) => Object.entries(o).filter(([, v]) => v !== null && v !== '').map(([k, v]) => (typeof v === 'object' ? `${plain(k)}: ${line(v)}` : `${plain(k)} ${v}`)).join(', ');
@@ -39,6 +39,7 @@ function line(v) {
 }
 function title(kind, a) {
   if (kind === 'planner') return a.skill ? actionWords(a.skill, a.args_json) : 'Cannot go on with this';
+  if (kind === 'ahead') return a.skill ? `Thinks ahead, after this: ${actionWords(a.skill, a.args_json)}` : 'Thinks ahead';
   if (kind === 'choice') return a.keep_goal ? 'Goes on with its goal' : `Wants: ${a.goal}`;
   if (kind === 'plan') return a.keep_plan ? 'Keeps the plan' : `Makes a plan of ${a.plan?.length ?? 0} parts`;
   if (kind === 'strategy') return `${a.keep_road ? 'Keeps to the road' : `Sees a road of ${a.road?.length ?? 0} stages`}${a.plan_fits === false ? ', but the plan does not hold' : ''}`;
@@ -82,8 +83,8 @@ function choosing(db, m) {
   const last = db.prepare("SELECT id, real_time, details FROM events WHERE kind = 'action_chosen' ORDER BY id DESC LIMIT 1").get(); let why = null; let options = []; let next = []; let chosen = null;
   if (last) {
     const d = JSON.parse(last.details); chosen = actionWords(d.skill, d.args); const base = d.follows ? db.prepare('SELECT id, real_time, details FROM events WHERE id = ?').get(d.follows) ?? last : last; why = JSON.parse(base.details).why ?? null;
-    const asked = db.prepare(`SELECT ${CALL} FROM model_calls WHERE role = 'planner' AND status = 'ok' AND real_time <= ? ORDER BY id DESC LIMIT 8`).all(base.real_time).find((c) => c.half === 'planner');
-    let a = null; try { a = JSON.parse(JSON.parse(asked?.response ?? '{}').text); } catch { /* none to show */ }
+    const asked = db.prepare(`SELECT ${CALL} FROM model_calls WHERE role = 'planner' AND status = 'ok' AND real_time <= ? ORDER BY id DESC LIMIT 8`).all(base.real_time).map((c) => { try { return ['planner', 'ahead'].includes(c.half) ? JSON.parse(JSON.parse(c.response).text) : null; } catch { return null; } });
+    const a = asked.find((x) => x && x.skill === JSON.parse(base.details).skill);
     if (a) {
       options = (a.options ?? []).map(line); const took = db.prepare("SELECT count(*) n FROM events WHERE kind = 'action_chosen' AND id > ? AND json_extract(details, '$.follows') = ?").get(base.id, base.id).n;
       const then = a.then ?? []; const stop = then.findIndex((t) => t.skill === 'wait'); next = (stop < 0 ? then : then.slice(0, stop)).slice(took).map(line); // it never waits without having looked again
