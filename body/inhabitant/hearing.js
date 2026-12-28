@@ -36,14 +36,18 @@ export function lookedAt(bot, entity) {
   return b?.position ? { block: b.name, x: b.position.x, y: b.position.y, z: b.position.z } : null;
 }
 
-export function installHearing(bot, emit) {
+/** Whether a line in chat said far away still reaches it: when it is called by name, or when another like itself speaks. */
+export const calls = (s, { names = [], kin = [] } = {}) => kin.includes(s.from) || names.some((n) => new RegExp(`\\b${n}\\b`, 'i').test(s.text));
+
+export function installHearing(bot, emit, hears = {}) {
   bot._client.on('playerChat', (data) => {
     const s = spoken(data, bot.registry.chatFormattingById);
     if (!s || s.from === bot.username) return;
     const e = bot.players[s.from]?.entity; const far = e && bot.entity ? Math.round(dist(bot, e.position)) : null;
-    if (!s.private && (far == null || far > HEARS)) return; // said too far away to be heard
+    const away = far == null || far > HEARS;
+    if (!s.private && away && !calls(s, hears)) return; // said too far away, and not to it
     const at = far != null && far <= HEARS ? lookedAt(bot, e) : null;
-    emit('heard', { ...s, distance: far, ...(at ? { looking_at: at } : {}) });
+    emit('heard', { ...s, distance: far, ...(away && !s.private ? { far: true } : {}), ...(at ? { looking_at: at } : {}) });
   });
 
   const here = new Map(); // name -> when last near

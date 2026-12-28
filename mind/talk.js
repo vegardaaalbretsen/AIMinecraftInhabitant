@@ -14,11 +14,12 @@ export const TALK_SCHEMA = closed({
   request: maybe(closed({ what: text, size: { type: 'string', enum: ['small', 'large'] } })),
   offer: maybe(closed({ what: text, item: { type: ['string', 'null'] }, count: num, minutes: num })),
   learned: { type: ['string', 'null'] },
+  intends: { type: ['string', 'null'] },
   reply: text,
 });
 export const DECIDE_SCHEMA = closed({
   why: text, answer: { type: 'string', enum: ['yes', 'bargain', 'no'] }, terms: { type: ['string', 'null'] },
-  promise: maybe(closed({ what: text, shows: { type: 'string', enum: Object.keys(SHOWS).filter((k) => k !== 'goal_done') }, item: { type: ['string', 'null'] }, count: num, x: num, y: num, z: num, minutes: num })),
+  promise: maybe(closed({ what: text, shows: { type: 'string', enum: Object.keys(SHOWS).filter((k) => k !== 'goal_done') }, skill: { type: ['string', 'null'] }, item: { type: ['string', 'null'] }, count: num, x: num, y: num, z: num, minutes: num })),
 });
 
 const NATURE = (n) => `You are ${n}. You live in a Minecraft survival world, where you have your own life and your own work. Somebody else who is in that world talks with you in the game's chat, or you speak to them.
@@ -41,9 +42,10 @@ export function talkMessages(s) {
 Answer with JSON only, in this order:
 - about: past when your line tells of something that happened or was done before; now when it tells how things are; unknown when you cannot tell; talk for everything else.
 - event_ids: for past, the numbers (without #) of the events below that show what you say. Otherwise [].
-- request: only when ${s.who} has just asked you to do something or to come, wait, give, build, show, stop doing or change something, or has just agreed to terms you named: what, exactly and completely, with item and count or place if they were said, and size: small for a favour of a few minutes such as following, coming, leading somewhere, waiting or handing something over, large for anything that takes more work or changes what you are after. A question is not a request. Otherwise null. You do not decide on it here: for a large one you only say in reply that you heard it and will think about it, never yes, no or when; for a small one reply is "", and the answer follows at once. Do not repeat a request that has been answered below.
+- request: only when ${s.who} has just asked you to do something or to come, wait, give, build, show, stop doing or change something, or has just agreed to terms you named. A suggestion or an invitation ("let's ...", "maybe you should ...", "... probably?") asks it of you too. what, exactly and completely, with item and count or place if they were said, and size: small for a favour of a few minutes such as following, coming, leading somewhere, waiting, handing something over, going to sleep or seeing to a creature, large for anything that takes more work or changes what you are after. A question is not a request. Otherwise null. You do not decide on it here: for a large one you only say in reply that you heard it and will think about it, never yes, no or when; for a small one reply is "", and the answer follows at once. Do not repeat a request that has been answered below.
 - offer: only when ${s.who} has just promised to give or do something for you: what, and item (the exact Minecraft name), count and minutes from now if they said so. Otherwise null.
 - learned: something ${s.who} has just told you about the world, themselves or somebody else that is worth remembering, in one sentence that names who said it. Otherwise null.
+- intends: what your line says you are about to do or have agreed to, if it is not what you are doing now as told above. It should be null: what you do next is not settled while you talk, so do not announce it.
 - reply: your line. Leave it empty ("") when the line was not meant for you, or when you would rather say nothing.${s.last ? `\n\nYou two have talked for a while now. Say a last word and go on with what you were doing, or leave reply empty.` : ''}`;
   const user = `# Who you are\n${s.sheet.trim()}
 
@@ -67,7 +69,7 @@ Answer with JSON only:
 - why: the real reason, in one or two sentences, only from what is told below. Never make up an excuse.
 - answer: yes, no, or bargain: it will, if the other does or gives something first, or in another way or at another time than was asked.
 - terms: for bargain, exactly what ${s.name} wants for it. Otherwise null.
-- promise: for yes, exactly what ${s.name} will do: what, in words; shows, what proves in the game that it was done: ${Object.entries(SHOWS).filter(([k]) => k !== 'goal_done').map(([k, v]) => `${k} (${v})`).join(', ')}; item and count for gave, x y z for led, from places told below; and minutes, within how many minutes it will be done. Only promise what ${s.name} can do with what it has and knows, and with these skills: ${s.can}. What it cannot do, it says no to. Otherwise null.`;
+- promise: for yes, exactly what ${s.name} will do: what, in words; shows, what proves in the game that it was done: ${Object.entries(SHOWS).filter(([k]) => k !== 'goal_done').map(([k, v]) => `${k} (${v})`).join(', ')}; skill for did (the last one, if it takes several), item and count for gave, x y z for led, from places told below; and minutes, within how many minutes it will be done. Only promise what ${s.name} can do with what it has and knows, and with these skills: ${s.can}. What it cannot do, it says no to. Otherwise null.`;
   const user = `# Who ${s.name} is\n${s.sheet.trim()}\n\n# How things are with ${s.name} now\n${s.now}
 
 # How willing it is to do a small favour just now, from 0 to 1\n${s.willing ? `${s.willing.willing}, because ${s.willing.why}` : 'It has not thought about that.'}
@@ -113,8 +115,11 @@ export function untrue(line, known) {
 const DECIDES = /\bi('m| am) not\b|\bi (don't|do not|never) (have|do|follow|give|drop|take)\b|\b(yes|yeah|yep|sure|deal|no|nope|okay|ok|fine|alright|all right|agreed|can't|cannot|won't)\b|\bi('ll| will)\b/i;
 const THINKS = /\b(think|see|decide|consider|mull|ponder|sleep on|get back|ask me|heard|hear you|maybe|perhaps|we'll|moment|let me|hm+)\b/i;
 const PROMISES = /\bi('ll| will| am going to|'m going to) (bring|give|fetch|build|make|craft|show|lead|take|follow|come|meet|get|help|guide|wait|hand)\b.*\byou\b/i;
+const BED = /\b(heading|going|off|straight|get(ting)?)\b[^.!?]*\b(bed|sleep)\b|\bi('ll| will)\b[^.!?]*\bsleep\b/i;
 /** Why a line says more than the Talker may: only the Planner or the Director says yes or no. */
-export function oversteps(line, request) {
+export function oversteps(line, request, { intends = null, doing = '' } = {}) {
+  if (intends?.trim()) return `you have not decided to do that (${intends.trim()}); say only what you are doing now, or take it down as a request if it was asked of you`;
+  if (BED.test(line) && !/\bsleep/.test(doing)) return 'you are not going to bed: what you are doing now is told above. If it was asked of you, take it down as a request';
   if (request && DECIDES.test(line) && !THINKS.test(line)) return 'whether you do it is not decided yet: only say that you heard it and will think about it';
   if (PROMISES.test(line)) return 'you may not promise anything here';
   return null;

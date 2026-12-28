@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spoken, speech } from './hearing.js';
+import { spoken, speech, calls } from './hearing.js';
 
 const formats = { 1: { name: 'minecraft:chat' }, 3: { name: 'minecraft:msg_command_incoming' }, 4: { name: 'minecraft:msg_command_outgoing' }, 5: { name: 'minecraft:say_command' } };
 test('it tells speech to all from a private message, and hears nothing else', () => {
@@ -17,4 +17,8 @@ test('nothing it says can become a command', () => {
   assert.equal(speech('/op Ann'), 'op Ann'); assert.equal(speech('//stop\n/kill'), 'stop /kill');
   assert.equal(speech('hi', 'Ann'), '/tell Ann hi'); assert.equal(speech('hi', '@a'), null); assert.equal(speech('hi', 'Ann /op'), null);
   assert.equal(speech('  '), null); assert.ok(speech('x'.repeat(500), 'Ann').length <= 240);
+});
+test('from afar only a line with its name in it, or from another like itself, reaches it', () => {
+  const h = { names: ['Halvor', 'HalvorDev'], kin: ['Toto'] };
+  assert.ok(calls({ from: 'Ann', text: 'halvor, where are you?' }, h)); assert.ok(calls({ from: 'Toto', text: 'morning' }, h)); assert.ok(!calls({ from: 'Ann', text: 'morning' }, h));
 });

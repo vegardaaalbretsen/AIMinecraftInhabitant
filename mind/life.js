@@ -106,7 +106,7 @@ async function main() {
     const key = process.env[config.idun.key_env];
     if (!key) { console.error(`No ${config.idun.key_env} in .env: the mind cannot reach the models.`); process.exit(1); }
     queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: key }), log });
-    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), botName: life.bot_name, kin: kinOf(config, life), stateFile: file('mind.json') }).start();
+    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), botName: life.bot_name, kin: kinOf(config, life), nightSkips: Number({ ...config.server.gamerules, ...config.lives[life.world ?? life.name].gamerules }.players_sleeping_percentage) <= 100, stateFile: file('mind.json') }).start();
   }
 
   let stopping = false;
@@ -146,7 +146,7 @@ async function main() {
     outageId = null;
     child = fork(path.join(ROOT, 'body', 'inhabitant', 'process.js'), [], {
       cwd: path.join(ROOT, 'body'),
-      env: { ...process.env, INHABITANT_BODY: JSON.stringify({ host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version, life: life.name }) },
+      env: { ...process.env, INHABITANT_BODY: JSON.stringify({ host: config.server.host, port: life.port, name: life.bot_name, version: config.server.minecraft_version, life: life.name, hears: { names: [life.bot_name, ...(life.character ? [loadCharacter(life.character).name] : [])], kin: kinOf(config, life).map((k) => k.name) } }) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       execArgv: ['--disable-warning=ExperimentalWarning'],
       windowsHide: !process.stdout.isTTY, // started by the control board: open no extra window
