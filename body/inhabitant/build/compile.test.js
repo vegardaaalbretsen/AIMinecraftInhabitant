@@ -84,7 +84,7 @@ test('what a design leaves open becomes a question, never a guess', () => {
   assert.ok(q.some((s) => /overhang/.test(s)));
   assert.ok(q.some((s) => /symmetric/.test(s)));
   assert.ok(compile({ ...cabin, materials: { ...cabin.materials, walls: 'oak_plank' } }, at, info).questions.some((s) => /not a block/.test(s)));
-  const wide = compile({ ...cabin, openings: [{ type: 'window', wall: 'front', at: 0, width: 9, height: 1, sill: 1 }] }, at, info);
+  const wide = compile({ ...cabin, openings: [{ type: 'door', wall: 'back', at: 'center' }, { type: 'window', wall: 'front', at: 0, width: 9, height: 1, sill: 1 }] }, at, info);
   assert.ok(wide.questions.some((s) => /does not fit/.test(s)));
 });
 

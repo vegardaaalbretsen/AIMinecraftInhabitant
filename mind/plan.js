@@ -64,6 +64,7 @@ export function describeMeanwhile(m, p, known) {
 
 const list = (o) => Object.entries(o ?? {}).map(([k, v]) => `${v} ${k}`).join(', ');
 
+const thing = (t) => `${t.block} at ${t.x} ${t.y} ${t.z}`;
 /** A design held against its site, in words, with what is owned beside what it takes. */
 export function describeSurvey(s, owned) {
   if (!s) return 'It has not been measured yet.';
@@ -80,6 +81,8 @@ export function describeSurvey(s, owned) {
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
+    s.inside?.length ? `Inside it stand already, and stay as they are: ${s.inside.map(thing).join(', ')}.` : '',
+    s.breaks?.length ? `Where its walls, floor or roof come stand ${s.breaks.map(thing).join(', ')}: ${s.breaks.length > 1 ? 'those' : 'that'} would be broken, with what is in it. With the corner or the size changed, so that they are inside, they stay.` : '',
     s.ground && s.floor_y != null && !s.right ? `The ground there is at y ${s.ground[0] === s.ground[1] ? s.ground[0] : `${s.ground[0]} to ${s.ground[1]}`}; its floor would be at y ${s.floor_y}.` : '',
     s.no_ground ? `Under ${s.no_ground} of its columns there is no ground close by.` : '',
     s.wet ? `${s.wet} of its columns are under water.` : '',

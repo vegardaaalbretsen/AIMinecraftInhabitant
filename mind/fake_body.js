@@ -7,8 +7,8 @@ import { BodyLink } from './body_link.js';
  *   skills: name -> handler returning a SkillResult-like object ({ok, reason?, ...}); missing skills fail with unknown_skill.
  */
 export class FakeBody {
-  constructor({ perception = {}, skills = {}, survey = () => ({ questions: [], loaded: false }) } = {}) {
-    this.survey = survey;
+  constructor({ perception = {}, skills = {}, survey = () => ({ questions: [], loaded: false }), room = () => ({ loaded: false }) } = {}) {
+    this.survey = survey; this.room = room;
     this.unknown = []; // names the game does not have
     this.perception = { ...defaultPerception(), ...perception };
     this.skills = skills;
@@ -24,6 +24,7 @@ export class FakeBody {
       if (m.name === 'perceive') return reply(true, structuredClone(this.perception));
       if (m.name === 'unknown_names') return reply(true, this.unknown.filter((u) => [...m.args.items, ...m.args.blocks].includes(u.name)));
       if (m.name === 'survey') return reply(true, this.survey(m.args));
+      if (m.name === 'room') return reply(true, this.room(m.args));
       if (m.name === 'stop') return reply(true, null);
       if (m.name === 'quit') return reply(true, null);
       if (m.name === 'do_skill') {

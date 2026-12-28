@@ -58,8 +58,9 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
   }
   entities.sort((a, b) => a.distance - b.distance);
 
-  const inventory = {};
+  const inventory = {}; const wear = {}; // wear: how many more blocks or blows its tools stand, of each kind together
   for (const it of bot.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
+  for (const it of bot.inventory.items()) if (it.maxDurability) wear[it.name] = (wear[it.name] ?? 0) + it.maxDurability - (it.durabilityUsed ?? 0);
 
   return {
     where: whereIs(bot),
@@ -72,7 +73,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     held: bot.heldItem?.name ?? null,
     armor: [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean),
     food_carried: Object.entries(inventory).reduce((s, [n, c]) => s + (bot.registry.foodsByName[n]?.foodPoints ?? 0) * c, 0),
-    inventory, empty_slots: bot.inventory.emptySlotCount(),
+    inventory, wear, empty_slots: bot.inventory.emptySlotCount(),
     blocks, far, entities, signs: signs.sort((a, b) => a.distance - b.distance),
   };
 }

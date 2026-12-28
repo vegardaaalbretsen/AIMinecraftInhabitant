@@ -26,7 +26,7 @@ export const KINDS = new Set([
   'action_kept', 'death_place_visited', 'death_place_empty',
   'plan_set', 'plan_kept', 'plan_part_done',
   'creature_seen', // an animal, where it was: mind/sightings.js
-  'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set',
+  'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set', 'home_seen',
   'safe_mode_entered', 'safe_mode_left',
   // memory (phase 03a)
   'first_impressions', 'person_met', 'taste_changed', 'taste_change_rejected', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written',

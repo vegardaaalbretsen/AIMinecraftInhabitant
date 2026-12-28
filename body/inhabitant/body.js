@@ -34,6 +34,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   const { createRunner } = await import('./runner.js');
   const { perceive } = await import('./perceive.js');
   const { survey } = await import('./build/builder.js');
+  const { room } = await import('./room.js');
   const { unknownNames } = await import('./names.js');
   const { describeSkills } = await import('./skills.js');
 
@@ -138,7 +139,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   bot.emit('idle');
 
   const runner = createRunner({ bot, actions: shim.actions });
-  return { bot, runner, perceive: () => perceive(bot, isHostile), survey: (a) => survey(bot, a), unknownNames: (a) => unknownNames(bot.registry, a), skills: describeSkills, quit: () => { running = false; bot.quit(); } };
+  return { bot, runner, perceive: () => perceive(bot, isHostile), survey: (a) => survey(bot, a), room: (a) => room(bot, a), unknownNames: (a) => unknownNames(bot.registry, a), skills: describeSkills, quit: () => { running = false; bot.quit(); } };
 }
 
 /**

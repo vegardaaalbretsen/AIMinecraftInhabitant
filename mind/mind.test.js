@@ -581,3 +581,27 @@ test('sitting still in the night is asked about once while the work chosen for i
   const blocked = log.recent(50, 'action_blocked').filter((e) => /not done/.test(e.details.failed_because)); assert.equal(blocked.length, 1);
   assert.ok(!log.recent(99, 'action_chosen').some((e) => e.details.skill === 'eat'), 'nothing follows a wait by itself while it is dark');
 });
+
+test('whoever is sick of sitting still is asked once for anything else, and may wait again if there is truly nothing', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' });
+  for (let m = 5; m > 0; m--) log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill: 'wait', args: {}, ms: 60_000 }, real_time: new Date(Date.now() - m * 60_000).toISOString() });
+  let waited = 0;
+  const body = new FakeBody({ skills: { wait: () => { waited++; return { ok: true }; } } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('wait', { seconds: 60 }) });
+  const mind = new Mind({ log, queue, body: body.link, character: { ...character, temper: { drives: { curiosity: 1.4 } } }, skills: [...SKILLS, { name: 'wait', args: { seconds: 'number' }, description: 'test', timeout_s: 5 }], timing: FAST }).start();
+  await until(() => waited >= 2); await mind.stop();
+  assert.equal(log.recent(1000, 'action_blocked').filter((e) => /sick of sitting/.test(e.details.failed_because)).length, 1);
+  assert.match(queue.calls.filter((c) => c.role === 'planner')[1].req.messages[1].content, /sick of it/);
+  assert.equal(log.recent(1000, 'action_result').at(-1).details.details.no_tool, true);
+});
+
+test('what stands round its bed is written down when it is home and has changed, and told to the Director', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); const bed = { x: 1, y: 64, z: 1 };
+  log.append({ source: 'mind', kind: 'home_set', details: bed });
+  const body = new FakeBody({ perception: { where: { mc_day: 3, mc_time: 1000, dimension: 'overworld', x: 0, y: 64, z: 0 } }, room: () => ({ loaded: true, closed: false, roof: false, open_sides: ['north'], outside: [] }), skills: { look_around: () => ({ ok: true }) } });
+  const queue = fakeQueue({ director: () => goalAnswer(), planner: () => act('look_around') });
+  const mind = new Mind({ log, queue, body: body.link, character, skills: SKILLS, timing: FAST }).start();
+  await until(() => queue.calls.some((c) => c.role === 'planner')); await mind.stop();
+  assert.equal(log.recent(1000, 'home_seen').length, 1);
+  assert.match(queue.calls.find((c) => c.role === 'director').req.messages[1].content, /What stands round its bed\nIts bed at 1 64 1 stands in no closed room, as it saw it on day 3/);
+});

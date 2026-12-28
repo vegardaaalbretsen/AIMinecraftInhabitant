@@ -52,3 +52,18 @@ test('a missing door holds nothing up: the roof comes next while there is stone 
   for (const b of plan.blocks) if (b.group === 'roof') bot.put[`${b.x},${b.y},${b.z}`] = 'cobblestone';
   assert.equal(nextItem(bot, plan), 'oak_door');
 });
+
+test('a bed and a chest in the room stay and count as no obstacle; where a wall comes they are named', () => {
+  const plan = planFor(world(), site); const room = plan.air.find((a) => a.part.startsWith('inside') && a.y === 65);
+  const wall = plan.blocks.find((b) => b.group === 'walls' && b.y === 65);
+  const put = Object.fromEntries(plan.blocks.map((b) => [`${b.x},${b.y},${b.z}`, { name: b.block, props: b.props }]));
+  put[`${room.x},${room.y},${room.z}`] = 'chest';
+  const done = survey(world({ ...put }), site); assert.equal(done.built, true); assert.deepEqual(done.inside, [{ block: 'chest', x: room.x, y: room.y, z: room.z }]);
+  const s = survey(world({ [`${wall.x},${wall.y},${wall.z}`]: 'chest' }), site); assert.deepEqual(s.breaks.map((b) => b.block), ['chest']); assert.deepEqual(s.inside, []);
+});
+
+test('a room underground has rock over it', () => {
+  const room = { kind: 'room_underground', footprint: { shape: 'rect', width: 4, depth: 5 }, height: 3, depth: 2, materials: { stairs: 'oak_stairs' } };
+  assert.match(survey(world(), { ...site, design: room }).questions[0], /no roof/);
+  assert.deepEqual(survey(world(), { ...site, design: { ...room, depth: 4 } }).questions, []);
+});

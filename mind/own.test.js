@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
-import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill } from './own.js';
+import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { hour, formatPerception } from './prompts.js';
 import { sameGoal, describeGoals, goalsFrom } from './goals.js';
 
@@ -59,4 +59,19 @@ test('it is told how long it sat still, once that is much', () => {
 test('a morning is not told as an evening, and health that cannot come back is not waited for', () => {
   assert.match(hour(1500, true), /^morning, 10 of the day's 11 minutes/); assert.match(hour(12000, true), /^evening, 1 /); assert.match(hour(14000, false), /^night/); assert.match(hour(23800, true), /^night, light again in 1 minutes; until then/);
   const p = { where: {}, health: 10, food: 16, inventory: {} }; assert.match(formatPerception(p), /too little food for health/); assert.doesNotMatch(formatPerception({ ...p, food: 18 }), /too little/);
+});
+
+test('what stands round its bed is told as it saw it', () => {
+  const bed = { x: 1, y: 64, z: 2, mc_day: 5 }; const chest = { block: 'chest', x: 3, y: 64, z: 2 };
+  assert.equal(describeHome(null), null);
+  const open = describeHome({ ...bed, closed: false, roof: false, open_sides: ['north'], outside: [{ ...chest, covered: false }] });
+  assert.match(open, /no closed room, as it saw it on day 5/); assert.match(open, /no roof/); assert.match(open, /wall to the north/); assert.match(open, /chest at 3 64 2, all of them under the open sky/);
+  assert.match(describeHome({ ...bed, closed: true, door: true, floor: 9, walls: { stone: 20 }, inside: [chest], outside: [] }), /closed room.*9 blocks of floor, with a door, its walls of 20 stone\. In it stand chest/);
+});
+
+test('it is told when a wait was for want of a tool, and that a bed will take it soon', () => {
+  const { log, did } = life();
+  for (let i = 0; i < 6; i++) did(at(1, 0, 0), 'wait', {}, { ms: 60_000, details: { no_tool: true } });
+  assert.match(satStill(log), /For 6 of those it had nothing with it that breaks rock/);
+  assert.match(hour(12000, true), /slept in in 30 seconds/); assert.match(hour(12700, true), /can be slept in now/); assert.doesNotMatch(hour(5000, true), /bed/);
 });

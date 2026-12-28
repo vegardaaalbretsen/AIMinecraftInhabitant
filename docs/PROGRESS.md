@@ -4,6 +4,8 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- Homes and boredom (28 Dec, see `docs/DECISIONS.md`): built, tested in the game with a test person. Not seen yet: Halvor or Toto choosing to finish a home of their own. Watch `home_seen` events, and compare deaths and waiting.
+
 - 03b (Director, needs and mood), branch `phase_03b`:
   - Done: needs, mood, several goals, choosing apart from planning, willingness for small favours, waking on a strong first impression, the exact input of every choice (`choice_input`).
   - Tested without the game: `node tools/choose-test.js 3` gives 60 choices in ten invented situations (2 min). Halvor and Toto differ clearly. The prompt asks for 20 times each, read together with the human: not done.

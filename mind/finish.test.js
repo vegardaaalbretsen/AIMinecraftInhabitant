@@ -15,3 +15,11 @@ test('health and food can be a finish test', () => {
   assert.equal(evaluateFinish({ kind: 'health_at_least', count: 12 }, { health: 11.5 }).done, false);
   assert.equal(evaluateFinish({ kind: 'food_at_least', count: 18 }, { food: 18 }).done, true);
 });
+
+test('a home is complete only when its room is whole, and what it lacks is named', () => {
+  const f = { kind: 'closed_room' }; const see = (home) => evaluateFinish(f, {}, { home });
+  assert.equal(see(null).done, false);
+  assert.match(see({ closed: false, roof: false, open_sides: ['north'], outside: [{ block: 'furnace', x: 1, y: 2, z: 3 }] }).evidence, /lacks a roof over the bed and a wall to the north and a door; outside it stand furnace at 1 2 3/);
+  assert.equal(see({ closed: true, roof: true, door: false }).done, false);
+  assert.equal(see({ closed: true, roof: true, door: true }).done, true);
+});

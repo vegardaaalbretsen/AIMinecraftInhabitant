@@ -33,3 +33,21 @@ test('goals from before there could be several took each other\'s place', () => 
   const now = goalsFrom([g(2, { goal: 'b' }), g(3, { goal: 'c', lasts: 'whim' }), g(4, { goal: 'd', lasts: 'days', not_yet: true }), g(5, { goal_id: 3 }, 'goal_finished'), g(6, { goal_id: 2 }, 'goal_resumed')]);
   assert.deepEqual(now.open.map((x) => x.id), [2, 4]); assert.equal(now.current.id, 2);
 });
+
+test('sitting still gets dull, the sooner the more curious it is, and it wears off', () => {
+  const log = new EventLog(':memory:', { lifeId: 't', where: () => ({ mc_day: 1, mc_time: 14000 }) }); const p = { where: { mc_day: 1, mc_time: 14000 }, inventory: {} };
+  const dull = (d = {}) => allNeeds(p, { log, drives: d }).boredom;
+  assert.equal(dull().level, 0);
+  const sit = (ago, skill = 'wait') => log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill, ms: 60_000 }, real_time: new Date(Date.now() - ago * 60_000).toISOString() });
+  sit(1); assert.ok(dull().level < 0.3, 'a minute is nothing'); sit(9, 'sleep'); assert.ok(dull().level < 0.3, 'nobody is bored asleep');
+  for (const m of [2, 3, 4, 5]) sit(m);
+  assert.ok(dull({ curiosity: 1.4 }).level > 0.6); assert.match(dull({ curiosity: 1.4 }).why, /sick of it/); assert.ok(dull({ curiosity: 0.5 }).level < 0.4);
+  assert.match(mood(log, p.where).why.join(), /nothing to do/);
+});
+
+test('a bed under the open sky is felt, a closed room with its things in it is not', () => {
+  const { log, at } = setup(); const p = { where: at(1, 0), inventory: {} }; const home = (h) => allNeeds(p, { log, home: h }).home;
+  assert.equal(home(null), undefined);
+  assert.ok(home({ closed: false, roof: false, open_sides: ['north', 'south', 'east', 'west'], outside: [{}, {}] }).level > 0.6);
+  assert.equal(home({ closed: true, door: true, outside: [] }).level, 0); assert.ok(home({ closed: true, door: true, walls: { dirt: 9 }, outside: [] }).level > 0); assert.match(home({ closed: true, door: true, outside: [{}] }).why, /1 of its things/);
+});
