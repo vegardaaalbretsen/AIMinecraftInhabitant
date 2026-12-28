@@ -9,3 +9,11 @@ test('what a design leaves outside is said, before and after it is built', async
   assert.match(words({ ...s, built: false, right: 0 }, own, [bed]), /OUTSIDE it stand: its bed/);
   assert.doesNotMatch(words(s, null, [{ ...bed, x: 1096 }]), /OUTSIDE/); assert.doesNotMatch(words({ ...s, rooms: false }, null, [bed]), /OUTSIDE/);
 });
+
+test('a plan that gathers everything before the site is touched is asked about, any other is not', async () => {
+  const { gathersFirst } = await import('./plan.js'); const f = (...k) => k.map((kind) => ({ what: 'x', finish: { kind } })); const bare = { loaded: true, right: 0, total: 100, yard: { above: 7, holes: 2 } };
+  assert.match(gathersFirst(f('owns_item', 'owns_item', 'materials_ready', 'built'), bare), /before part 4.*7 blocks stand/);
+  assert.equal(gathersFirst(f('site_ready', 'owns_item', 'stands', 'built'), bare), null);
+  assert.equal(gathersFirst(f('owns_item', 'owns_item', 'built'), { ...bare, right: 40 }), null, 'it is begun');
+  assert.equal(gathersFirst(f('owns_item', 'has_item'), bare), null, 'nothing is to be built');
+});
