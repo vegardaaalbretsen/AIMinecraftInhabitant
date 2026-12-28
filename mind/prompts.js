@@ -158,7 +158,7 @@ When there is a plan already and it still holds, set keep_plan to true, plan to 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
 
-# The goal
+${knowsWords(s)}# The goal
 ${s.goal.goal}
 Reason: ${s.goal.reason}${s.goal.gives_up ? `\nWilling to give up for it: ${s.goal.gives_up}` : ''}
 
@@ -216,7 +216,7 @@ ${s.ahead ? `${s.name} is busy with an action now, told below under Running now,
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
 
-# Goal
+${knowsWords(s)}# Goal
 ${s.goal.goal}
 Reason: ${s.goal.reason}
 
@@ -293,6 +293,9 @@ export function formatPerception(p, home) {
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].filter((l) => l != null).join('\n');
 }
+
+/** What it knows of how things are done. It is knowledge to use, not a wish: what to make of it stays its own choice. */
+const knowsWords = (s) => (s.knows ? `# What ${s.name} knows of how things are done\nLearned long ago and sure of. It says how, never what: that is ${s.name}'s own to want.\n${s.knows}\n\n` : '');
 
 /** Which tools it has, said outright: a list without one was read as if it were there. */
 export function toolWords({ inventory = {}, can_make: m }) {

@@ -221,3 +221,9 @@ Live since 08:22 UTC, 28 Dec. Day 48: both went to bed at dusk by themselves (Ha
 Works: `mind/strategist.js`, role `strategist` in the configuration, event `strategy_set`, unit tests. Next: remeasure the time spent standing still (before: Toto 23 %, Halvor 34 %), see whether plans are remade too often, and whether the Director takes up larger wants. Next moves with conditions that the game checks are not built yet.
 
 The control board has a Thoughts tab for each person: the choice of this moment with what it weighed, goal, plan and road, and every thought as it comes, with the model's own reasoning and all it was told (`tools/board/thoughts.js`, read only). A board started before this must be restarted.
+
+## 28 December 2026, evening: buildings after a wish, tools, and know-how
+
+- Works: buildings of any outline with details by hand (`drawn`, `details`), a wish said before the drawing and kept with the plan, bare hands told in seconds, know-how beside a character's nature (`characters/C.knows.md`). Sloped roofs are closed on every outline tried.
+- Seen in the game: Frida wished for and drew a cottage of cobblestone with birch inside, 7 by 5. Toto wished for a lighthouse and drew it with cut corners; that drawing was lost to a fault of ours (fixed), and Toto's plan is still the plain 9 by 9.
+- To see: a drawn outline and details actually built, an axe or a shovel made because of what hands cost, and whether Frida uses what she knows.

@@ -313,7 +313,7 @@ export class Mind {
   async #makePlan({ input, goal, base, parent, wokeId, why, again }) {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
-    const messages = planMessages({ ...input, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
+    const messages = planMessages({ ...input, knows: this.character.knows, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
     let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
@@ -883,7 +883,7 @@ export class Mind {
     const blocked = this.norepeat.list(p);
     const res = await this.queue.call('planner', {
       messages: plannerMessages({
-        name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), road: this.#road(p, true), dream: this.state.dream?.dream ?? null, ifs: describeIfs(this.state.strategy), project, step: this.state.step?.text ?? null,
+        name: this.character.name, sheet: this.character.sheet, knows: this.character.knows, goal: this.state.goal, ...this.#planInWords(p), road: this.#road(p, true), dream: this.state.dream?.dream ?? null, ifs: describeIfs(this.state.strategy), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
         felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), lessons: this.#taught(p), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during, ahead,

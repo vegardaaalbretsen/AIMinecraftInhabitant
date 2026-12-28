@@ -131,3 +131,12 @@ test('what stands in a cut-off corner of a drawn room is told where the nearest 
   const rows = [' ##### ', '#######', '#######', '#######', '#######', '#######', ' ##### ']; const d = { ...cabin, footprint: { shape: 'drawn', rows }, symmetry: 'none', roof: { shape: 'flat', battlements: false }, roof_access: false, materials: { ...cabin.materials, roof: 'oak_planks' }, openings: [{ type: 'door', wall: 'front', at: 'center' }], contents: [{ block: 'chest', at: [1, 1] }] };
   const [q] = compile(d, at, info).questions; assert.match(q, /outline can stay.*\[2, 1\]/); assert.doesNotMatch(q, /across/);
 });
+test('a sloped roof on any outline is closed: nothing leads from the room out into the open', () => {
+  const shapes = [['####   ', '####   ', '####   ', '#######', '#######', '#######', '#######'], ['###   ###', '###   ###', '###   ###', '#########', '#########', '#########'], ['   ####   ', '   ####   ', '   ####   ', '##########', '##########', '##########', '##########', '   ####   ', '   ####   ', '   ####   ']];
+  for (const rows of shapes) for (const roof of [{ shape: 'gable', ridge: 'side_to_side' }, { shape: 'gable', ridge: 'front_to_back' }, { shape: 'hip' }, { shape: 'shed', ridge: 'side_to_side' }, { shape: 'shed', ridge: 'front_to_back' }]) for (const overhang of [0, 1]) {
+    const p = compile({ ...cabin, footprint: { shape: 'drawn', rows }, symmetry: 'none', roof: { ...roof, overhang }, openings: [{ type: 'door', wall: 'front', at: [rows[0].indexOf('#') + 1, 0] }] }, at, info); assert.deepEqual(p.questions, []);
+    const full = new Set(p.blocks.map((b) => `${b.x},${b.y},${b.z}`)); const f = p.blocks.find((b) => b.part === 'the floor'); const top = Math.max(...p.blocks.map((b) => b.y)) + 2; const seen = new Set(); const todo = [[f.x, f.y + 1, f.z]]; let out = false;
+    while (todo.length && !out) { const [x, y, z] = todo.pop(); const k = `${x},${y},${z}`; if (seen.has(k) || full.has(k)) continue; seen.add(k); if (y >= top) out = true; for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) if (y + b > f.y && Math.hypot(x + a - f.x, z + c - f.z) < 25) todo.push([x + a, y + b, z + c]); }
+    assert.equal(out, false, `${roof.shape} ${roof.ridge ?? ''} ${overhang} over ${rows[0]}`);
+  }
+});
