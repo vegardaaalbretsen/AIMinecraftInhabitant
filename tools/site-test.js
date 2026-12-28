@@ -28,5 +28,9 @@ try {
   console.log('plot', JSON.stringify(plot), 'to do', w.above.length, 'above', w.holes.length, 'holes', JSON.stringify(w.kept));
   const r = await runner.run('clear_site', site); const left = siteWork(bot, plot); told(r.ok && !left.above.length && !left.holes.length, 'the plot is bare and level', r);
   told(bot.blockAt(new Vec3(x + 11, y, z + 6))?.name === 'chest', 'the chest still stands', null);
-  await cmd(`give ${NAME} cobblestone 80`); await wait(800); const b = await runner.run('build', site); const s = survey(bot, site); told(s.right >= 60, `with one load of 80, ${s.right} of ${s.total} blocks stand`, null); console.log('   ', String(b.message ?? '').slice(-160));
+  await cmd(`give ${NAME} cobblestone 80`); await wait(800); const b = await runner.run('build', site); const s = survey(bot, site);
+  const { planFor } = await import('../body/inhabitant/build/builder.js'); const { matches } = await import('../body/inhabitant/build/place.js'); const all = planFor(bot, site).blocks.filter((q) => !q.auto); const ok = (q) => matches(bot.blockAt(new Vec3(q.x, q.y, q.z)), q);
+  const last = Math.max(...all.map((q, i) => (ok(q) ? i : -1))); const gaps = all.slice(0, last).filter((q) => !ok(q) && !/door|glass/.test(q.block)); // left out, with later ones standing
+  told(!gaps.length, `no gaps: ${gaps.map((q) => `${q.group} ${q.x - x},${q.y - y},${q.z - z} is ${bot.blockAt(new Vec3(q.x, q.y, q.z))?.name}`).join('; ')}`, null); console.log('    failed:', JSON.stringify(b.details?.failed ?? b.details).slice(0, 500));
+  told(s.right >= 60, `with one load of 80, ${s.right} of ${s.total} blocks stand`, null); console.log('   ', String(b.message ?? '').slice(-160));
 } catch (e) { console.log(e.stack); } finally { await cmd(`fill ${box(y - 7)} ${y + 12} ${z + 16} air`).catch(() => {}); await cmd('kill @e[type=item]'); await quit(); rcon.close?.(); process.exit(0); }
