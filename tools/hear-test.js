@@ -27,6 +27,10 @@ try {
     speak({ text: '/kill Speaker' }); speak({ text: 'only for you', to: 'Speaker' }); speak({ text: 'for all' }); await wait(1000);
     check(lines.some((l) => /Listener.*kill Speaker/.test(l)) && other.health === 20, 'a command it is made to say is only words'); check(lines.some((l) => /whispers.*only for you/.test(l)), 'speaks to one player alone'); check(lines.some((l) => /Listener.*for all/.test(l)), 'speaks aloud');
     check(!events.some((e) => e.k === 'heard' && e.d.from === 'Listener'), 'does not hear itself');
+    // a wall between them: the name shows over it, unless they sneak
+    const { seenPlayer } = await import('../body/inhabitant/social.js'); await rcon.command(`fill ${at.x + 1} ${Y} ${at.z - 6} ${at.x + 1} ${Y + 5} ${at.z + 6} stone`); await wait(700);
+    check(!!seenPlayer(bot, 'Speaker'), 'knows who stands behind a wall close by'); const seen = (await import('../body/inhabitant/perceive.js')).perceive(bot, () => false, { blocks: false }).entities.find((e) => e.name === 'Speaker'); check(seen?.behind === true, 'and that something is between', JSON.stringify(seen));
+    other.setControlState('sneak', true); await wait(900); check(!seenPlayer(bot, 'Speaker'), 'does not notice them there while they sneak'); other.setControlState('sneak', false); await rcon.command(`fill ${at.x + 1} ${Y} ${at.z - 6} ${at.x + 1} ${Y + 5} ${at.z + 6} air`); await wait(500);
     await rcon.command(`tp Speaker ${at.x + 28} ${Y} ${at.z}`); await wait(1500); const f = await runner.run('follow', { player: 'Speaker', seconds: 3 }); check(f.ok, 'comes to somebody 28 blocks away', `${Math.round(f.ms / 1000)} s ${f.reason ?? ''} ${f.missing ?? ''} ${f.message.slice(-120)}`);
     await rcon.command(`tp Listener ${at.x} ${Y} ${at.z}`); await rcon.command(`tp Speaker ${at.x + 400} ${Y} ${at.z}`); await wait(1500);
     other.chat('too far to hear'); other.chat('/tell Listener a letter'); await wait(1000); check(!heard('too far to hear'), 'does not hear chat from afar'); check(heard('a letter')?.private, 'hears a private message from afar', JSON.stringify(heard('a letter')));

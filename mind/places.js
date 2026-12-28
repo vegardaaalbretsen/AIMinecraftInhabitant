@@ -73,7 +73,7 @@ export function describeKnown(log, where, called = (n) => n, kin = []) {
     return `- a place of ${p.who.size ? `somebody else, where it saw ${[...p.who].map(called).join(' and ')}` : 'somebody else, it does not know whose'}, around ${at(p)}${away(p, where)}: ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}${r ? (r.closed ? `; the bed stands in a closed room with ${r.floor} blocks of floor` : '; the bed stands in no closed room') : ''}. Last seen on day ${p.day}`;
   });
   const met = kin.map((k) => {
-    const e = log.db.prepare("SELECT mc_day, details FROM events WHERE kind = 'person_met' AND json_extract(details, '$.name') = ? ORDER BY id DESC LIMIT 1").get(k.name); const told = toldPlace(log, k.name); if (!e && !told) return null;
+    const e = log.db.prepare("SELECT mc_day, details FROM events WHERE kind IN ('person_met', 'person_left') AND json_extract(details, '$.x') IS NOT NULL AND json_extract(details, '$.name') = ? ORDER BY id DESC LIMIT 1").get(k.name); const told = toldPlace(log, k.name); if (!e && !told) return null;
     const d = e && JSON.parse(e.details); return `- ${k.called}: ${[d && `last seen on day ${e.mc_day} at ${at(d)}${away(d, where)}`, told].filter(Boolean).join('; ')}`;
   }).filter(Boolean);
   return [...holes, ...others, ...met, ...describeAsks(log, called)];

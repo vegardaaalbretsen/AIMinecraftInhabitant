@@ -276,7 +276,8 @@ export function formatPerception(p, home) {
   const w = p.where ?? {};
   const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
     .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
-  const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const people = (p.entities ?? []).filter((e) => e.kind === 'player');
+  const ents = (p.entities ?? []).filter((e) => e.kind !== 'player').slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
   const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}${p.wear?.[k] != null && /_pickaxe$|_axe$|_shovel$/.test(k) ? ` (good for ${p.wear[k]} more blocks)` : ''}`);
   return [
@@ -292,7 +293,8 @@ export function formatPerception(p, home) {
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     p.furniture?.length ? `Beds, tables, chests and furnaces in sight, each by itself: ${p.furniture.map((f) => `${f.name} at ${f.x} ${f.y} ${f.z}, ${f.distance} away (${useOf(f.name)}${f.over ? `; ${f.over.name} lies right on top of it, so nobody can sleep in it` : ''})`).join('; ')}. What stands here already need not be made again.` : null,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
-    `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
+    `People it sees: ${people.length ? `${people.map((e) => `${e.name} at ${e.x} ${e.y} ${e.z}, ${e.distance} away${e.behind ? ' (something is between, the name shows)' : ''}`).join('; ')}. Where they are needs no asking` : 'nobody'}.`,
+    `Creatures and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     p.online ? `Players in this world at this moment, near or far: ${(p.online_called ?? p.online).join(', ') || 'nobody else'}. Nobody else is in it now.` : null,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].filter((l) => l != null).join('\n');

@@ -1232,7 +1232,7 @@ export class Mind {
     p ??= this.state.perception ?? {}; const w = p.where ?? {}; const s = this.state; const { own_places: places, home_state: home } = w.x == null ? {} : this.#standing(p);
     const act = s.action; const why = act && this.log.get(act.id)?.details?.why; const parts = s.plan?.parts ?? [];
     const has = Object.entries(p.inventory ?? {}).map(([k, v]) => `${v} ${k.replace(/_/g, ' ')}`).join(', ');
-    const near = (p.entities ?? []).filter((e) => !String(e.name).startsWith('item')).slice(0, 10).map((e) => `${this.talker.called(e.name)}, ${e.distance} blocks away`).join('; ');
+    const near = (p.entities ?? []).filter((e) => !String(e.name).startsWith('item')).sort((a, b) => (b.kind === 'player') - (a.kind === 'player')).slice(0, 10).map((e) => `${this.talker.called(e.name)}, ${e.distance} blocks away`).join('; ');
     return [
       this.held ? `${this.talker.called(this.held.by)} told you to stop, and you stopped. You stand still for now.` : act ? `You are doing this: ${act.skill.replace(/_/g, ' ')} ${JSON.stringify(act.args)}${why ? `, because: ${why}` : ''}` : 'You are not doing anything just this moment.',
       s.project?.state === 'open' ? `It is part of this work: ${s.project.project}` : null,
