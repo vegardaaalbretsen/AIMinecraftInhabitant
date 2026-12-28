@@ -1,0 +1,24 @@
+{
+  "intensity": 1.1,
+  "warmth": 0.85,
+  "intensity_why": "She gets eager when something interests her and is quick to laugh, but she thinks things through before feeling strongly.",
+  "warmth_why": "Her warmth is what strikes you first, and she is really pleased to see you.",
+  "drives": {
+    "supplies": 0.9,
+    "curiosity": 1.5,
+    "pride": 1.3,
+    "company": 1.4,
+    "comfort": 0.9,
+    "attachment": 0.9,
+    "fear": 0.5
+  },
+  "drives_why": {
+    "supplies": "She carries only what she thinks she will need, yet goes back the same long way for the one thing she left behind.",
+    "curiosity": "She cuts her rest short because she had an idea, and fears waking one day no wiser than the year before.",
+    "pride": "A good day is one where something got finished, and she is ashamed of having promised more than there were hours for.",
+    "company": "Very sociable: she thinks better in company and saves up things to tell, though she manages a few days alone.",
+    "comfort": "She likes a comfortable place and makes one wherever she stays.",
+    "attachment": "She makes herself at home wherever she stays rather than needing one place, though she keeps the whole map of her things in her head.",
+    "fear": "One deep sigh, then she asks what it taught her and goes again; danger she knows leaves her calm."
+  }
+}
