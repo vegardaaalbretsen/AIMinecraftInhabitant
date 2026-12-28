@@ -44,11 +44,13 @@ export const PLAN_SCHEMA = closed({
   meanwhile: closed({ what: text, finish: FINISH_SCHEMA }),
 });
 
+const SLEEP_FROM = 12542; // the time of day from which the game lets a player sleep
+
 /** How many actions may follow the chosen one without asking again. */
 export const MAX_THEN = 3;
 
 /** How time and danger work, the same words for whoever decides. Facts only: what to do about them is not said. */
-const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out where it is dark. Above ground that is only at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits. Armour that is worn takes part of every blow away, arrows too: a whole set of leather about a quarter, of copper two fifths, of iron three fifths; a shield held up stops arrows. Health comes back by itself only from food, faster the fuller; cooked meat fills about three times what raw meat does. Nobody can fall asleep with a hostile creature within 8 blocks, and one that can walk up to a sleeper wakes it with a blow; whoever has slept in a bed wakes there after a death.`;
+const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 9 of night. A minute is long: in one, ${name} walks about 250 blocks or digs about 70 blocks of rock with the right tool, so a night is time for 500. Hostile creatures come out where it is dark. Above ground that is only at night. Under ground it is dark at every hour, so night changes nothing there: an unlit cave is as dangerous at noon as at midnight, and a tunnel ${name} dug itself, closed behind it and lit, is as safe at midnight as at noon. Where solid blocks close ${name} in on every side none can come, and crafting, smelting and digging on through rock go on there at any hour. Sitting still gains only the time that passes, and health while food is 18 or more of 20; below that health does not come back, however long it waits. Tools wear out: one of wood breaks rock 59 times, of stone 131, of copper 190, of iron 250, and then it is gone; whoever is under ground with nothing else that breaks rock can do little there. A new one can be made on the spot by whoever has the wood for it and a crafting table along. Armour that is worn takes part of every blow away, arrows too: a whole set of leather about a quarter, of copper two fifths, of iron three fifths; a shield held up stops arrows. Health comes back by itself only from food, faster the fuller; cooked meat fills about three times what raw meat does. Nobody can fall asleep with a hostile creature within 8 blocks, and one that can walk up to a sleeper wakes it with a blow; whoever has slept in a bed wakes there after a death.`;
 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
@@ -107,7 +109,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -135,7 +137,7 @@ Each part of the plan (at most ${MAX_PARTS}) is a whole piece of work, not a sin
 ${finishVocabulary()}
 Use exact Minecraft names for items and blocks, without the "minecraft:" prefix. Coordinates must be ones ${s.name} knows from what it perceives or from the events below. Set every field the kind does not use to null.
 
-When the plan puts something up in the world, larger than a block or two, describe it in design. Its shape, its size and what it is made of are ${s.name}'s own choice, from its nature and how it feels about things. In it, design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
+When the plan puts something up in the world, larger than a block or two, describe it in design. Its shape, its size and what it is made of are ${s.name}'s own choice, from its nature and how it feels about things. In it, design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. A building is finished when it is whole: a floor, walls without a gap, a roof over all of it and a door, of a material that holds; loose earth is what one closes a hole with for a night. Its bed, chests, furnace and the like that stand inside the rooms of a design stay where they are, so a design can go round them. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
 
 How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. ${worldFacts(s.name)} A plan can have parts for light and for dark.
 
@@ -167,7 +169,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -252,7 +254,7 @@ export function formatPerception(p, home) {
     .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
   const ents = (p.entities ?? []).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
   const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
-  const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}`);
+  const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}${p.wear?.[k] != null && /_pickaxe$|_axe$|_shovel$/.test(k) ? ` (good for ${p.wear[k]} more blocks)` : ''}`);
   return [
     `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${hour(w.mc_time, p.is_day)})${p.raining ? ', raining' : ''}.`,
     `Health ${p.health}/20, food ${p.food}/20${p.health < 20 && p.food < 18 ? ' (too little food for health to come back)' : ''}${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? `It is closed in: solid blocks on every side and overhead, so nothing can reach it. ${fromInside(p.inventory)} ` : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
@@ -270,7 +272,16 @@ export function formatPerception(p, home) {
 export function fromInside(inventory = {}) {
   const has = (re) => Object.keys(inventory).some((n) => re.test(n));
   const can = [has(/_pickaxe$/) ? 'quarry, which goes down from under its feet into the rock, and from down there prospect for ore' : null, 'craft', has(/^furnace$/) ? 'smelt, in the furnace it carries' : null].filter(Boolean);
-  return `Without opening it, at any hour, it can: ${can.join('; ')}.${has(/_pickaxe$/) ? '' : ' It carries no tool that breaks rock.'} go_to digs its way out.`;
+  return `Without opening it, at any hour, it can: ${can.join('; ')}.${has(/_pickaxe$/) ? '' : ` It carries no tool that breaks rock.${canMakeOne(inventory) ? ' It does carry what a new one takes: craft it here.' : ''} dig breaks dirt, sand, gravel and snow with bare hands.`} go_to digs its way out.`;
+}
+
+/** Whether it carries what a tool that breaks rock is made from: planks or cobblestone for the head, sticks, and a table. */
+function canMakeOne(inventory) {
+  const n = (re) => Object.entries(inventory).reduce((s, [k, v]) => s + (re.test(k) ? v : 0), 0);
+  let planks = n(/_planks$/) + 4 * n(/_(log|wood|stem)$/);
+  if (!n(/^crafting_table$/)) planks -= 4;
+  if (n(/^stick$/) < 2) planks -= 2;
+  return planks >= (n(/^(cobblestone|cobbled_deepslate|blackstone)$/) >= 3 ? 0 : 3);
 }
 
 /** What part of the day it is, and how much is left of it. "Dark in 10 minutes" was read as evening, on a morning with the whole day ahead. */
@@ -278,7 +289,7 @@ export function hour(t, isDay) {
   if (t == null) return isDay ? 'day' : 'night';
   const minutes = (ticks) => Math.max(1, Math.round(ticks / 1200));
   const part = t < 3000 ? 'morning' : t < 8000 ? 'the middle of the day' : t < 11000 ? 'afternoon' : 'evening';
-  return t < 13000 ? `${part}, ${minutes(13000 - t)} of the day's 11 minutes of light left` : `night, light again in ${minutes(24000 - t)} minutes; until then what came out in the dark is still about`;
+  return t < 13000 ? `${part}, ${minutes(13000 - t)} of the day's 11 minutes of light left${t >= SLEEP_FROM ? '; a bed can be slept in now' : t >= 11000 ? `; a bed can be slept in in ${Math.ceil((SLEEP_FROM - t) / 200) * 10} seconds` : ''}` : `night, light again in ${minutes(24000 - t)} minutes; until then what came out in the dark is still about`;
 }
 /** A walk takes about a quarter of a second for each block. */
 const walk = (blocks) => (blocks < 60 ? '' : `, about ${Math.max(1, Math.round(blocks / 4.3 / 60))} minutes on foot`);

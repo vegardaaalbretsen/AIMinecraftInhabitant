@@ -11,9 +11,12 @@ import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
 import { blockInfo } from './info.js';
 import { placeOriented, matches, isEmpty, itemFor, REACH } from './place.js';
+import { FURNITURE } from '../room.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
 const REPAIR_ROUNDS = 3;
+/** Nothing to clear in a room: it is empty, or somebody's bed, chest or furnace stands there. Clearing those out would break the home the walls are for. */
+const roomy = (b) => isEmpty(b) || FURNITURE.test(b.name);
 const key = (p) => `${p.x},${p.y},${p.z}`;
 const inv = (bot) => { const c = {}; for (const it of bot.inventory.items()) c[it.name] = (c[it.name] ?? 0) + it.count; return c; };
 
@@ -74,7 +77,7 @@ export function nextItem(bot, plan) {
 /** Whether the whole design stands in the world, with nothing in its rooms and no scaffolding left. */
 export function isBuilt(bot, a, plan = planFor(bot, a)) {
   return !plan.questions.length && plan.blocks.every((b) => matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b))
-    && plan.air.every((s) => isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z)))) && scaffoldLeft(bot, a, plan) === 0
+    && plan.air.every((s) => roomy(bot.blockAt(new Vec3(s.x, s.y, s.z)))) && scaffoldLeft(bot, a, plan) === 0
     && (() => { const cp = columnPlan(bot, plan.columns); return plan.columns.filter((c) => !c.after).every((c) => columnDone(bot, c, cp)); })();
 }
 
@@ -98,16 +101,22 @@ export function survey(bot, a) {
   }
   const cp = columnPlan(bot, plan.columns);
   for (const c of plan.columns) { const p = (parts[c.part ?? 'other'] ??= { done: 0, of: 0 }); p.of++; total++; if (columnDone(bot, c, cp)) { p.done++; right++; } }
-  for (const s of plan.air) if (!isEmpty(at(s))) clear++;
+  for (const s of plan.air) if (!roomy(at(s))) clear++;
+  // its own things on the site: those in the rooms stay, those where a wall or the floor comes would be broken
+  const named = (s) => ({ block: at(s).name, x: s.x, y: s.y, z: s.z }); const thing = (s) => FURNITURE.test(at(s)?.name ?? '');
+  const inside = plan.air.filter((s) => s.part?.startsWith('inside') || s.part === 'the room underground').filter(thing).map(named);
+  const breaks = plan.blocks.filter((b) => thing(b) && !matches(at(b), b)).map(named);
   const flat = [...new Set(plan.blocks.map((b) => `${b.x},${b.z}`))].map((k) => k.split(',').map(Number));
   const ground = flat.map(([x, z]) => groundAt(bot, x, z, a.y)).filter((y) => y != null);
   const wet = flat.filter(([x, z]) => [a.y, a.y + 1].some((y) => /water|lava/.test(bot.blockAt(new Vec3(x, y, z))?.name ?? ''))).length;
+  const bed = (e) => /_bed$/.test(e.block); // a bed is two blocks, but one thing
+  const once = (l) => l.filter((e, i) => !bed(e) || l.findIndex(bed) === i);
   let fill = 0; // the ground under and round the floor, where it falls away
   for (const f of plan.foundation) for (let y = f.top; y > f.top - 8 && isEmpty(bot.blockAt(new Vec3(f.x, y, f.z))); y--) fill++;
   // high work needs something to stand on, which `build` asks for: better known before the walk to the site
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
-  return { questions: [], loaded: true, total, right, fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  return { questions: [], loaded: true, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 
@@ -118,7 +127,7 @@ function movementsFor(bot, protect, scaffold) {
   m.allow1by1towers = !!scaffold;
   m.scafoldingBlocks = scaffold ? [bot.registry.itemsByName[scaffold].id] : [];
   m.allowParkour = false;
-  m.exclusionAreasBreak.push((b) => (protect.has(key(b.position)) ? 1000 : 0));
+  m.exclusionAreasBreak.push((b) => (protect.has(key(b.position)) || FURNITURE.test(b.name) ? 1000 : 0));
   return m;
 }
 
@@ -207,7 +216,7 @@ export async function build(bot, a) {
 
   try {
     // 1. the site: clear what stands where the design has blocks or room
-    for (const s of plan.air) { if (stop()) return stats; const p = new Vec3(s.x, s.y, s.z); if (!isEmpty(bot.blockAt(p))) { if (await clear(bot, p, protect, scaffold)) stats.cleared++; } }
+    for (const s of plan.air) { if (stop()) return stats; const p = new Vec3(s.x, s.y, s.z); if (!roomy(bot.blockAt(p))) { if (await clear(bot, p, protect, scaffold)) stats.cleared++; } }
     // 2. the foundation, from the bottom of each hole up
     for (const f of plan.foundation) {
       if (stop()) return stats;
@@ -256,7 +265,7 @@ export async function build(bot, a) {
     for (let round = 1; round <= REPAIR_ROUNDS; round++) {
       if (stop()) return stats;
       const wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b));
-      const inWay = plan.air.filter((s) => !isEmpty(bot.blockAt(new Vec3(s.x, s.y, s.z))));
+      const inWay = plan.air.filter((s) => !roomy(bot.blockAt(new Vec3(s.x, s.y, s.z))));
       // scaffolding from this run, and any left from an earlier run that was stopped: scaffold-kind blocks above
       // the ground near the building that the design does not have
       for (const p of leftovers(bot, plan, a.y, want)) scaffolds.add(p);

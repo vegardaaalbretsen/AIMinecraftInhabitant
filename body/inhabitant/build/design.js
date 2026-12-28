@@ -28,7 +28,7 @@
 /** The same in words for whoever fills one in. It names what can be described, and no material, size or purpose. */
 export const DESIGN_FORMAT = `building: {kind, purpose, footprint, floors, wall_height, roof, roof_access, materials, symmetry, openings, inner_access, decoration}
   footprint: {shape: "rect", width, depth} | {shape: "L", width, depth, cut_width, cut_depth, cut_corner: front_left|front_right|back_left|back_right} | {shape: "circle", diameter}
-  roof: {shape: flat|gable|hip|shed|none, overhang: 0-2 and ridge: side_to_side|front_to_back (for a slope), battlements: true|false (for flat)}
+  roof: {shape: flat|gable|hip|shed, overhang: 0-2 and ridge: side_to_side|front_to_back (for a slope), battlements: true|false (for flat)}
   materials: {walls, floor, foundation, corners?, roof, roof_ridge?, window?, door?, battlements?}, each an exact block name; a sloped roof is made of stairs with a ridge of slabs or full blocks, a flat one of full blocks or slabs
   symmetry: none|left_right. floors: 1-4. wall_height: 2-6. roof_access: true|false (flat roof only)
   openings: [{type: door|window, wall: front|back|left|right, at: number|"center", width, height, sill (window: blocks above the floor)}]
@@ -126,7 +126,10 @@ export function checkDesign(d, known = () => true) {
     }
     if (r?.shape === 'flat') { block(m.roof, 'the flat roof (materials.roof)'); if (r.battlements) block(m.battlements, 'the battlements (materials.battlements)'); }
     need(['none', 'left_right'].includes(d.symmetry), 'Is it symmetric (symmetry: none or left_right)?');
-    if (!Array.isArray(d.openings)) q.push('Which doors and windows (openings: a list of {type, wall, at}), or none ([])?');
+    // a building is whole, or it is a wall
+    if (r?.shape === 'none') q.push('A building without a roof is not finished: rain, light and creatures come in from above. Which roof (roof: {shape: flat | gable | hip | shed})? Walls alone are kind wall.');
+    if (Array.isArray(d.openings) && !d.openings.some((o) => o?.type === 'door')) q.push('A building without a door cannot be gone into without breaking it. Where is the door (openings: {type: "door", wall, at})?');
+    if (!Array.isArray(d.openings)) q.push('Which doors and windows (openings: a list of {type, wall, at}; at least a door)?');
     else for (const [i, o] of d.openings.entries()) {
       need(['door', 'window'].includes(o?.type), `Opening ${i + 1}: a door or a window (type: door | window)?`);
       need(WALLS.includes(o?.wall), `Opening ${i + 1}: on which wall (wall: ${WALLS.join(' | ')})?`);
@@ -178,6 +181,8 @@ export function checkDesign(d, known = () => true) {
     footprint(d.footprint, q, ['rect']);
     need(isInt(d.height, 2, 5), 'How high is the room (height: 2 to 5)?');
     need(isInt(d.depth, 2, 30), 'How deep below the start is its floor (depth: 2 to 30)?');
+    // two deep and three high once stood out of the snow, with the sky for a roof
+    if (isInt(d.depth, 2, 30) && isInt(d.height, 2, 5)) need(d.depth > d.height, `With its floor ${d.depth} below the start and ${d.height} high, the room comes out of the ground and has no roof. Deeper (depth: more than ${d.height}) or lower?`);
     const m = d.materials ?? {};
     if (block(m.stairs, 'the stairs down (materials.stairs)') && !/_stairs$/.test(m.stairs)) q.push(`"${m.stairs}" is not a stairs block. Which?`);
     if (m.floor != null) block(m.floor, 'the floor (materials.floor)');

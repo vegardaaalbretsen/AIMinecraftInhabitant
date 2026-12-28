@@ -15,6 +15,7 @@ Each request is `{type: 'request', id, name, args}`. The body answers with `{typ
 | `perceive` | none | What a player in its place could see right now (see below). |
 | `skills` | none | Each skill's name, description, argument types and time limit. |
 | `survey` | `{design, x, y, z, facing}` | Holds a design against its site and changes nothing: what is unclear in it, how many blocks stand, what it still takes, what is in the way. `loaded: false` when the site is too far away to see. |
+| `room` | `{x, y, z}` | What stands round the bed there: roof, open sides, walls, door, what is inside and what outside. Only things it has seen are named. |
 | `unknown_names` | `{items, blocks}` | Which of these names the game does not have, each with names that come close. |
 | `quit` | none | Leaves the game. The process exits. |
 

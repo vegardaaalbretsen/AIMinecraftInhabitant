@@ -88,7 +88,28 @@ export function satStill(log, now = Date.now()) {
   const from = new Date(now - TWO_DAYS * 60_000).toISOString();
   const { ms } = log.db.prepare("SELECT sum(json_extract(details, '$.ms')) ms FROM events WHERE kind = 'action_result' AND real_time > ? AND json_extract(details, '$.skill') IN ('wait', 'shelter')").get(from);
   const min = Math.min(TWO_DAYS, Math.round((ms ?? 0) / 60_000));
-  return min >= 5 ? `Of the last ${TWO_DAYS} minutes, two whole days, it sat still for ${min}: waiting, or closed in until morning.` : null;
+  const { bare } = log.db.prepare("SELECT sum(json_extract(details, '$.ms')) bare FROM events WHERE kind = 'action_result' AND real_time > ? AND json_extract(details, '$.skill') = 'wait' AND json_extract(details, '$.details.no_tool') = 1").get(from);
+  const without = Math.round((bare ?? 0) / 60_000);
+  return min >= 5 ? `Of the last ${TWO_DAYS} minutes, two whole days, it sat still for ${min}: waiting, or closed in until morning.${without >= 2 ? ` For ${without} of those it had nothing with it that breaks rock, so there was little it could do where it sat.` : ''}` : null;
+}
+
+const count = (o) => Object.entries(o ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${v} ${k}`).join(', ');
+const spot = (t) => `${t.block} at ${t.x} ${t.y} ${t.z}`;
+/** What stands round its bed, as it last saw it (body/inhabitant/room.js), in words. Null when it has not looked. @param {any} h */
+export function describeHome(h) {
+  if (!h) return null;
+  const at = `Its bed at ${h.x} ${h.y} ${h.z}`; const seen = h.mc_day != null ? `, as it saw it on day ${h.mc_day}` : '';
+  if (h.gone) return `${at} is gone${seen}.`;
+  const out = h.outside ?? [];
+  if (h.closed) {
+    return [`${at} stands in a closed room${seen}: ${h.floor} blocks of floor, ${h.door ? 'with a door' : 'without a door, so it digs its way in and out'}, its walls of ${count(h.walls)}.`,
+      h.inside?.length ? `In it stand ${h.inside.map(spot).join(', ')}.` : 'Nothing else stands in it.',
+      out.length ? `Outside it stand ${out.map(spot).join(', ')}.` : ''].filter(Boolean).join(' ');
+  }
+  const sides = h.open_sides ?? [];
+  const bare = out.filter((t) => !t.covered);
+  return [`${at} stands in no closed room${seen}. ${h.roof ? 'There is something overhead' : 'There is no roof over it, only the sky'}, and ${sides.length === 4 ? 'there is no wall on any side' : sides.length ? `there is no wall to the ${sides.join(', ')}` : 'the walls round it have gaps'}: any creature can walk up to it.`,
+    out.length ? `Round it stand ${out.map(spot).join(', ')}${bare.length ? `, ${bare.length === out.length ? 'all' : bare.length} of them under the open sky` : ''}.` : ''].filter(Boolean).join(' ');
 }
 
 /** What it stands to lose, in words. @param {{p:any, bed:any, places:object[], lost:object[], woke:any}} o */

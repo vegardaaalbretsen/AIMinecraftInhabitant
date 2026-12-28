@@ -57,6 +57,10 @@ export function collectTargets(bot, name) {
 /** What `store all` puts away: everything but what it was told to keep. */
 const toStore = (bot, a) => { const keep = String(a.keep ?? '').split(/[,\s]+/).map((k) => k.replace(/^minecraft:/, '')); return Object.keys(inv(bot)).filter((n) => !keep.includes(n)); };
 
+const worn = (bot) => [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean);
+const ARMOUR = /_(helmet|chestplate|leggings|boots)$/;
+const wornBefore = new WeakMap(); // the arguments of a running craft -> what it wore when that began
+
 export const SKILLS = {
   go_to: {
     description: 'Walk to a place. distance: how close is close enough.',
@@ -120,11 +124,15 @@ export const SKILLS = {
       if (!bot.recipesFor(id, null, 1, true).length) return [`ingredients for ${a.item}`];
       return has(bot, 'crafting_table') || near(bot, 'crafting_table', 16) ? [] : ['a crafting_table, carried or nearby'];
     },
-    run: (bot, a) => {
+    run: async (bot, a) => {
+      wornBefore.set(a, worn(bot));
       const work = () => skills.craftRecipe(bot, a.item, a.count ?? 1);
-      return bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work);
+      await (bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work));
+      // on its way from the table to the body it is in neither place for a moment
+      if (ARMOUR.test(a.item)) for (let i = 0; i < 15 && !worn(bot).includes(a.item) && !inv(bot)[a.item]; i++) await new Promise((r) => setTimeout(r, 100));
     },
-    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
+    // armour it has none of goes straight from the table onto its body
+    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0) || (ARMOUR.test(a.item) && !wornBefore.get(a)?.includes(a.item) && worn(bot).includes(a.item)),
   },
   smelt: {
     description: 'Smelt or cook an item it carries in a furnace, with fuel it carries.',

@@ -6,6 +6,7 @@ import { inWords } from './impressions.js';
 
 const DAY = 24000;
 const HALF_LIFE = 8000; // ticks after which half of a push on the mood is left: a third of a day
+export const SICK_OF_IT = 0.6;
 export const DRIVES = ['supplies', 'curiosity', 'pride', 'company'];
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 const two = (v) => Math.round(v * 100) / 100 || 0;
@@ -37,6 +38,20 @@ function push(e, felt, company) {
 }
 const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions'];
 
+/** Whether walls are mostly what a hole in the ground has for walls. */
+const earth = (walls = {}) => { const n = Object.entries(walls); const soft = n.filter(([k]) => /dirt$|^grass_block$|^gravel$|sand$|^podzol$|^snow_block$/.test(k)); const sum = (l) => l.reduce((s, [, c]) => s + c, 0); return sum(soft) > sum(n) / 2; };
+const IDLE_HALF_MS = 240_000; // real time after which half of the tedium of a wait is left
+/**
+ * How long it has just sat still, in minutes, the last ones counting most; and how many of the last ten it was.
+ * Sleep is not counted: nobody is bored asleep.
+ */
+export function idle(log, now = Date.now()) {
+  const rows = log.db.prepare("SELECT real_time, json_extract(details, '$.ms') ms FROM events WHERE kind = 'action_result' AND real_time > ? AND json_extract(details, '$.skill') = 'wait' ORDER BY id DESC LIMIT 60").all(new Date(now - 1_800_000).toISOString());
+  let felt = 0; let recent = 0;
+  for (const r of rows) { const age = Math.max(0, now - Date.parse(r.real_time)); felt += ((r.ms ?? 0) / 60_000) * 0.5 ** (age / IDLE_HALF_MS); if (age < 600_000) recent += (r.ms ?? 0) / 60_000; }
+  return { felt, recent: Math.min(10, Math.round(recent)) };
+}
+
 /** @returns {{level:number, word:string, why:string[]}} from -1 (as low as it gets) to 1 */
 export function mood(log, where, { intensity = 1, drives = {} } = {}) {
   if (where?.mc_day == null) return { level: 0, word: 'even', why: [] };
@@ -49,6 +64,7 @@ export function mood(log, where, { intensity = 1, drives = {} } = {}) {
     const p = push({ ...r, details: JSON.parse(r.details) }, intensity, drives.company ?? 1);
     if (p) by.set(p[1], (by.get(p[1]) ?? 0) + p[0] * 0.5 ** (age / HALF_LIFE));
   }
+  const still = idle(log).felt; if (still >= 1) by.set('it sat about with nothing to do', -0.08 * still * intensity * (drives.curiosity ?? 1));
   const level = two(Math.tanh([...by.values()].reduce((s, v) => s + v, 0)));
   const why = [...by].filter(([, v]) => Math.abs(v) >= 0.05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k]) => k);
   return { level, word: word(level), why };
@@ -59,7 +75,7 @@ const word = (v) => (v <= -0.6 ? 'very low' : v <= -0.2 ? 'low' : v < 0.2 ? 'eve
  * The body's needs and the character's own drives, each from 0 (fine) to 1 (urgent).
  * @param {{log?:any, lastSleptDay?:number|null, drives?:object, stored?:object}} o stored: what lies in its chests
  */
-export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {} } = {}) {
+export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {}, home = null } = {}) {
   const out = needs(p, { lastSleptDay });
   if (!log || p?.where?.mc_day == null) return out;
   const now = p.where.mc_day * DAY + (p.where.mc_time ?? 0);
@@ -72,6 +88,14 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   const food = Object.entries(all).filter(([k]) => EDIBLE.test(k)).reduce((s, [, n]) => s + n, 0);
   const kinds = Object.keys(all).length;
   add('supplies', 1 - 0.5 * Math.min(1, food / 16) - 0.5 * Math.min(1, kinds / 16), `owns ${food} food and ${kinds} kinds of things, counting its chests`);
+  // sitting in a hole until morning is dull, and the duller the longer it lasts: how soon depends on how much it wants to see something new
+  const sat = idle(log); const dull = between((sat.felt / 5) * (drives.curiosity ?? 1), 0, 1);
+  out.boredom = { level: two(dull), why: sat.recent ? `it sat still for ${sat.recent} of the last 10 minutes${dull >= SICK_OF_IT ? ', and is sick of it' : dull >= 0.3 ? ', and it begins to drag' : ''}` : 'it has not been sitting still' };
+  if (home) {
+    const out_ = home.outside?.length ?? 0;
+    add('home', home.gone ? 0.8 : home.closed ? Math.min(0.4, 0.1 * out_ + (earth(home.walls) ? 0.2 : 0) + (home.door ? 0 : 0.1)) : (home.roof ? 0.3 : 0.5) + 0.05 * (home.open_sides?.length ?? 0) + 0.02 * Math.min(5, out_),
+      home.gone ? 'its bed is gone' : home.closed ? `its bed stands in a closed room${earth(home.walls) ? ' with walls mostly of earth' : ''}${out_ ? `, but ${out_} of its things stand outside it` : ', with its things'}` : `its bed stands ${home.roof ? 'where anything can walk in' : 'under the open sky, where anything can walk up to it'}`);
+  }
   // what the log does not hold is not claimed: it is felt as half urgent, and said to be unknown
   const drive = (k, d, days, said, never) => add(k, d == null ? 0.5 : d / days, d == null ? never : `${ago(d)} since it last ${said}`);
   const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);

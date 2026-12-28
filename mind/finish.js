@@ -9,6 +9,7 @@ export const FINISH_KINDS = {
   built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
   block_near: { args: { block: 'string', x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'one single <block> is in sight within <radius> blocks of x y z. It shows one block and nothing more, so it cannot show that a larger work is done' },
+  closed_room: { args: {}, says: 'its bed stands in a room that is whole: a roof over all of it, walls without a gap, and a door. The only test that shows that a home is complete; a bed or a chest standing somewhere shows nothing of it' },
   health_at_least: { args: { count: 'number' }, says: 'its health is at least <count> of 20' },
   food_at_least: { args: { count: 'number' }, says: 'its food is at least <count> of 20' },
   slept: { args: {}, says: 'it has slept in a bed since the project began' },
@@ -40,16 +41,16 @@ export const bareName = (n) => String(n).trim().replace(/^minecraft:/, '');
  * Whether the game shows the project finished.
  * @param {object} f a finish test
  * @param {object} p the current Perception
- * @param {{sleptSinceStart?:boolean, owned?:(item:string)=>{carried:number, stored:number}, survey?:any}} history
+ * @param {{sleptSinceStart?:boolean, owned?:(item:string)=>{carried:number, stored:number}, survey?:any, home?:any}} history
  *   owned: what it carries and has in chests as it last saw them; survey: its design held against the world
  * @returns {{done:boolean, evidence:string}}
  */
-export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, survey = null } = {}) {
+export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, survey = null, home = null } = {}) {
   // Projects logged before names were cleaned may still say "minecraft:..."
   const f = { ...f0, item: f0.item && bareName(f0.item), block: f0.block && bareName(f0.block) };
   switch (f.kind) {
     case 'has_item': {
-      const n = p.inventory?.[f.item] ?? 0;
+      const n = (p.inventory?.[f.item] ?? 0) + (p.armor ?? []).filter((a) => a === f.item).length; // what it wears it has with it
       return { done: n >= f.count, evidence: `carries ${n} of ${f.count} ${f.item}` };
     }
     case 'owns_item': {
@@ -76,6 +77,14 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
       if (!b?.nearest) return { done: false, evidence: `sees no ${f.block}` };
       const d = distance(b.nearest, f);
       return { done: d <= f.radius, evidence: `nearest ${f.block} it sees is ${d.toFixed(1)} blocks from the place` };
+    }
+    case 'closed_room': {
+      if (!home) return { done: false, evidence: 'has not yet seen what stands round its bed; it sees that when it is there' };
+      if (home.gone) return { done: false, evidence: 'its bed is gone' };
+      const lacks = [!home.closed && !home.roof && 'a roof over the bed', !home.closed && home.open_sides?.length && `a wall to the ${home.open_sides.join(', ')}`,
+        !home.closed && home.roof && !home.open_sides?.length && 'something in a gap: one can still get in from outside', !home.door && 'a door'].filter(Boolean);
+      const out = home.outside?.length ? `; outside it stand ${home.outside.map((t) => `${t.block} at ${t.x} ${t.y} ${t.z}`).join(', ')}` : '';
+      return { done: !lacks.length, evidence: `${lacks.length ? `the room round its bed lacks ${lacks.join(' and ')}` : 'its bed stands in a closed room with a door'}${out}` };
     }
     case 'health_at_least': return { done: (p.health ?? 0) >= f.count, evidence: `health ${p.health} of ${f.count}` };
     case 'food_at_least': return { done: (p.food ?? 0) >= f.count, evidence: `food ${p.food} of ${f.count}` };

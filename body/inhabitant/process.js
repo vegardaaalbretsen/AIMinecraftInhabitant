@@ -20,6 +20,7 @@ async function handle(m) {
     case 'perceive': reply(m.id, true, body.perceive()); break;
     case 'unknown_names': reply(m.id, true, body.unknownNames(m.args ?? {})); break;
     case 'survey': reply(m.id, true, body.survey(m.args ?? {})); break;
+    case 'room': reply(m.id, true, body.room(m.args ?? {})); break;
     case 'skills': reply(m.id, true, body.skills()); break;
     default: reply(m.id, false, `Unknown request ${m.name}`);
   }
