@@ -178,6 +178,9 @@ export class Memory {
 export const LIVED = new Set(['death', 'respawned', 'slept', 'woke', 'phantom_seen', 'damaged', 'danger', 'reflex_started', 'received', 'container_seen',
   'loss_noticed', 'block_placed', 'action_result', 'home_set', 'project_finished', 'death_place_visited']);
 
+/** What was said and promised. It is remembered and told of, but a taste does not come from talk. */
+export const TALK = new Set(['heard', 'said', 'request_answered', 'promise_made', 'promise_kept', 'promise_broken', 'told_to_stop']);
+
 /** Whether something in the game is named anywhere in an event's own data, as a name of its own: `iron_ore` is not `iron`. */
 export function mentions(details, name) {
   const { reason, why, message, ...rest } = details ?? {};

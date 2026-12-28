@@ -49,7 +49,7 @@ export class BodyLink extends EventEmitter {
     }
   }
 
-  /** @param {'do_skill'|'stop'|'perceive'|'skills'|'survey'|'room'|'unknown_names'|'quit'} name */
+  /** @param {'do_skill'|'stop'|'perceive'|'skills'|'survey'|'room'|'say'|'unknown_names'|'quit'} name */
   request(name, args = {}, timeoutMs = 60_000) {
     if (!this.send) return Promise.reject(new BodyGoneError());
     const id = this.nextId++;
@@ -68,6 +68,8 @@ export class BodyLink extends EventEmitter {
   survey(site) { return this.request('survey', site, 20_000); }
   /** What stands round its bed. @param {{x:number, y:number, z:number}} bed */
   room(bed) { return this.request('room', bed, 20_000); }
+  /** Says a line in chat, or to one player alone. @param {string} text @param {string|null} [to] */
+  say(text, to = null) { return this.request('say', { text, to }, 10_000); }
   /** Which of these names the game does not have. @param {{items:string[], blocks:string[]}} names */
   unknownNames(names) { return this.request('unknown_names', names, 20_000); }
   skills() { return this.request('skills', {}, 20_000); }

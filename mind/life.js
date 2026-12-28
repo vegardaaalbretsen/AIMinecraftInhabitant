@@ -48,6 +48,12 @@ export function loadCharacter(id) {
   return { id, name, sheet, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
 }
 
+/** The other characters in the same world: under which name each joins, and what it is called. */
+export function kinOf(config, life) {
+  const world = life.world ?? life.name;
+  return Object.entries(config.lives).filter(([n, l]) => n !== life.name && l.mind && (l.world ?? n) === world).map(([, l]) => ({ name: l.bot_name, called: loadCharacter(l.character).name }));
+}
+
 /** Delay before the next start: grows with failures in a row, never stops. */
 export function nextDelay(delays, failuresInRow) {
   return delays[Math.min(failuresInRow, delays.length - 1)];
@@ -100,7 +106,7 @@ async function main() {
     const key = process.env[config.idun.key_env];
     if (!key) { console.error(`No ${config.idun.key_env} in .env: the mind cannot reach the models.`); process.exit(1); }
     queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: key }), log });
-    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), stateFile: file('mind.json') }).start();
+    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), botName: life.bot_name, kin: kinOf(config, life), stateFile: file('mind.json') }).start();
   }
 
   let stopping = false;
@@ -151,8 +157,7 @@ async function main() {
     child.stderr.on('data', (d) => bodyLog.write(d));
     const thisChild = child;
     child.on('message', (m) => {
-      link.receive(m);
-      if (m?.type === 'event' && m.kind === 'spawned') link.attach((msg) => thisChild.send(msg));
+      // Record first, act second: the event is in the log before the mind hears of it.
       if (m?.type === 'heartbeat') {
         lastWhere = m.where; Object.assign(status, { where: m.where, health: m.health, food: m.food, sleeping: m.sleeping, last_heartbeat: new Date().toISOString() });
       } else if (m?.type === 'event') {
@@ -162,6 +167,8 @@ async function main() {
         catch (e) { console.error('[life] could not log a body event:', e.message); }
         console.log(`[life ${life.name}] body: ${m.kind} ${JSON.stringify(m.details)}`);
       }
+      link.receive(m);
+      if (m?.type === 'event' && m.kind === 'spawned') link.attach((msg) => thisChild.send(msg));
     });
     const exit = await new Promise((r) => child.once('exit', (code, signal) => r({ code, signal })));
     link.detach(`the body process exited (code ${exit.code})`);

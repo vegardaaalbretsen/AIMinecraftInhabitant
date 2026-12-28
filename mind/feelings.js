@@ -31,12 +31,14 @@ function push(e, felt, company) {
     goal_finished: () => [0.6, `it reached a goal: ${d.goal}`],
     received: () => [0.3, `${d.from ?? 'someone'} gave it ${d.item ?? 'something'}`],
     person_met: () => [0.15 * company, `it saw ${d.name}`],
+    promise_broken: () => (d.by === 'self' ? [-0.15, `it did not do what it had promised ${d.to}`] : [-0.3, `${d.by} broke a promise`]),
+    promise_kept: () => (d.by === 'self' ? [0.15, `it kept its word to ${d.to}`] : [0.25, `${d.by} kept a promise`]),
     slept: () => [0.15, 'it slept'],
     first_impressions: () => { const s = [...(d.felt ?? [])].sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull))[0]; return s && Math.abs(s.pull) >= 0.3 ? [0.25 * s.pull, `it came across ${inWords(s.thing)} for the first time`] : null; },
   }[e.kind]?.();
   return v && [v[0] * felt, v[1]];
 }
-const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions'];
+const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions', 'promise_broken', 'promise_kept'];
 
 /** Whether walls are mostly what a hole in the ground has for walls. */
 const earth = (walls = {}) => { const n = Object.entries(walls); const soft = n.filter(([k]) => /dirt$|^grass_block$|^gravel$|sand$|^podzol$|^snow_block$/.test(k)); const sum = (l) => l.reduce((s, [, c]) => s + c, 0); return sum(soft) > sum(n) / 2; };
@@ -101,6 +103,6 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);
   drive('curiosity', since(['first_impressions']), 2, 'came across anything new', 'it remembers nothing new yet');
   drive('pride', since(['project_finished', 'goal_finished']), 2, 'finished a piece of work', 'it remembers no finished work yet');
-  drive('company', since(['person_met', 'received']), 3, 'saw anyone', 'it does not remember seeing anyone'); 
+  drive('company', since(['person_met', 'received', 'heard']), 3, 'saw or heard anyone', 'it does not remember seeing anyone'); 
   return out;
 }

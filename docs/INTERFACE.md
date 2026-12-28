@@ -16,6 +16,7 @@ Each request is `{type: 'request', id, name, args}`. The body answers with `{typ
 | `skills` | none | Each skill's name, description, argument types and time limit. |
 | `survey` | `{design, x, y, z, facing}` | Holds a design against its site and changes nothing: what is unclear in it, how many blocks stand, what it still takes, what is in the way. `loaded: false` when the site is too far away to see. |
 | `room` | `{x, y, z}` | What stands round the bed there: roof, open sides, walls, door, what is inside and what outside. Only things it has seen are named. |
+| `say` | `{text, to}` | Says a line to everybody near, or with `to` to one player alone. The body removes anything that would make it a command. |
 | `unknown_names` | `{items, blocks}` | Which of these names the game does not have, each with names that come close. |
 | `quit` | none | Leaves the game. The process exits. |
 
@@ -33,6 +34,8 @@ Each event is `{type: 'event', kind, details, where}`. `where` is `{mc_day, mc_t
 | `damaged` | It lost health. Hits within 1 second are summed. Details: amount, health, food, what was close by, and what a player would feel: the `cause`, `by` whom and `from` which side. |
 | `danger` | A hostile creature came into sight within 16 blocks. Each creature is reported at most once a minute. |
 | `reflex_started`, `reflex_finished` | A reflex (`self_preservation`, `self_defense` or `unstuck`) took over. This includes digging in and walling itself in. `reflex_finished` carries what the reflex said, such as "Nothing to fight a creeper with, getting away!". The mind does not choose while a reflex runs, tells the Planner what the reflex did, and blocks an action a danger reflex cut off for 90 seconds, wherever it stands. |
+| `heard` | Somebody spoke within 32 blocks, or sent it a private message from anywhere: `from`, `text`, `private`, `distance`, and what the speaker was `looking_at`. |
+| `person_near`, `person_left` | Somebody came within 24 blocks and into sight, or has been out of reach for 20 seconds. |
 | `mode_interrupted`, `reflex_gave_up`, `blocked_command` | As in phase 00 |
 
 ## The skill contract
