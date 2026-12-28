@@ -388,7 +388,7 @@ async function openFurnaceAt(bot, furnaceBlock) {
     }
 }
 
-export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
+export async function smeltItem(bot, itemName, num=1, furnace_block=null, stay=true) {
     /**
      * Puts 1 coal in furnace and smelts the given item name, waits until the furnace runs out of fuel or input items.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
@@ -488,6 +488,14 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null) {
     }
     // put the items in the furnace
     await furnace.putInput(mc.getItemId(itemName), null, num);
+    if (!stay) { // it burns on by itself; whoever comes back takes out what is done
+        await new Promise(resolve => setTimeout(resolve, 300));
+        try { await bot.closeWindow(furnace); } catch (err) { /* closed already */ }
+        await syncInventory(bot);
+        const at = furnaceBlock.position;
+        log(bot, `Left ${num} ${itemName} in the furnace at ${at.x} ${at.y} ${at.z}.`);
+        return true;
+    }
     // wait for the items to smelt
     let total = 0;
     let smelted_item = null;

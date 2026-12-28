@@ -206,12 +206,13 @@ async function prospect(bot, a) {
     pickaxes: Object.keys(inv(bot)).filter((n) => n.endsWith('_pickaxe')).length, msLeft: limit - (Date.now() - start),
   });
   const newOre = () => {
+    const inside = underRock(bot, spot(bot)); // ore in a cliff seen from outside is noted, but it is not what the digging was for (seen: ten trips ended after three steps)
     for (const [k, name] of oreKnown(bot)) {
       if (before.has(k)) continue;
       before.set(k, name);
       const [x, y, z] = k.split(',').map(Number);
       (fresh[name] ??= { count: 0, nearest: { x, y, z } }).count++;
-      a._found++;
+      if (inside) a._found++;
     }
     return a._found > 0;
   };

@@ -158,19 +158,31 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0) || (ARMOUR.test(a.item) && !wornBefore.get(a)?.includes(a.item) && worn(bot).includes(a.item)),
   },
   smelt: {
-    description: 'Smelt or cook an item it carries in a furnace, with fuel it carries.',
-    args: { item: 'string', count: 'number?' },
+    description: 'Smelt or cook an item it carries in a furnace, with fuel it carries: ten seconds for each. With leave "yes" it puts them in, at most 64, and goes on with something else while they burn; empty_furnace takes them out later. Otherwise it stands there until all are done.',
+    args: { item: 'string', count: 'number?', leave: 'string?' },
     timeout_s: 600, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
       if (!mc.isSmeltable(a.item)) miss.push(`${a.item} that can be smelted`);
       if (!has(bot, a.item, a.count ?? 1)) miss.push(`${a.count ?? 1} ${a.item}`);
+      if (a.leave === 'yes' && (a.count ?? 1) > 64) miss.push('a count of 64 at most to leave in the furnace');
       if (!mc.getSmeltingFuel(bot)) miss.push('fuel');
       if (!has(bot, 'furnace') && !near(bot, 'furnace', 16)) miss.push('a furnace, carried or nearby');
       return miss;
     },
-    run: (bot, a) => withStation(bot, 'furnace', () => skills.smeltItem(bot, a.item, a.count ?? 1, near(bot, 'furnace', 16))),
+    run: (bot, a) => withStation(bot, 'furnace', async () => {
+      const left = a.leave === 'yes'; const ok = await skills.smeltItem(bot, a.item, a.count ?? 1, near(bot, 'furnace', 16), !left);
+      const p = left && ok && near(bot, 'furnace', 16)?.position;
+      return p ? { told: `left to burn in the furnace at ${p.x} ${p.y} ${p.z}: done in ${(a.count ?? 1) * 10} seconds, and it lies there until somebody takes it out` } : undefined;
+    }),
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) <= (before[a.item] ?? 0) - (a.count ?? 1),
+  },
+  empty_furnace: {
+    description: 'Go to the nearest furnace it has seen and take out what is done, what is not yet, and the fuel.',
+    args: {}, timeout_s: 60, retry_when: ['sight'],
+    needs: (bot) => (near(bot, 'furnace', 32) ? [] : ['a furnace it has seen within 32 blocks']),
+    run: (bot, a) => withStation(bot, 'furnace', async () => { a._ok = await skills.clearNearestFurnace(bot, near(bot, 'furnace', 32)); }),
+    done: (_bot, a) => !!a._ok,
   },
   place: {
     description: 'Place a block it carries at a spot.',

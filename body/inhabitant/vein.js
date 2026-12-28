@@ -24,6 +24,12 @@ export function splitVein(from, known) {
   return { vein, rest };
 }
 
+/** How many blocks of water stand over a spot, or 0. */
+export function waterOver(bot, p) {
+  let n = 0; for (let y = 1; y < 40 && /^(water|seagrass|tall_seagrass|kelp|kelp_plant|bubble_column)$/.test(bot.blockAt?.(p.offset(0, y, 0), false)?.name ?? ''); y++) n++;
+  return n;
+}
+
 /** @param {string[]} types the blocks that count as this ore. Without a count it takes the whole vein. */
 export async function collectOre(bot, name, types, count, { collect = skills.collectBlock, goTo = skills.goToPosition } = {}) {
   const look = () => bot.findBlocks({ matching: (b) => !!b && types.includes(b.name), maxDistance: 32, count: 200 });
@@ -49,5 +55,6 @@ export async function collectOre(bot, name, types, count, { collect = skills.col
       ({ vein, rest } = splitVein([...seen.values()], look()));
     }
   }
-  return { mined, left_of_vein: vein.length };
+  const wet = vein.length ? waterOver(bot, vein[0]) : 0;
+  return { mined, left_of_vein: vein.length, ...(wet ? { under_water: { x: vein[0].x, y: vein[0].y, z: vein[0].z, deep: wet } } : {}) };
 }
