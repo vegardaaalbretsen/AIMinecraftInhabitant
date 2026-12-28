@@ -2,6 +2,7 @@
 // others it has seen, and where it last met whom. All read from the log, so it outlives every restart. Only what it did
 // or saw itself is in here, or what somebody told it, and then as their words (rule 7).
 import { toldPlace } from './instincts.js';
+import { describeAsks } from './ask.js';
 
 const JOINED = 4;  // blocks: dug this close to another hole, it is the same one
 const ONE = 16;    // blocks: things of others this close together are one place
@@ -67,5 +68,5 @@ export function describeKnown(log, where, called = (n) => n, kin = []) {
     const e = log.db.prepare("SELECT mc_day, details FROM events WHERE kind = 'person_met' AND json_extract(details, '$.name') = ? ORDER BY id DESC LIMIT 1").get(k.name); const told = toldPlace(log, k.name); if (!e && !told) return null;
     const d = e && JSON.parse(e.details); return `- ${k.called}: ${[d && `last seen on day ${e.mc_day} at ${at(d)}${away(d, where)}`, told].filter(Boolean).join('; ')}`;
   }).filter(Boolean);
-  return [...holes, ...others, ...met];
+  return [...holes, ...others, ...met, ...describeAsks(log, called)];
 }

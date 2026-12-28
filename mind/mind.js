@@ -12,6 +12,7 @@ import { blows, describeBlows } from './blows.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
 import { describeKnown, isOwn } from './places.js';
+import { ASK, askProblem } from './ask.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
@@ -219,7 +220,7 @@ export class Mind {
     while (this.running) {
       try {
         if (!this.body.attached) { this.#mode('waiting_for_body'); await this.#waitFor('attached', 30_000); continue; }
-        if (!this.skills?.length) { this.skills = await this.body.skills(); this.norepeat.setSkills(this.skills); continue; }
+        if (!this.skills?.length) { this.skills = await this.body.skills(); if (this.skills?.length) this.skills = [...this.skills, ASK]; this.norepeat.setSkills(this.skills); continue; }
         if (this.held) { if (Date.now() < this.held.until) { this.#mode('told_to_stop'); await this.#pause(Math.min(5000, this.held.until - Date.now())); continue; } this.held = null; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
@@ -989,7 +990,7 @@ export class Mind {
     const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
     let result;
     const sent = skill === 'build' ? { ...args, _build_id: chosenId } : args; const inWay = skill === 'build' ? this.survey?.gone ?? [] : [];
-    try { result = await this.#watch(this.body.doSkill(skill, sent, timeout), action); }
+    try { result = skill === 'ask' ? await this.#askFor(args, chosenId) : await this.#watch(this.body.doSkill(skill, sent, timeout), action); }
     catch (e) {
       result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
     }
@@ -1022,6 +1023,16 @@ export class Mind {
     this.#save();
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
+  }
+
+  /** Asks somebody for help. The Planner chose to; the Talker finds the words; what comes of it is up to the other one. */
+  async #askFor(args, cause) {
+    const started = Date.now(); const said = (extra) => ({ skill: 'ask', args, message: '', ms: Date.now() - started, ...extra });
+    const name = this.kin.find((k) => [k.name, k.called].includes(args.player))?.name ?? args.player;
+    const missing = askProblem(this.log, { ...args, player: name }, this.state.perception?.online ?? null, this.names); if (missing) return said({ ok: false, reason: 'needs_missing', missing: [missing], message: `Missing: ${missing}.` });
+    const id = await this.talker.ask(name, args.what.trim(), cause); if (!id) return said({ ok: false, reason: 'not_finished', message: 'It did not find the words.' });
+    this.#record('asked_for_help', { to: name, what: args.what.trim(), said_id: id }, cause); this.own = null;
+    return said({ ok: true, details: { said: this.log.get(id)?.details?.text ?? null } });
   }
 
   /** The bed it sleeps in is its bed. Either half of it may be named: the one it knows already is kept. */

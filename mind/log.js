@@ -35,7 +35,7 @@ export const KINDS = new Set([
   'choice_input', 'goal_resumed', 'goal_finished', 'goal_dropped', 'willingness_set',
   // talking (phase 04)
   'heard', 'said', 'unsaid', 'person_near', 'person_left', 'request_heard', 'request_answered',
-  'promise_made', 'promise_kept', 'promise_broken', 'promise_lapsed', 'told_to_stop', 'told_to_go_on',
+  'promise_made', 'promise_kept', 'promise_broken', 'promise_lapsed', 'told_to_stop', 'told_to_go_on', 'asked_for_help',
   // models
   'models_unavailable', 'models_available',
   // tests and the human
