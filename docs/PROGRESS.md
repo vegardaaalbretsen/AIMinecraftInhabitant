@@ -4,7 +4,7 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. The richer sheets `A` and `B` replaced the old ones; the lives `vegard`, `frida` and `toto2` share one new world, `valley` (port 25571). In the old world Halvor finished a building and slept in a bed inside it on day 71, 14:51 UTC.
+- The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. The richer sheets `A` and `B` replaced the old ones; the lives `vegard`, `frida` and `toto2` share one new world, `valley` (port 25571). `dig_way` (digging in any shape) and the memory of holes and of other people's places have passed unit tests only: still to be seen in the game. In the old world Halvor finished a building and slept in a bed inside it on day 71, 14:51 UTC.
 - Cleaned up (28 Dec): the one-off tests `quarry-test`, `wait-test`, `escape-test`, `vein-test`, `water-test` and `night-trial`, and the lives `test2` and `test3`, are gone from the project. Where they are named further down, look in Git.
 - Buildings that are used (28 Dec, see `docs/DECISIONS.md`): designs hold a bed, chest and furnace; tested with a test person (`tools/furnish-test.js`). **Not seen yet**: Halvor or Toto with a bed inside a building of their own, and goals that are larger than before. Watch both.
 - **04 (talking), branch `phase_04`, 28 Dec.** See "Talking" in `docs/DECISIONS.md`.
