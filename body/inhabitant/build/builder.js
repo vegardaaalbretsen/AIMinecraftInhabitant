@@ -249,7 +249,7 @@ export async function build(bot, a) {
   // nobody can carry tilled earth or a growing plant: the one is made with a hoe, the other sown
   const hoe = () => bot.inventory.items().find((i) => i.name.endsWith('_hoe')) ?? null;
   const onto = async (p, it) => { if (bot.entity.position.distanceTo(p.offset(0.5, 1, 0.5)) > 3.6) await skills.goToPosition(bot, p.x, p.y + 1, p.z, 2); await bot.equip(it, 'hand'); await bot.activateBlock(bot.blockAt(p), new Vec3(0, 1, 0)); await new Promise((r) => setTimeout(r, 250)); };
-  const till = async (p) => { const up = p.offset(0, 1, 0); if (!isEmpty(bot.blockAt(up)) || !/^(air|cave_air)$/.test(bot.blockAt(up)?.name ?? '')) await clear(bot, up, protect, scaffold); if (bot.blockAt(p)?.name !== 'farmland') { if (!/^(grass_block|dirt|dirt_path)$/.test(bot.blockAt(p)?.name ?? '')) return false; await onto(p, hoe()); } return bot.blockAt(p)?.name === 'farmland'; };
+  const till = async (p) => { const up = p.offset(0, 1, 0); if (!isEmpty(bot.blockAt(up)) || !/^(air|cave_air)$/.test(bot.blockAt(up)?.name ?? '')) await clear(bot, up, protect, scaffold); if (bot.blockAt(p)?.name !== 'farmland') { if (!/^(grass_block|dirt|dirt_path)$/.test(bot.blockAt(p)?.name ?? '')) return false; for (let i = 0; i < 3 && bot.blockAt(p)?.name !== 'farmland' && !stop(); i++) await onto(p, hoe()); } return bot.blockAt(p)?.name === 'farmland'; };
   // dry or trodden soil turns back to earth, and is tilled again
   const sow = async (p, seed, crop) => { const it = bot.inventory.items().find((i) => i.name === seed); if (!it || (bot.blockAt(p)?.name !== 'farmland' && !(hoe() && await till(p)))) return false; await onto(p, it); return bot.blockAt(p.offset(0, 1, 0))?.name === crop; };
 
@@ -416,7 +416,7 @@ function groundBelow(bot, c, skip) {
 /** Whether a column of ground-following work (path, wall, fence, garden) is there in the world, as columnPlan says. */
 export function columnDone(bot, c, cp = columnPlan(bot, [c])) {
   const at = (y) => bot.blockAt(new Vec3(c.x, y, c.z))?.name;
-  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && at(g) === c.block; }
+  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && (at(g) === c.block || (c.bare && c.block === 'farmland' && at(g) === 'dirt')); } // a strip to walk on between the rows dries out by itself
   const p = cp.get(c);
   if (!p) return false;
   if (!p.stack.every((b, i) => at(p.ground + 1 + i) === b)) return false;
