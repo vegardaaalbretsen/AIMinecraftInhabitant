@@ -6,6 +6,7 @@ Update this before you stop, so the next session can continue without asking.
 
 - **Night of 29 Dec, running list (local time).**
   - 00:13: all three up, no deaths. Frida stood still for her first six minutes: her Strategist drew the house (15 calls) before there was any project to work on. Vegard and Toto needed 4 to 5 minutes. It happens only where no project is open; nothing changed, watched.
+  - 00:43: first night over, no deaths. Each has a dream: Vegard a hall of oak and stone, Frida a settlement that begins with two doors, Toto a lighthouse and harbour on the shore where his shelter was flooded twice. No house begun yet, one mine each.
 
 - **29 Dec 00:06 local: a new world, `meadow` (port 25573, seed 7111862040445622400), with `vegard3` (A, 8099), `frida3` (C, 8100) and `toto5` (D, 8101).** Grassland with a forest and a river within 45 blocks. `highland` and its lives are at rest, saved and not deleted. The last night there: nobody died, no cell indoors, no new stairs; the shutting of a house under fire has not been seen in a life yet. To watch: the first houses with their beds in them, one mine that grows, looks that lead to repairs.
 
