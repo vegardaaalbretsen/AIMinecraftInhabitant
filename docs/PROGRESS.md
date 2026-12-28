@@ -4,6 +4,13 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- 28 Dec 21:10 UTC, live in `vegard2`, `frida2` and `toto4`:
+  - People within 32 blocks are noticed, also behind a tree or a wall, unless they sneak. Passed with two test players in `dev`; not yet watched in a life.
+  - The ready-made `quarry` is gone; stone comes from `dig_way`, begun at a place of their choosing. They are told how the land lies for digging down. Read on real terrain in `dev`; the digging itself was left to the human to watch.
+  - `blockDug` (`body/inhabitant/dug.js`) replaces Mineflayer's `diggingCompleted`, which carries air. Until now no hole was ever recorded and nobody was told what digging by hand costs. Holes dug before this have a place and an amount, but no size.
+  - They name places they go back to (`place_named`, in the answer of the plan). To watch: whether they do, and whether they go on with a hole instead of beginning another.
+  - `prospect` still has a fixed pattern.
+
 - **World `highland` (port 25572), 28 Dec, 20:20 UTC: `vegard2` (A), `frida2` (C), `toto4` (D, the perfect player).** From 18:11 to 20:16 nobody built anything: two hours of gathering, errands for wool and beds, and near-drownings by the shore. Deaths: Vegard 2, Toto (`toto3`) 2, Frida 0. Causes found and mended: see the last rows in `docs/DECISIONS.md`.
   - Seen in the game with a test person: `clear_site` (48 blocks and 9 of hole in 41 s, a chest left alone) and a building begun with one load (86 of 169 blocks), `tools/site-test.js`; sowing, harvesting and breeding, `tools/growing-test.js`.
   - Seen in a life: `stored`. **Not seen yet in a life**: a plot cleared, any wall, crops, animals kept, `leave` and `empty_furnace`, prospecting past the first ore.
