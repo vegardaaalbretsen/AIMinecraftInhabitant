@@ -3,6 +3,7 @@
 // things stand in it. Facts only; what to think of them is the mind's.
 import Vec3 from 'vec3';
 import { isEmpty } from './build/place.js';
+import { overBed } from './spots.js';
 
 const FAR = 9; const DOWN = 4; const UP = 6; // blocks: how far a room can reach from the bed
 const SKY = 24;
@@ -55,7 +56,8 @@ export function roomAround(blockAt, bed, things = []) {
   }
   const order = (a, b) => key(a).localeCompare(key(b));
   const floor = new Set([...cells].filter((k) => { const [x, y, z] = k.split(',').map(Number); const under = shell.get(`${x},${y - 1},${z}`); return under && !FURNITURE.test(under.name); }).map((k) => k.split(',').filter((_, i) => i !== 1).join())).size;
-  return { loaded: true, closed, roof: covered(bed.x, bed.y, bed.z), open_sides: openSides, goes_on: goesOn, floor, door, walls, inside: inside.sort(order), outside: outside.sort(order) };
+  const over = overBed(blockAt, bed);
+  return { loaded: true, closed, ...(over ? { over } : {}), roof: covered(bed.x, bed.y, bed.z), open_sides: openSides, goes_on: goesOn, floor, door, walls, inside: inside.sort(order), outside: outside.sort(order) };
 }
 
 /** The request the mind makes. Only things it has seen are named: bot.findBlocks knows no others. */

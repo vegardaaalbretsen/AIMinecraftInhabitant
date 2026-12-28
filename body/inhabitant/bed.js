@@ -4,18 +4,11 @@
 import Vec3 from 'vec3';
 import * as skills from '../src/agent/library/skills.js';
 import { dist } from './helpers.js';
+import { bedWays } from './spots.js';
 
-const WAYS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const free = (b) => !!b && (['air', 'cave_air'].includes(b.name) || (b.boundingBox === 'empty' && !/water|lava/.test(b.name)));
 const solid = (b) => b?.boundingBox === 'block';
-
-/** The directions in which the other half has room, those first where somebody can stand at the near end and look that way. */
-export function bedWays(bot, at) {
-  const open = WAYS.filter(([x, z]) => free(bot.blockAt(at.offset(x, 0, z))));
-  const stands = ([x, z]) => { const p = at.offset(-x, 0, -z); return free(bot.blockAt(p)) && free(bot.blockAt(p.offset(0, 1, 0))) && solid(bot.blockAt(p.offset(0, -1, 0))); };
-  return open.sort((a, b) => Number(stands(b)) - Number(stands(a)));
-}
 
 export async function placeBed(bot, name, at) {
   if (dist(bot, at) > 4) await skills.goToPosition(bot, at.x, at.y, at.z, 2);

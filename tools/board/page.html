@@ -26,6 +26,10 @@ button:disabled{opacity:.5;cursor:default} button:focus-visible,input:focus-visi
 #term{flex:1;min-height:0;margin:0;overflow:auto;background:var(--term);color:var(--termfg);border-radius:8px;padding:12px;font:12.5px/1.5 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 iframe{flex:1;border:1px solid var(--line);border-radius:8px;width:100%}
 form{display:flex;gap:8px}input{flex:1;min-width:0;font:13px Consolas,ui-monospace,monospace;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#plans{flex:1;min-height:0;display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px} #plans[hidden]{display:none!important}
+#planlist,#plan{overflow:auto;min-height:0;min-width:0} #planlist button{display:block;width:100%;text-align:left;font:inherit;font-size:14px;border:0;background:none;color:var(--fg);padding:9px 10px;border-radius:8px;cursor:pointer} #planlist button[aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+#plan canvas{width:100%;height:min(56vh,560px);display:block;background:var(--card);border:1px solid var(--line);border-radius:10px} .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 14px} .tools input{flex:0 1 220px;padding:0} .kinds{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px} .kinds i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;border:1px solid var(--line)}
+@media(max-width:900px){#plans{display:block;overflow:auto}}
 #thoughts{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
 #now,#flow{overflow:auto;min-height:0;min-width:0} #now>section{padding:0 0 16px} h4{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 4px}
 #now section:first-child{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
@@ -46,7 +50,7 @@ dialog p{margin:0 0 16px}.opts{display:flex;flex-wrap:wrap;gap:8px;justify-conte
 <h2>Servers</h2><div id="servers"></div><h2>People</h2><div id="people"></div></aside>
 <main><div class="head"><h3 id="title"></h3><span class="muted" id="info"></span><div class="tabs" id="tabs"></div></div>
 <div class="warn" id="note" role="status"></div>
-<pre id="term" tabindex="0" aria-label="Terminal"></pre><div id="thoughts" hidden><div id="now"></div><div id="flow"><div class="chips" id="chips" role="group" aria-label="Whose thoughts"></div><div id="list"></div><button class="act" id="older">Show older thoughts</button></div></div>
+<pre id="term" tabindex="0" aria-label="Terminal"></pre><div id="plans" hidden></div><div id="thoughts" hidden><div id="now"></div><div id="flow"><div class="chips" id="chips" role="group" aria-label="Whose thoughts"></div><div id="list"></div><button class="act" id="older">Show older thoughts</button></div></div>
 <iframe id="mind" title="Mind window" hidden></iframe>
 <form id="cmd"><input id="line" aria-label="Server command" placeholder="Server command, for example: list" autocomplete="off"><button class="act">Send</button></form></main>
 <dialog id="ask"><p id="q"></p><div class="opts" id="opts"></div></dialog>
@@ -114,14 +118,14 @@ function draw(){
   $('title').textContent=sel.kind==='server'?x.name+' server':x.label;
   $('info').textContent=say(x.state)+(sel.kind==='server'?' · join at 127.0.0.1:'+x.port:' · plays as '+x.bot_name)+(source&&(view==='terminal'||view==='body')?' · showing the '+source:'');
   $('note').textContent=x.note||'';
-  const tabs=sel.kind==='server'?[]:[...(x.mind?[['thoughts','Thoughts'],['mind','Mind window']]:[]),['terminal','Terminal'],['body','Body log']];
+  const tabs=sel.kind==='server'?[]:[...(x.mind?[['thoughts','Thoughts'],['plans','House plans'],['mind','Mind window']]:[]),['terminal','Terminal'],['body','Body log']];
   const key=JSON.stringify([tabs,view,sel]);
   if($('tabs').dataset.key!==key){ $('tabs').dataset.key=key; $('tabs').replaceChildren(...tabs.map(([v,t])=>{const b=el('button','',t); b.setAttribute('aria-pressed',v===view); b.onclick=()=>show(v); return b;})); }
   $('cmd').hidden=sel.kind!=='server'; for(const e of $('cmd').elements)e.disabled=x.state!=='running';
 }
 function show(v){
   view=v; pos=null; source=null; gen++; $('term').textContent='';
-  $('term').hidden=v==='mind'||v==='thoughts'; $('mind').hidden=v!=='mind'; $('thoughts').hidden=v!=='thoughts';
+  $('term').hidden=v==='mind'||v==='thoughts'||v==='plans'; $('plans').hidden=v!=='plans'; if(v==='plans')plans(); $('mind').hidden=v!=='mind'; $('thoughts').hidden=v!=='thoughts';
   if(v==='thoughts'){ clearThoughts(); $('now').replaceChildren(); nowText=''; }
   const src=v==='mind'?'/mind/'+sel.name+'/':'about:blank';
   if($('mind').getAttribute('src')!==src)$('mind').setAttribute('src',src);
@@ -140,7 +144,7 @@ function print(text,reset){
 }
 let reading=0;
 async function terminal(){
-  if(!sel||view==='mind'||view==='thoughts'||reading===gen)return;
+  if(!sel||view==='mind'||view==='thoughts'||view==='plans'||reading===gen)return;
   const g=gen; reading=g;
   try{
     const q=new URLSearchParams({kind:sel.kind,name:sel.name,view}); if(pos!==null){q.set('from',pos);q.set('source',source);}
@@ -151,6 +155,39 @@ async function terminal(){
     pos=r.next; source=r.source;
   }catch{}finally{ if(reading===g)reading=0; }
 }
+// ---- house plans: every drawing, as a building one can turn and take the top off
+const TINTS=[[/glass/,'#a9d8e8'],[/torch|lantern|glow|campfire/,'#ffc94d'],[/_bed$/,null],[/chest|barrel/,'#a8742f'],[/crafting_table/,'#b5793c'],[/furnace|smoker/,'#6b6b6b'],[/ladder/,'#c9a063'],[/mossy/,'#76865f'],[/deepslate|blackstone|basalt/,'#4c4c54'],[/cobble|stone|andesite|gravel|tuff/,'#8e8e8e'],[/diorite|quartz|calcite/,'#d8d5cf'],[/granite|terracotta|brick/,'#a56a52'],[/copper/,'#c1694f'],[/dark_oak/,'#50341b'],[/spruce/,'#7a5a34'],[/birch/,'#d5c48e'],[/acacia/,'#b2613a'],[/jungle/,'#a97a58'],[/mangrove|crimson/,'#7c3a3a'],[/cherry/,'#e3b4ae'],[/pale_oak/,'#e4dad7'],[/oak|_log|plank|wood/,'#b08d57'],[/leaves|grass|moss|vine|fern|sapling/,'#5f8f3e'],[/dirt|path|mud|podzol/,'#8a6243'],[/sand/,'#dccf9f'],[/snow|ice/,'#eef5fa'],[/water/,'#3f76e4'],[/iron/,'#dedede'],[/gold/,'#f4d03f']];
+const DYES={white:'#eeeeee',orange:'#f08a24',magenta:'#c04fb8',light_blue:'#66b8e0',yellow:'#f2cc3a',lime:'#7fcf2a',pink:'#f0a0bb',gray:'#4b5256',light_gray:'#a3a39d',cyan:'#1f9196',purple:'#8238b0',blue:'#3a42a8',brown:'#7a5030',green:'#5d7a22',red:'#b0302a',black:'#26262b'};
+const dye=(n)=>Object.keys(DYES).sort((a,b)=>b.length-a.length).find((d)=>n.startsWith(d+'_'));
+const tint=(n)=>{const d=/bed$|wool$|carpet$|concrete|terracotta$|banner$/.test(n)&&dye(n); return d?DYES[d]:TINTS.find(([re,c])=>c&&re.test(n))?.[1]||'#b9a88f';};
+const shade=(hex,f)=>'rgb('+[1,3,5].map((i)=>Math.round(parseInt(hex.slice(i,i+2),16)*f)).join()+')';
+const SMALL=/torch|lantern|ladder|_door$|sign$|pane$|fence|carpet|slab$|trapdoor|button|lever|plate|flower|sapling|banner/;
+let drawings=[], pick=0, turned=0, upTo=null;
+async function plans(){ const box=$('plans'), name=sel.name, g=gen; box.replaceChildren(el('p','muted','Reading the drawings…'));
+  let r; try{ r=await (await fetch('/api/plans?'+new URLSearchParams({name}))).json(); }catch{ r={error:'The board does not answer.'}; } if(g!==gen||sel.name!==name||view!=='plans')return;
+  if(r.error){ box.replaceChildren(el('p','warn',r.error==='Not found'?'This board was started before it could show house plans. Close it and start it again with npm run board.':r.error)); return; }
+  drawings=r.plans; pick=0; turned=0; upTo=null; if(!drawings.length){ box.replaceChildren(el('p','muted','No house plans yet. They appear here once this person has drawn a building.')); return; } planPage(); }
+function planPage(){ const list=el('div'),p=el('div'),d=drawings[pick]; list.id='planlist'; p.id='plan';
+  drawings.forEach((x,i)=>{const b=el('button'); b.setAttribute('aria-pressed',i===pick); const t=x.purpose||x.wish||'A building'; b.append(el('div','',(x.now?'In its plan now: ':'')+(t.length>90?t.slice(0,88)+'…':t)),el('div','muted','day '+x.day+' · '+x.blocks.length+' blocks')); b.onclick=()=>{pick=i; turned=0; upTo=null; planPage();}; list.append(b);});
+  const c=el('canvas'); c.setAttribute('role','img'); c.setAttribute('aria-label','The drawing of the building'); const bar=el('div','tools'), ys=d.blocks.map((b)=>b[1]), lo=Math.min(...ys), hi=Math.max(...ys);
+  const turn=el('button','act','Turn it'); turn.onclick=()=>{turned=(turned+1)%4; paint(c,d);}; const cut=el('input'); cut.type='range'; cut.min=lo; cut.max=hi; cut.value=upTo??hi; cut.id='cut'; const l=el('label','muted','Take the top off'); l.htmlFor='cut'; cut.oninput=()=>{upTo=Number(cut.value); paint(c,d);}; bar.append(turn,l,cut);
+  const kinds=el('div','kinds'); for(const k of [...d.kinds].sort((a,b)=>b.count-a.count)){const s=el('span'),i=el('i'); i.style.background=tint(k.name); s.append(i,k.count+' '+k.name.replaceAll('_',' ')); kinds.append(s);}
+  if(d.blocks.length)p.append(c,bar); if(d.without)p.append(el('p','muted','Shown without '+d.without+', because something there is drawn wrong.')); p.append(section('What it takes',kinds)); if(d.wish)p.append(section('How it wished it to be',el('p','',d.wish)));
+  if(d.place)p.append(section('Where',el('p','','At '+d.place.x+' '+d.place.y+' '+d.place.z+', its front to the '+d.place.facing))); if(d.open.length)p.append(section('What is still wrong with the drawing',bullets(d.open)));
+  $('plans').replaceChildren(list,p); if(d.blocks.length)paint(c,d); }
+function paint(c,d){ const W=c.clientWidth,H=c.clientHeight,q=devicePixelRatio||1; c.width=W*q; c.height=H*q; const g=c.getContext('2d'); g.scale(q,q); g.clearRect(0,0,W,H);
+  const spin=([x,y,z,k])=>[[x,y,z,k],[-z,y,x,k],[-x,y,-z,k],[z,y,-x,k]][turned], all=d.blocks.map(spin), top=upTo??Infinity, bs=all.filter((b)=>b[1]<=top), at=new Map(bs.map((b)=>[b[0]+','+b[1]+','+b[2],b]));
+  const sx=(x,z)=>(x-z)*.866, sy=(x,y,z)=>-(x+z)*.5-y; const pts=all.flatMap(([x,y,z])=>[[sx(x,z),sy(x,y,z)],[sx(x+1,z),sy(x+1,y+1,z+1)],[sx(x,z+1),sy(x,y,z)]]); const lim=(i)=>[Math.min(...pts.map((p)=>p[i])),Math.max(...pts.map((p)=>p[i]))], [a,b]=lim(0),[e,f]=lim(1); const u=Math.min((W-40)/(b-a+1),(H-40)/(f-e+2)), ox=(W-(a+b)*u)/2, oy=(H-(e+f)*u)/2;
+  const P=(x,y,z)=>[ox+sx(x,z)*u,oy+sy(x,y,z)*u], face=(col,...ps)=>{g.beginPath(); ps.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p)); g.closePath(); g.fillStyle=col; g.fill(); g.strokeStyle='rgba(0,0,0,.22)'; g.lineWidth=.6; g.stroke();};
+  const full=(x,y,z)=>{const n=at.get(x+','+y+','+z); return n&&!SMALL.test(d.kinds[n[3]].name)&&!/glass/.test(d.kinds[n[3]].name);};
+  bs.sort((m,n)=>(n[0]+n[2])-(m[0]+m[2])||m[1]-n[1]); // the far ones first, each column from the ground up
+  for(const [x,y,z,k] of bs){ const n=d.kinds[k].name,col=tint(n),i=/torch|lantern/.test(n)?.36:/ladder|_door$|pane$|fence|sign$/.test(n)?.14:0,h=/slab$|_bed$/.test(n)?.55:/carpet|plate/.test(n)?.1:/torch|lantern/.test(n)?.6:1; g.globalAlpha=/glass/.test(n)?.6:1; const A=x+i,B=x+1-i,C=z+i,D=z+1-i,T=y+h, sm=i||h<1;
+    if(sm||!full(x,y+1,z))face(col,P(A,T,C),P(B,T,C),P(B,T,D),P(A,T,D));
+    if(sm||!full(x,y,z-1))face(shade(col,.82),P(A,y,C),P(B,y,C),P(B,T,C),P(A,T,C));
+    if(sm||!full(x-1,y,z))face(shade(col,.64),P(A,y,C),P(A,y,D),P(A,T,D),P(A,T,C)); }
+  g.globalAlpha=1; }
+addEventListener('resize',()=>{const c=$('plan')?.querySelector('canvas'); if(view==='plans'&&c&&drawings[pick])paint(c,drawings[pick]);});
+
 // ---- thoughts: what it chooses now, and every thought as it comes
 const first=()=>sel.kind==='person'&&find()?.mind!==false?'thoughts':'terminal';
 const PARTS=[['','All'],['director','Director'],['strategist','Strategist'],['planner','Planner'],['talker','Talker'],['night_shift','Night shift'],['happened','What happened']];

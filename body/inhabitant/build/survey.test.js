@@ -1,9 +1,9 @@
 // The survey against a small made-up world: what a design takes, what stands, what is in the way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { survey, nextItem, planFor, tooHard } from './builder.js';
+import { otherHalves, survey, nextItem, planFor, tooHard } from './builder.js';
 import { matches } from './place.js';
-import { liftWords } from '../../../mind/plan.js';
+import { groundWords, liftWords } from '../../../mind/plan.js';
 
 /** A flat world with its top ground block at y 64; blocks put in it are remembered. */
 function world(put = {}) {
@@ -119,4 +119,18 @@ test('a site chosen on top of a tree is told as that, with what it would take on
   const s = survey(world(put), { ...site, y: 70 }); assert.equal(s.lift.by, 6); assert.equal(s.lift.level, 64); assert.equal(s.lift.at_level.fill, 0); assert.ok(s.lift.trees >= 25);
   assert.ok(s.fill >= 125, 'down through the leaves to the ground'); assert.equal(survey(world(), site).lift, null);
   assert.match(liftWords(s), /hang 6 blocks above the ground, which lies at y 64 there: what seemed ground is the top of trees.*With y 64 instead, 0 blocks/);
+});
+
+test('what lies under the floor of a new building is told, and where there is free ground', () => {
+  const s = survey(world({ '1,63,-1': 'black_bed', '1,63,-2': 'black_bed', '3,62,-3': 'chest' }), site);
+  assert.deepEqual(s.stands.things.map((t) => t.block).sort(), ['black_bed', 'chest']); assert.equal(s.elsewhere.length, 3);
+  const words = groundWords(s, (t) => t.block === 'chest'); assert.match(words, /UNDER ITS FLOOR stand .*black_bed at 1 63 -\d \(not its own\)/); assert.match(words, /chest at 3 62 -3 \(its own\)/); assert.match(words, /Ground for the same outline/);
+  assert.equal(groundWords(survey(world(), site)), null, 'on empty ground nothing is said');
+  const old = survey(world(Object.fromEntries([0, 1, 2, 3, 4].flatMap((x) => [65, 66].map((y) => [`${x},${y},-2`, 'oak_planks'])))), site); assert.match(groundWords(old), /10 blocks somebody has built with/);
+  assert.ok(old.elsewhere.every((g) => Math.abs(g.x) >= 5 || Math.abs(g.z) >= 1));
+});
+
+test('a stone where the top of the door comes is in the way too', () => {
+  const bot = world(); const plan = planFor(bot, site); const door = plan.blocks.find((b) => b.block === 'oak_door' && !b.auto); const [top] = otherHalves(plan.blocks, door); assert.equal(top.y, door.y + 1);
+  assert.equal(survey(world({ [`${top.x},${top.y},${top.z}`]: 'cobblestone' }), site).clear, survey(bot, site).clear + 1);
 });

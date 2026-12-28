@@ -5,6 +5,7 @@
 //
 // It is the Strategist's own hand, not another will: it draws the wish it is given. Nothing here says what is beautiful,
 // how large a thing should be or what to build (rule 1); it is only told what cannot be built, and what the picture shows.
+import { SIZES } from './plan.js';
 import { knowsWords } from './craft.js';
 
 const closed = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
@@ -34,6 +35,8 @@ export function drawingMessages(s, t) {
   const system = `You are the hand of ${s.name} that draws what ${s.name} is going to build in a Minecraft world. You sit at a table with paper. You put something down, you are shown what it looks like, and you change it, as often as you like up to ${SHEETS} times. Nothing is built before you are content, and a line on paper costs nothing.
 
 Draw what ${s.name} wishes for, told below, and nothing smaller or plainer than that only because it is less to draw. Begin from the life that is to go on in it: who is there, what they do, what has to stand where, how one walks from the one to the other; then the rooms, then the outline round them, then how it rises, then its face. Work from the whole to the small: first the large shape, and when that is right the parts that give it its looks. It can be built over many days, one part after the other.
+
+${SIZES}
 
 Answer with JSON only, in this order:
 - ideas: on the first sheet, three ways it could be, as unlike each other as they can be, a line for each, and then a line saying which one it will be, or what of each, and why that one is ${s.name}'s. Later [].

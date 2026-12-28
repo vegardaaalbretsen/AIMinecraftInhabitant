@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../../config/load.js';
 import { snapshot, PAGE as MIND_PAGE } from '../window.js';
 import { Ask, createControl } from './control.js';
+import { plansOf } from './plans.js';
 import { thoughtInFull, thoughtsOf } from './thoughts.js';
 
 /** Only this board's own page may ask for anything, and only it may change something. */
@@ -51,6 +52,7 @@ export function createBoard(control, port) {
           const life = control.resolve(q.get('name')); if (p === '/api/thoughts') return json(200, thoughtsOf(life, { before: q.get('before'), part: q.get('part') }));
           const full = thoughtInFull(life, Number(q.get('id'))); return full ? json(200, full) : json(404, { error: 'That thought is not in the log' });
         }
+        if (p === '/api/plans') { const n = url.searchParams.get('name'); if (!control.people.includes(n)) throw new Error('Nobody has that name'); return json(200, plansOf(control.resolve(n))); }
         const mind = p.match(/^\/mind\/([\w-]+)\/(api\/state)?$/);
         if (mind && control.people.includes(mind[1])) {
           return mind[2] ? json(200, snapshot(control.resolve(mind[1]))) : send(200, 'text/html; charset=utf-8', MIND_PAGE);
