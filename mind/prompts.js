@@ -272,6 +272,9 @@ export function formatNeeds(n) {
   return Object.entries(n ?? {}).map(([k, v]) => `- ${k}: ${v.level} (${v.why})`).join('\n');
 }
 
+/** How the land lies for going down into it (body/inhabitant/footing.js). */
+export const groundWords = (places) => places.map((g) => `${g.here ? 'from where it stands' : `from ${g.x} ${g.y} ${g.z}, ${g.distance} blocks away`}: ${Object.entries(g.ways).map(([n, w]) => `${n} ${w.then ? `${w.free}, then ${w.then}` : `${w.free} or more`}`).join(', ')}`).join('; ');
+
 export function formatPerception(p, home) {
   const w = p.where ?? {};
   const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
@@ -290,6 +293,7 @@ export function formatPerception(p, home) {
     toolWords(p),
     p.can_make ? makeWords(p.can_make) : null,
     Object.keys(p.ore_left ?? {}).length ? `Ore it has seen and not taken: ${Object.entries(p.ore_left).map(([n, o]) => `${n} x${o.count} (nearest at ${o.x} ${o.y} ${o.z}, ${o.distance} away)`).join('; ')}.` : null,
+    p.dig_from?.length && Object.keys(p.inventory ?? {}).some((n) => /_pickaxe$/.test(n)) ? `Digging down from the surface: how many steps of stairs have land over them, each way, as it sees it: ${groundWords(p.dig_from)}. What lies deeper shows only when it is dug.` : null,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     p.furniture?.length ? `Beds, tables, chests and furnaces in sight, each by itself: ${p.furniture.map((f) => `${f.name} at ${f.x} ${f.y} ${f.z}, ${f.distance} away (${useOf(f.name)}${f.over ? `; ${f.over.name} lies right on top of it, so nobody can sleep in it` : ''})`).join('; ')}. What stands here already need not be made again.` : null,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
@@ -325,10 +329,10 @@ function makeWords({ craft, at_table, table, smelt, furnace, fuel }) {
     smelt.length ? `A furnace would take: ${smelt.join(', ')}${furnace && fuel ? '; it has one here and fuel' : ` (${[!furnace && 'no furnace here or carried', !fuel && 'no fuel carried'].filter(Boolean).join(', ')})`}.` : null].filter(Boolean).join(' ');
 }
 
-/** What can be done in a closed cell without opening it (body/inhabitant/inside.js, quarry.js), with what it carries. */
+/** What can be done in a closed cell without opening it (body/inhabitant/inside.js, way.js), with what it carries. */
 export function fromInside(inventory = {}) {
   const has = (re) => Object.keys(inventory).some((n) => re.test(n));
-  const can = [has(/_pickaxe$/) ? 'quarry, which goes down from under its feet into the rock, and from down there prospect for ore; dig_way down, in the direction and as deep as it likes' : null, 'craft', has(/^furnace$/) ? 'smelt, in the furnace it carries' : null].filter(Boolean);
+  const can = [has(/_pickaxe$/) ? 'dig_way down from under its feet into the rock, and on from there in any shape and size, for stone or to get somewhere; prospect for ore from down there' : null, 'craft', has(/^furnace$/) ? 'smelt, in the furnace it carries' : null].filter(Boolean);
   return `Without opening it, at any hour, it can: ${can.join('; ')}.${has(/_pickaxe$/) ? '' : ` It carries no tool that breaks rock.${canMakeOne(inventory) ? ' It does carry what a new one takes: craft it here.' : ''} dig breaks dirt, sand, gravel and snow with bare hands.`} go_to digs its way out.`;
 }
 

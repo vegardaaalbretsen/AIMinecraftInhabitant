@@ -17,6 +17,7 @@ try {
     const oldFar = new Set(bot.findBlocks({ matching: (b) => !!b && b.name !== 'air' && !old[b.name], maxDistance: SEE_FAR, count: 400 }).map((q) => bot.blockAt(q, false).name));
     const now = Object.fromEntries(Object.entries(p.blocks).map(([k, v]) => [k, v.count])); const diff = [...new Set([...Object.keys(old), ...Object.keys(now)])].filter((k) => old[k] !== now[k]).map((k) => `${k} ${old[k]}->${now[k]}`);
     say(`first ${first} ms, again ${all} ms (old near scan alone ${slow}); near kinds ${Object.keys(old).length}, different: ${diff.join(', ') || 'none'}; far now ${Object.keys(p.far)} | old ${[...oldFar]}`);
+    say(`  to dig down from: ${JSON.stringify(p.dig_from?.map((g) => [g.here ? 'here' : [g.x, g.y, g.z].join(' '), Object.entries(g.ways).map(([n, w]) => `${n} ${w.free}${w.then ? ` ${w.then}` : '+'}`).join(', ')]))}`);
     await rcon.command(`spreadplayers ${X} ${Z} 0 200 false ${NAME}`); await wait(3500); await wait(500);
   }
 } catch (e) { say(e.stack); } finally { quit(); rcon.close(); setTimeout(() => process.exit(), 600); }

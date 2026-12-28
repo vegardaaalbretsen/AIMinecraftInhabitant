@@ -16,7 +16,7 @@ try {
   if (!isSheltered(bot)) throw new Error('never closed in: nothing tested');
   await rcon.command(`effect give ${NAME} instant_health 1 4`); await rcon.command(`effect give ${NAME} saturation 1 4`); await wait(500);
   say(`closed in at ${bot.entity.position.floored()}, health ${Math.round(bot.health)}, time ${bot.time.timeOfDay}`);
-  for (const [skill, args] of [['craft', { item: 'spruce_planks', count: 2 }], ['craft', { item: 'wooden_sword' }], ['smelt', { item: 'mutton', count: 2 }], ['quarry', { count: 20 }]]) {
+  for (const [skill, args] of [['craft', { item: 'spruce_planks', count: 2 }], ['craft', { item: 'wooden_sword' }], ['smelt', { item: 'mutton', count: 2 }], ['dig_way', { direction: 'north', slope: 'down', length: 6 }], ['dig_way', { direction: 'east', length: 4, width: 3, height: 3, count: 20 }]]) {
     const r = await runner.run(skill, args); const p = bot.entity.position.floored();
     say(`${r.ok ? 'PASS' : 'FAIL'} ${skill} ${JSON.stringify(args)} ${Math.round(r.ms / 1000)} s ${JSON.stringify(r.gained ?? {})} ${r.ok ? '' : `${r.reason} ${r.missing ?? ''}`} ${isSheltered(bot) ? '' : r.message.slice(-300)} at ${p}, closed in: ${isSheltered(bot)}, sky ${bot.blockAt(p)?.skyLight}, ${JSON.stringify(r.details ?? {}).slice(0, 160)}`);
   }
