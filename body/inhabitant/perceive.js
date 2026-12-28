@@ -3,7 +3,8 @@ import { whereIs } from './interface.js';
 import Vec3 from 'vec3';
 import { canSeeEntity } from './known.js';
 import { scan } from './scan.js';
-import { darkSpots } from './light.js';
+import { darkSpots, glow, GLOWS } from './light.js';
+import { closedSpace, makeable, oreLeft } from './possible.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
 const WOOL = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'lime', 'pink', 'gray', 'light_gray', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black'];
@@ -68,8 +69,11 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
     is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, thundering: !!bot.isRaining && bot.thunderState > 0, sleeping: !!bot.isSleeping,
     in_water: !!me.isInWater, on_ground: !!me.onGround,
-    lit: safe(() => darkSpots((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), !!bot.time?.isDay, (p) => bot.inhabitant?.recalls?.(p) != null)) ?? null,
+    lit: !scanBlocks ? null : safe(() => darkSpots((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), !!bot.time?.isDay, (p) => bot.inhabitant?.recalls?.(p) != null, glow((p) => bot.blockAt(p, false), (bot.inhabitant?.remembered?.(GLOWS, 26) ?? []).slice(-40)))) ?? null,
     roof: roofAbove(bot), walled_in: walledIn(bot),
+    closed_space: scanBlocks ? safe(() => closedSpace((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), (p) => [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([x, y, z]) => bot.inhabitant?.recalls?.(p.offset(x, y, z)) != null) || !!bot.inhabitant?.canSeeSpot?.(p))) ?? null : null,
+    can_make: scanBlocks ? safe(() => { const near = (n) => n in inventory || blocks[n]?.nearest?.distance <= 16; return makeable(bot, { table: near('crafting_table'), furnace: near('furnace') }); }) ?? null : null,
+    ore_left: scanBlocks ? safe(() => oreLeft(bot)) ?? {} : {},
     effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,
     biome: safe(() => bot.registry.biomes[bot.blockAt(me.position.floored())?.biome?.id]?.name) ?? null,
     held: bot.heldItem?.name ?? null,

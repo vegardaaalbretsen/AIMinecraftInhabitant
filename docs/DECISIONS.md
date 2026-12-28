@@ -157,3 +157,13 @@ The human settled two things: the characters speak **English**, and they talk bo
 | A line in the chat is heard from any distance when it holds the character's name, or comes from the other character. Everything else only within 32 blocks | The plan said only close by. The human asked for talk between the two over the chat, and a player sees all of it |
 | A suggestion ("let's sleep") counts as a request, and the Talker may not announce what has not been decided | Toto said "Deal! Heading straight to the black bed" and went to dig cobblestone: the Planner had never heard of it |
 | They are told that the night ends when everybody sleeps, and the Planner reads what was said in the last minutes. Neither is told to sleep | They cannot agree on something they do not know. What they do about it is their own choice |
+
+## Knowing what is possible (28 December 2026)
+
+The human saw them quarry once at night and then stop, and said it is about giving them possibilities. The log: inside the hall Toto had dug and closed he was told only "it is dark all round, creatures can come out", so his choices were more of the same, waiting or hiding.
+
+| Decision | Why |
+| --- | --- |
+| They are told when the space they stand in is closed on every side, what they could craft and smelt with what they carry, and which ore they have seen and left | Facts a player sees at a glance. None is suggested |
+| The Planner lists four or five unlike possibilities instead of three | Three were always quarry, wait, shelter |
+| Torch light is worked out by the body (`light.js`) | The server leaves it to each player's own game, so a torch they had put down gave no light in their eyes until the place was loaded anew |

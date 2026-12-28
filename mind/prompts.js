@@ -61,7 +61,7 @@ export const PLANNER_SCHEMA = {
   required: ['options', 'why', 'step', 'skill', 'args_json', 'then', 'impossible'],
   properties: {
     why: { type: 'string', minLength: 3 },
-    options: { type: 'array', maxItems: 3, items: text },
+    options: { type: 'array', maxItems: 5, items: text },
     step: { type: 'string' },
     skill: { type: ['string', 'null'] },
     args_json: { type: 'string' },
@@ -195,7 +195,7 @@ In then, put up to ${MAX_THEN} actions that should follow at once when this one 
 
 ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
 
-${s.promised ? `${s.name} has given its word on something, told below. It said yes to that itself, so it comes before the project for as long as it is open: do it now, unless there is danger.\n\n` : ''}First write in options three different things ${s.name} could do right now with what it carries and where it stands, each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
+${s.promised ? `${s.name} has given its word on something, told below. It said yes to that itself, so it comes before the project for as long as it is open: do it now, unless there is danger.\n\n` : ''}First write in options four or five different things ${s.name} could do right now with what it carries and where it stands, as unlike each other as they can be: look through its skills, what it could craft, the ore it has left, the rest of its plan and its other wants, not only more of the last action. Each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
@@ -261,16 +261,25 @@ export function formatPerception(p, home) {
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}${p.wear?.[k] != null && /_pickaxe$|_axe$|_shovel$/.test(k) ? ` (good for ${p.wear[k]} more blocks)` : ''}`);
   return [
     `Position: ${w.x} ${w.y} ${w.z} in the ${w.dimension}. Day ${w.mc_day}, time ${w.mc_time} (${hour(w.mc_time, p.is_day)})${p.raining ? ', raining' : ''}.`,
-    `Health ${p.health}/20, food ${p.food}/20${p.health < 20 && p.food < 18 ? ' (too little food for health to come back)' : ''}${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? `It is closed in: solid blocks on every side and overhead, so nothing can reach it. ${fromInside(p.inventory)} ` : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
+    `Health ${p.health}/20, food ${p.food}/20${p.health < 20 && p.food < 18 ? ' (too little food for health to come back)' : ''}${p.in_water ? ', in water' : ''}${p.sleeping ? ', asleep' : ''}${p.effects?.length ? `, under the effect of ${p.effects.join(', ')}` : ''}. ${p.walled_in ? `It is closed in: solid blocks on every side and overhead, so nothing can reach it. ${fromInside(p.inventory)} ` : p.closed_space ? `It is inside a space of ${p.closed_space.cells} blocks that is closed on every side, such as a tunnel or hall of its own: nothing can walk in from outside${p.lit && !p.lit.dark ? ', and it is lit, so nothing can come out inside it either' : ', and only where it is dark inside could something come out'}. ${fromInside(p.inventory)} ` : ''}${p.roof ? `A roof of ${p.roof.block} ${p.roof.height} blocks up.` : 'Open sky above.'} Biome: ${p.biome ?? 'unknown'}.`,
     home ? `Home: the bed at ${home.x} ${home.y} ${home.z}${w.x == null ? '' : `, ${Math.round(Math.hypot(w.x - home.x, w.y - home.y, w.z - home.z))} blocks away${walk(Math.hypot(w.x - home.x, w.z - home.z))}`}.` : null,
     p.armor ? `Wearing: ${p.armor.length ? p.armor.join(', ') : 'no armour, so every blow counts in full'}. The food it carries would fill ${p.food_carried ?? 0} of 20${p.food_carried ? '' : ': it has nothing to eat'}.` : null,
     p.lit?.spots ? lightWords(p.lit) : null,
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
+    p.can_make ? makeWords(p.can_make) : null,
+    Object.keys(p.ore_left ?? {}).length ? `Ore it has seen and not taken: ${Object.entries(p.ore_left).map(([n, o]) => `${n} x${o.count} (nearest at ${o.x} ${o.y} ${o.z}, ${o.distance} away)`).join('; ')}.` : null,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].filter((l) => l != null).join('\n');
+}
+
+/** What the crafting book offers for what it carries. */
+function makeWords({ craft, at_table, table, smelt, furnace, fuel }) {
+  const now = [...craft, ...(table ? at_table : [])]; const cap = (l) => `${l.slice(0, 45).join(', ')}${l.length > 45 ? ` and ${l.length - 45} more` : ''}`;
+  return [`It could craft right now: ${now.length ? cap(now) : 'nothing'}.`, !table && at_table.length ? `With a crafting table also: ${cap(at_table)}.` : null,
+    smelt.length ? `A furnace would take: ${smelt.join(', ')}${furnace && fuel ? '; it has one here and fuel' : ` (${[!furnace && 'no furnace here or carried', !fuel && 'no fuel carried'].filter(Boolean).join(', ')})`}.` : null].filter(Boolean).join(' ');
 }
 
 /** What can be done in a closed cell without opening it (body/inhabitant/inside.js, quarry.js), with what it carries. */

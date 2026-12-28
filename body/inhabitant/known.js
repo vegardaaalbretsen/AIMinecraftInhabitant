@@ -165,6 +165,16 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
     const timer = setInterval(save, 30_000); timer.unref?.();
     bot.once?.('end', () => { clearInterval(timer); save(); });
   }
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, seenAt: (x, y, z) => seen.get(`${bot.game?.dimension ?? ''}:${x},${y},${z}`), recalls: (p) => seen.get(keyOf(p)) ?? null, glance, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
+  /** What it remembers of some kind of block within so many blocks. */
+  const remembered = (re, far) => {
+    const me = bot.entity?.position; const dim = `${bot.game?.dimension ?? ''}:`; const out = []; if (!me) return out;
+    for (const [k, name] of seen) {
+      if (!re.test(name) || !k.startsWith(dim)) continue;
+      const [x, y, z] = k.slice(dim.length).split(',').map(Number);
+      if (Math.hypot(x - me.x, y - me.y, z - me.z) <= far) out.push({ x, y, z, name });
+    }
+    return out;
+  };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), known, remembered, seenAt: (x, y, z) => seen.get(`${bot.game?.dimension ?? ''}:${x},${y},${z}`), recalls: (p) => seen.get(keyOf(p)) ?? null, glance, canSeeSpot, notices, saveKnown: save, seenCount: () => seen.size };
   return known;
 }
