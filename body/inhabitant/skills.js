@@ -8,6 +8,7 @@
 //   timeout_s  how long it may take; then it is stopped
 // Stopping is the same for every skill: Mindcraft's interrupt, which every Mindcraft skill checks.
 // Every skill ends in a SkillResult (interface.js) with a reason from FAIL_REASONS when it did not finish.
+import { FURNITURE } from './room.js';
 import * as skills from '../src/agent/library/skills.js';
 import * as mc from '../src/utils/mcdata.js';
 import { isHostile } from '../src/agent/library/mobs.js';
@@ -107,7 +108,14 @@ export const SKILLS = {
       if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
       return [];
     },
-    run: (bot, a) => skills.breakBlockAt(bot, a.x, a.y, a.z),
+    run: async (bot, a) => {
+      const name = bot.blockAt(new Vec3(a.x, a.y, a.z))?.name ?? ''; const had = inv(bot)[name] ?? 0; const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (!(await skills.breakBlockAt(bot, a.x, a.y, a.z)) || !FURNITURE.test(name) || !item(name)) return;
+      // a bed or a chest is taken down to be used again: it is picked up, and if that fails it is said (Toto walked off without his bed)
+      const got = () => (inv(bot)[name] ?? 0) > had; for (let i = 0; i < 6 && !got(); i++) await pause(150);
+      if (!got() && !bot.interrupt_code) { await skills.pickupNearbyItems(bot); for (let i = 0; i < 6 && !got(); i++) await pause(150); }
+      if (!got()) skills.log(bot, `The ${name} lies on the ground there and was NOT picked up; it is gone in five minutes.`);
+    },
     done: (bot, a) => {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
       return !!b && (b.boundingBox === 'empty' || ['air', 'cave_air'].includes(b.name));
@@ -129,7 +137,7 @@ export const SKILLS = {
       const work = () => skills.craftRecipe(bot, a.item, a.count ?? 1);
       await (bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work));
       // on its way from the table to the body it is in neither place for a moment
-      if (ARMOUR.test(a.item)) for (let i = 0; i < 15 && !worn(bot).includes(a.item) && !inv(bot)[a.item]; i++) await new Promise((r) => setTimeout(r, 100));
+      if (ARMOUR.test(a.item)) for (let i = 0; i < 20 && !(worn(bot).includes(a.item) && !wornBefore.get(a).includes(a.item)) && !(i > 8 && inv(bot)[a.item]); i++) await new Promise((r) => setTimeout(r, 100));
     },
     // armour it has none of goes straight from the table onto its body
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0) || (ARMOUR.test(a.item) && !wornBefore.get(a)?.includes(a.item) && worn(bot).includes(a.item)),

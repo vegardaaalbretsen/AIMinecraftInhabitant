@@ -115,7 +115,11 @@ export function untrue(line, known) {
 const DECIDES = /\bi('m| am) not\b|\bi (don't|do not|never) (have|do|follow|give|drop|take)\b|\b(yes|yeah|yep|sure|deal|no|nope|okay|ok|fine|alright|all right|agreed|can't|cannot|won't)\b|\bi('ll| will)\b/i;
 const THINKS = /\b(think|see|decide|consider|mull|ponder|sleep on|get back|ask me|heard|hear you|maybe|perhaps|we'll|moment|let me|hm+)\b/i;
 const PROMISES = /\bi('ll| will| am going to|'m going to) (bring|give|fetch|build|make|craft|show|lead|take|follow|come|meet|get|help|guide|wait|hand)\b.*\byou\b/i;
-const BED = /\b(heading|going|off|straight|get(ting)?)\b[^.!?]*\b(bed|sleep)\b|\bi('ll| will)\b[^.!?]*\bsleep\b/i;
+const BED = /\b(heading|going|off|straight|getting|climbing|crawling)\b(?: \w+){0,2}? (?:to|in|into) (?:my |the )?(?:\w+ )?(?:bed|sleep)\b(?! (?:hut|room|frame))|\bi('ll| will)\b[^.!?]*\bsleep\b/i;
+// Said of another time, or as a wish, it announces nothing: "after that", "I want to". Toto was asked for his long-term goal, answered
+// "get the bed inside, and sleep safe", and was silenced for it.
+const LATER = /\b(after|once|when|later|soon|want|until|before|then|if|not yet|one day|some day|someday|tomorrow|goal|hope|dream)\b/i;
+const toBed = (line) => (line.match(/[^.!?]+/g) ?? []).some((s) => BED.test(s) && !LATER.test(s));
 const AT_ONCE = '(?:right now|now|at once|right away|straight away|immediately)';
 const DOING_NOW = new RegExp(`\\b([a-z]{2,})ing (?:(?:it|them|that|this|(?:the|my|your) \\w+) )?(?:\\w+ )?${AT_ONCE}\\b`, 'i');
 const WILL_NOW = new RegExp(`\\b(?:i'll|i will|i'm going to|i am going to|i'm gonna|let me) (?!think|see|say)[^.!?]*\\b(?:${AT_ONCE}|next|today|tonight|first thing)\\b`, 'i');
@@ -129,7 +133,7 @@ function announces(line, doing) {
 /** Why a line says more than the Talker may: only the Planner or the Director says yes or no. */
 export function oversteps(line, request, { intends = null, doing = '' } = {}) {
   if (intends?.trim()) return `you have not decided to do that (${intends.trim()}); say only what you are doing now, or take it down as a request if it was asked of you`;
-  if (BED.test(line) && !/\bsleep/.test(doing)) return 'you are not going to bed: what you are doing now is told above. If it was asked of you, take it down as a request';
+  if (toBed(line) && !/\bsleep/.test(doing)) return 'you are not going to bed: what you are doing now is told above. If it was asked of you, take it down as a request';
   if (announces(line, doing)) return 'you announce something that you are not doing and have not decided: say how things are, not what you do next. If it was asked of you or pointed out to you, take it down as a request';
   if (request && DECIDES.test(line) && !THINKS.test(line)) return 'whether you do it is not decided yet: only say that you heard it and will think about it';
   if (PROMISES.test(line)) return 'you may not promise anything here';

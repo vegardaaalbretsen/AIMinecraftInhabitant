@@ -15,6 +15,8 @@
 //     inner_access: {type:'ladder'} when it has more floors, or roof_access on a flat roof: a ladder on the inside
 //                   of the back wall, through a hole in each floor
 //     roof_access: true|false, for a flat roof
+//     contents: [{block, at:[across, back], floor?, head?}] what stands in its rooms; the builder places it last. Left
+//               out (a design from before there were contents) it is empty, and the survey says that nobody has decided
 //   path:   points [[x,z]...] (from the start corner), width, material. It follows the ground.
 //   wall:   points, height, material. It stands on the ground.
 //   fence:  points, material (a fence), gate? (a fence gate), gates: [index along the line]
@@ -34,6 +36,7 @@ export const DESIGN_FORMAT = `building: {kind, purpose, footprint, floors, wall_
   openings: [{type: door|window, wall: front|back|left|right, at: number|"center", width, height, sill (window: blocks above the floor)}]
   inner_access: {type: "ladder"}, needed with more than one floor or with roof_access
   decoration: [{type: beside_door|under_windows|path_to_door|inside_corners, block, length?}] or []
+  contents: [{block, at: [across, back], floor?: 1-4, head?: front|back|left|right}] or [], also for room_underground: what stands in its rooms, each on the floor. across and back count blocks from its front-left corner, which is [0, 0], seen from the front; the walls of a building stand on the outermost blocks, so in one of width w and depth d the room is 1 to w-2 across and 1 to d-2 back, and an underground room is 0 to w-1 and 0 to d-1. A bed takes the block at "at" and the next one towards head
 path: {kind, points: [[x, z], ...], width, material}; wall: {kind, points, height, material}; points count from the start corner
 fence: {kind, points, material, gate, gates: [index along the line]}
 bridge: {kind, length, width, deck, railing?}
@@ -155,6 +158,7 @@ export function checkDesign(d, known = () => true) {
       block(x?.block, `decoration ${i + 1}`);
       if (x?.type === 'path_to_door') need(isInt(x.length, 1, 16), `Decoration ${i + 1}: how long is the path?`);
     }
+    contents(d, q, block);
   } else if (['path', 'wall', 'fence'].includes(d.kind)) {
     need(Array.isArray(d.points) && d.points.length >= 2 && d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger)), 'Which points does it run through ([[x, z], ...], at least two)?');
     block(d.material, `the ${d.kind} (material)`);
@@ -187,8 +191,20 @@ export function checkDesign(d, known = () => true) {
     if (block(m.stairs, 'the stairs down (materials.stairs)') && !/_stairs$/.test(m.stairs)) q.push(`"${m.stairs}" is not a stairs block. Which?`);
     if (m.floor != null) block(m.floor, 'the floor (materials.floor)');
     if (m.walls != null) block(m.walls, 'the walls (materials.walls)');
+    contents(d, q, block);
   }
   return q;
+}
+
+function contents(d, q, block) {
+  if (d.contents == null) return;
+  if (!Array.isArray(d.contents)) { q.push('What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?'); return; }
+  for (const [i, c] of d.contents.entries()) {
+    block(c?.block, `contents ${i + 1}`);
+    if (!Array.isArray(c?.at) || c.at.length !== 2 || !c.at.every(Number.isInteger)) q.push(`Contents ${i + 1} (${c?.block}): where does it stand (at: [across, back], counted from the front-left corner)?`);
+    if (c?.floor != null && !isInt(c.floor, 1, d.kind === 'building' ? d.floors : 1)) q.push(`Contents ${i + 1} (${c.block}): on which floor (floor: 1 to ${d.kind === 'building' ? d.floors : 1})?`);
+    if (c?.head != null && !WALLS.includes(c.head)) q.push(`Contents ${i + 1} (${c.block}): which way does its head lie (head: ${WALLS.join(' | ')})?`);
+  }
 }
 
 function footprint(f, q, shapes = SHAPES) {

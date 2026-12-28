@@ -75,12 +75,16 @@ function lieOf(s, things) {
 }
 
 /** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
-export function describeSurvey(s, owned, things = []) {
+export function describeSurvey(s, owned, things = [], torn = null) {
   if (!s) return 'It has not been measured yet.';
   if (s.questions?.length) return `It leaves open: ${s.questions.join(' ')}`;
   if (!s.loaded) return 'The place is too far away to measure from here.';
   const inside = s.inside?.length ? `Inside it stand already, and stay as they are: ${s.inside.map(thing).join(', ')}.` : '';
-  if (s.built) return [`All ${s.total} blocks of it stand. It is built.`, lieOf(s, things), inside].filter(Boolean).join(' ');
+  const put = s.contents ?? []; const lack = put.filter((c) => !c.stands); const sp = s.space;
+  const room = sp ? `Inside it has ${sp.floor} blocks of floor to stand on${sp.taken ? `, ${sp.taken} of them under what stands in it by the design` : ''}.` : '';
+  const furnished = s.unfurnished ? 'The design does not say what stands in it.' : !sp ? '' : !put.length ? 'By the design nothing stands in it.'
+    : lack.length ? `Still to be put in its place inside: ${lack.map((c) => { const o = owned(c.block); return `${thing(c)} (it carries ${o.carried}${o.stored ? `, ${o.stored} in chests` : ''})`; }).join(', ')}. What stands somewhere else now has to be taken up there and carried here; \`build\` puts it in.` : 'All that belongs in it stands in it.';
+  if (s.built) return [`All ${s.total} blocks of it stand. It is built.`, lieOf(s, things), room, furnished, inside].filter(Boolean).join(' ');
   const needs = Object.entries(s.needs).map(([k, n]) => {
     const o = owned(k);
     return `${n} ${k} (has ${o.carried + o.stored}${o.stored ? `, ${o.stored} of them in chests` : ''}${o.carried + o.stored < n ? `, ${n - o.carried - o.stored} short` : ''})`;
@@ -91,7 +95,9 @@ export function describeSurvey(s, owned, things = []) {
     `It still takes: ${needs.join(', ') || 'nothing more'}.`,
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
+    room, furnished,
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
+    torn ?? '',
     Object.keys(s.rock ?? {}).length ? `Of those only a tool that breaks rock takes away: ${Object.entries(s.rock).map(([k, n]) => `${n} ${k}`).join(', ')}.` : '',
     inside,
     s.breaks?.length ? `Where its walls, floor or roof come stand ${s.breaks.map(thing).join(', ')}: ${s.breaks.length > 1 ? 'those' : 'that'} would be broken, with what is in it. With the corner or the size changed, so that they are inside, they stay.` : '',

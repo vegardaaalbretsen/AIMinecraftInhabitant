@@ -41,7 +41,7 @@ function ways(bot, target, want) {
     const half = p.half === 'top' || p.type === 'top' ? 'top' : (p.half === 'bottom' || p.type === 'bottom' ? 'bottom' : null);
     if (half === 'top' && face.y > 0) continue;   // clicking the top of a block below gives a bottom half
     if (half === 'bottom' && face.y < 0) continue; // clicking the underside of a block above gives a top half
-    if (/_door$/.test(want.block) && face.y <= 0) continue; // a door stands on the block below it
+    if (/_door$|_bed$/.test(want.block) && face.y <= 0) continue; // a door or a bed stands on the block below it
     // a ladder (and anything hung on a wall) faces away from the block it hangs on: click that block's face
     if (/^ladder$|_wall_torch$|^wall_torch$|_wall_sign$|_wall_banner$/.test(want.block) && p.facing) {
       const v = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[p.facing];
@@ -69,6 +69,13 @@ export async function placeOriented(bot, want, tries = 3) {
       await bot.waitForTicks(4);
     }
   }
+}
+
+const HEAD = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+/** The block to put down for one that comes with another: the lower half of a door, the foot of a bed. */
+export function comesWith(blocks, b) {
+  if (/_bed$/.test(b.block)) { const v = HEAD[b.props.facing]; return blocks.find((x) => x.block === b.block && !x.auto && x.y === b.y && x.x === b.x - v[0] && x.z === b.z - v[1]); }
+  return blocks.find((x) => x.block === b.block && !x.auto && x.x === b.x && x.z === b.z && x.y === b.y - 1);
 }
 
 async function placeOnce(bot, want) {
@@ -99,5 +106,7 @@ async function placeOnce(bot, want) {
   await bot._placeBlockWithOptions(way.ref, way.face, { forceLook: 'ignore', delta: way.delta, swingArm: 'right' });
   const now = bot.blockAt(target);
   if (!matches(now, want)) throw new Error(`Placed ${now?.name} ${JSON.stringify(now?.getProperties?.() ?? {})} at ${target}, wanted ${want.block} ${JSON.stringify(want.props ?? {})}.`);
+  // the head of a bed is told a moment after its foot; looked for at once it seemed wrong, and the bed was broken again
+  if (/_bed$/.test(want.block) && facing) { const v = HEAD[facing]; for (let i = 0; i < 20 && bot.blockAt(target.offset(v[0], 0, v[1]))?.name !== want.block; i++) await bot.waitForTicks(1); }
   return 'placed';
 }
