@@ -18,6 +18,9 @@ const RECHECK = 150;        // ms: how long one look at a creature counts
 const DROP_NOTICED = 30_000; // ms: how long it knows of the drops of a block it broke itself
 // Too common to be worth keeping over a restart.
 const COMMON = /^(stone|dirt|grass_block|sand|gravel|water|deepslate|andesite|diorite|granite|tuff|netherrack|sandstone|snow|snow_block|ice|packed_ice|powder_snow|short_grass|tall_grass|bedrock|.*_leaves)$/;
+const HOUSEHOLD = /chest$|barrel$|_bed$|furnace$|smoker$|crafting_table$/;
+/** What goes into the file: everything uncommon, the newest, and what one keeps house with however old. */
+export const worthKeeping = (all, most = 20_000) => { const l = all.filter(([, n]) => !COMMON.test(n)); return [...l.slice(0, Math.max(0, l.length - most)).filter(([, n]) => HOUSEHOLD.test(n)), ...l.slice(-most)]; };
 const FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 const seeThrough = (b) => !b || b.boundingBox === 'empty' || b.transparent;
@@ -78,7 +81,8 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
   const keyOf = (p) => `${bot.game?.dimension ?? ''}:${p.x},${p.y},${p.z}`;
   let changed = false;
   const remember = (key, name) => {
-    if (seen.size >= MAX_REMEMBERED) seen.delete(seen.keys().next().value);
+    // the oldest is forgotten, but nobody forgets where a chest or a bed stands because of the leaves seen since
+    for (let i = 0; seen.size >= MAX_REMEMBERED && i < 200; i++) { const [k, n] = seen.entries().next().value; seen.delete(k); if (HOUSEHOLD.test(n)) seen.set(k, n); }
     seen.set(key, name);
     if (!COMMON.test(name)) changed = true;
   };
@@ -86,7 +90,7 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
     if (!file || !changed) return;
     changed = false;
     try {
-      writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries([...seen].filter(([, n]) => !COMMON.test(n)).slice(-20_000))));
+      writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(worthKeeping([...seen]))));
       renameSync(`${file}.tmp`, file);
     } catch (e) { console.error('[known] could not save:', e.message); }
   };
@@ -109,6 +113,9 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
     if (!AIR.has(b.name)) return known(b);
     try { return !lookStop(bot, headOf(bot), pos.offset(0.5, 0.5, 0.5)); } catch { return false; }
   };
+
+  // What it has put down itself it knows of, seen again or not: a chest set into a wall was "not seen nearby" for the one who had just placed it.
+  bot.on?.('blockPlaced', (_old, b) => { if (b?.position && !AIR.has(b.name)) remember(keyOf(b.position), b.name); });
 
   const findBlocks = bot.findBlocks.bind(bot);
   bot.findBlocks = (options) => {

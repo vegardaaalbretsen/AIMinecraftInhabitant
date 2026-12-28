@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Vec3 from 'vec3';
 import { createRequire } from 'node:module';
-import { installKnown } from './known.js';
+import { installKnown, worthKeeping } from './known.js';
 const { RaycastIterator } = createRequire(import.meta.url)('prismarine-world').iterators;
 
 /** Everything is stone except the cells opened. */
@@ -84,4 +84,10 @@ test('it can tell an empty spot from one it has not seen', () => {
   installKnown(bot);
   assert.equal(bot.inhabitant.canSeeSpot(new Vec3(0, 0, 4)), true);
   assert.equal(bot.inhabitant.canSeeSpot(new Vec3(5, 0, 0)), false);
+});
+
+test('a chest it put down itself is known behind a wall too, and a household is not forgotten for leaves', () => {
+  const { bot } = world(row(0, 6), { '2,1,2': 'chest' }); installKnown(bot); const chest = () => bot.findBlocks({ matching: (b) => b.name === 'chest' }).length;
+  assert.equal(chest(), 0); bot.emit('blockPlaced', null, bot.blockAt(new Vec3(2, 1, 2))); assert.equal(chest(), 1);
+  const kept = worthKeeping([['a', 'chest'], ['b', 'poppy'], ['c', 'stone'], ['d', 'oak_log'], ['e', 'oak_log']], 2).map(([k]) => k); assert.deepEqual(kept, ['a', 'd', 'e']);
 });
