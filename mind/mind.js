@@ -10,6 +10,7 @@ import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { tally, cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { blows, describeBlows } from './blows.js';
+import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
 import { describeKnown, isOwn, putItself } from './places.js';
@@ -577,7 +578,7 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log), known: describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin), built: describeBuildings(buildings(this.log)) };
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: [satStill(this.log), describeInVain(inVain(this.log, p.where))].filter(Boolean).join('\n'), known: describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin), built: describeBuildings(buildings(this.log)) };
     const { places, lost, woke, sat, built, known } = this.own;
     return { night_rule: p.is_day === false || (p.where?.mc_time ?? 0) >= 11000 ? this.nightRule : null, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };

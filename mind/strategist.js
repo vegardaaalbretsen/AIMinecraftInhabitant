@@ -59,7 +59,7 @@ ${s.plan}
 ${s.design ? `\n# The design in the plan\n${s.design}\n` : ''}
 # What lies in chests, as it last saw them
 ${s.stores}
-${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# The world as it knows it: its own places, holes it has dug, places of others, and people\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# The world as it knows it: its own places, holes it has dug, places of others, and people\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
