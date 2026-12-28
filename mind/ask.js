@@ -7,7 +7,10 @@ export const ASK = {
   description: 'Ask somebody who is in this world for help, near or far, in the chat: player is who, what is everything that is wanted, in full: which things and how many, a hand with which work and where, a question, or something to do together, and what it would give or do in return if anything. It goes on with its own work until the answer comes. They may say no.',
 };
 
-const answerTo = (log, e) => log.db.prepare("SELECT mc_day, json_extract(details, '$.text') text FROM events WHERE kind = 'heard' AND id > ? AND json_extract(details, '$.from') = ? ORDER BY id LIMIT 1").get(e.said_id, e.to);
+import { addressed } from './talk.js';
+
+const answerTo = (log, e) => { const others = new Set(log.db.prepare("SELECT DISTINCT json_extract(details, '$.from') n FROM events WHERE kind = 'heard'").all().map((r) => r.n)); others.delete(e.to);
+  return log.db.prepare("SELECT mc_day, json_extract(details, '$.text') text FROM events WHERE kind = 'heard' AND id > ? AND json_extract(details, '$.from') = ? ORDER BY id LIMIT 12").all(e.said_id, e.to).find((r) => !addressed(r.text, [...others]).length); };
 
 /** What stands in the way of asking, or null. */
 export function askProblem(log, { player, what }, online, own = [], now = Date.now()) {

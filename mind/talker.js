@@ -3,12 +3,13 @@
 import { gather } from './answer.js';
 import { eventLine } from './nightshift.js';
 import { parseAnswer } from './prompts.js';
-import { sleepsSoon, TALK_SCHEMA, talkMessages, offVoice, untrue, oversteps } from './talk.js';
+import { sleepsSoon, addressed, TALK_SCHEMA, talkMessages, offVoice, untrue, oversteps } from './talk.js';
 import { trust, promises, describePromise } from './promises.js';
 import { whyWords } from './why.js';
 
 const TRIES = 3;
 const LINES = 14;               // how much of a conversation it has in mind
+const KIN_CALLED = 8;           // ... when it is called by name, so that chatter does not use up what a real question needs
 const KIN_LINES = 4;            // answers to another like itself ...
 const KIN_MS = 480_000;         // ... in this long: they would otherwise go on for ever
 const FIRST_PER_VISIT = 3;      // lines of its own accord while somebody is there
@@ -21,8 +22,8 @@ export class Talker {
    * @param {{log:any, memory:any, queue:any, character:{name:string, sheet:string}, botName?:string|null, kin?:{name:string, called:string}[],
    *          say:(text:string, to:string|null) => Promise<any>, now:() => string|Promise<string>, where:() => object|null, onRequest:(r:object) => void}} o
    */
-  constructor({ log, memory, queue, character, botName = null, kin = [], say, now, where, onRequest }) {
-    Object.assign(this, { log, memory, queue, character, kin, say, now, where, onRequest });
+  constructor({ log, memory, queue, character, botName = null, kin = [], say, now, where, onRequest, online = () => null }) {
+    Object.assign(this, { log, memory, queue, character, kin, say, now, where, onRequest, online });
     this.names = [...new Set([character.name, botName].filter(Boolean))];
     this.work = Promise.resolve(); // one line at a time, so that an answer never comes before what it answers
     this.waiting = 0;
@@ -36,6 +37,14 @@ export class Talker {
     const like = [this.character.name, ...this.kin.map((k) => k.called)].find((n) => n && name?.toLowerCase().startsWith(n.toLowerCase()));
     return like ? `${name} (a visitor, not ${like === this.character.name ? 'you' : `the ${like} who lives here`})` : name;
   }
+  /** Everybody a line could be meant for: who is here, who lives here, and who has spoken before. */
+  #everybody() { return [...new Set([...this.names, ...this.kin.flatMap((k) => [k.name, k.called]), ...(this.online() ?? []), ...this.log.recent(80, 'heard').map((e) => e.details.from)])].filter(Boolean); }
+  /** Whom a line somebody said calls by name; `me` when it is this one. */
+  #calledIn(text, from) { const l = addressed(text, this.#everybody().filter((n) => n !== from)); return { me: l.some((n) => this.names.includes(n)), others: l.filter((n) => !this.names.includes(n)).map((n) => this.kin.find((k) => k.name === n)?.called ?? n) }; }
+  /** Others besides the one it talks with, who hear the same chat. */
+  #company(who) { return (this.online() ?? []).some((n) => n !== who && !this.names.includes(n)); }
+  /** To whom somebody's line was said, for a transcript: nothing when it was said to this one. */
+  #saidTo(d) { if (d.private) return ''; const c = this.#calledIn(d.text, d.from); return c.me ? '' : c.others.length ? ` (to ${[...new Set(c.others)].join(' and ')}, not to you)` : this.#company(d.from) ? ' (to nobody by name)' : ''; }
   #kinLines(name) { return this.log.recent(40, 'said').filter((e) => e.details.to_whom === name && Date.now() - Date.parse(e.real_time) < KIN_MS).length; }
 
   /** Somebody spoke. @param {{from:string, text:string, private:boolean, looking_at?:object}} h @param {number} id its event */
@@ -52,7 +61,11 @@ export class Talker {
   /** Whether a line may be meant for it. The model still decides whether to answer. */
   #forMe(h) {
     if (h.private) return !this.isKin(h.from) || this.#kinLines(h.from) < KIN_LINES;
-    const t = h.text.toLowerCase(); const mine = this.names.some((n) => t.includes(n.toLowerCase()));
+    const c = this.#calledIn(h.text, h.from);
+    if (c.me) return !this.isKin(h.from) || this.#kinLines(h.from) < KIN_CALLED;
+    if (c.others.length) return false; // everybody reads the chat: this one was said to somebody else
+    if (this.isKin(h.from) && this.#company(h.from)) return false; // those who live here name whom they speak to, as #speak sees to
+    const t = h.text.toLowerCase(); const mine = this.names.some((n) => new RegExp(`\\b${n}\\b`, 'i').test(t));
     if (mine) return !this.isKin(h.from) || this.#kinLines(h.from) < KIN_LINES;
     // said to the other one: "Toto, come here" or "hi Toto", but not "what do you think of Toto?"
     if (this.kin.some((k) => [k.name, k.called].some((n) => new RegExp(`^((hey|hi|hello|ok|okay|and|so)\\W+)*${n}\\b|,\\s*${n}\\W*$`, 'i').test(t)))) return false;
@@ -93,7 +106,7 @@ export class Talker {
   /** What was said with anybody in the last minutes, for whoever chooses the actions: he hears it too. */
   lately(ms = 240_000) {
     const near = (e) => Date.now() - Date.parse(e.real_time) < ms;
-    return [...this.log.recent(12, 'heard'), ...this.log.recent(12, 'said')].filter(near).sort((a, b) => a.id - b.id).slice(-8).map((e) => `- ${e.kind === 'heard' ? this.called(e.details.from) : `${this.character.name}, to ${this.called(e.details.to_whom)}`}: ${e.details.text}`).join('\n') || null;
+    return [...this.log.recent(12, 'heard'), ...this.log.recent(12, 'said')].filter(near).sort((a, b) => a.id - b.id).slice(-8).map((e) => `- ${e.kind === 'heard' ? `${this.called(e.details.from)}${this.#saidTo(e.details)}` : `${this.character.name}, to ${this.called(e.details.to_whom)}`}: ${e.details.text}`).join('\n') || null;
   }
   /** When they last spoke, as a Minecraft day, or null. */
   spoke(name) { return this.log.db.prepare("SELECT MAX(mc_day) d FROM events WHERE (kind = 'heard' AND json_extract(details, '$.from') = ?) OR (kind = 'said' AND json_extract(details, '$.to_whom') = ?)").get(name, name).d; }
@@ -118,7 +131,7 @@ export class Talker {
   lines(who, n = LINES) {
     const all = [...this.log.recent(80, 'heard').filter((e) => e.details.from === who), ...this.log.recent(80, 'said').filter((e) => e.details.to === who || e.details.to_whom === who)].sort((a, b) => a.id - b.id).slice(-n);
     const day = this.where()?.mc_day;
-    return all.map((e) => `${e.mc_day != null && e.mc_day !== day ? `(day ${e.mc_day}) ` : ''}${e.kind === 'heard' ? this.called(who) : 'You'}: ${e.details.text}`);
+    return all.map((e) => `${e.mc_day != null && e.mc_day !== day ? `(day ${e.mc_day}) ` : ''}${e.kind === 'heard' ? `${this.called(who)}${this.#saidTo(e.details)}` : 'You'}: ${e.details.text}`);
   }
 
   /** Who somebody is to it: trust with its grounds, promises, what they told it. */
@@ -152,7 +165,7 @@ export class Talker {
       looked = `${l.block} at ${l.x} ${l.y} ${l.z}. ${w ? `You put it there yourself: ${w.text} [${w.ids.map((i) => `#${i}`).join(' ')}]` : 'You did not put it there, as far as you know.'}`;
       for (const id of w?.ids ?? []) shown.set(id, this.log.get(id));
     }
-    const s = { name: this.character.name, sheet: this.character.sheet, who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_LINES - 1 };
+    const s = { name: this.character.name, sheet: this.character.sheet, who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_CALLED - 1 };
     const messages = talkMessages(s); const hidden = `${messages[0].content} ${this.character.sheet.replace(/^\s+\d+\..*$/gm, '')}`;
     const around = [s.now, s.person, looked, lines.join('\n'), occasion].join('\n'); const from = heard?.id ?? cause;
     let a = null; let problem = null;
@@ -169,6 +182,9 @@ export class Talker {
     if (problem) { withheld = { reply, problem }; reply = heard && (a?.about === 'past' || a?.about === 'unknown') ? 'I don\'t remember.' : ''; }
     if (heard && a) this.#note(a, heard);
     if (!reply) { this.log.append({ source: 'talker', kind: 'unsaid', details: { to_whom: who, first, must, ...(withheld ? { withheld } : {}) }, cause_id: from }); return null; }
+    // with more than two in the world a line without a name is for anybody: Frida answered what Vegard said to Toto
+    const name = this.kin.find((k) => k.name === who)?.called ?? who;
+    if (to == null && this.#company(who) && !addressed(reply, this.#everybody()).some((n) => n === who || n === name)) reply = `${name}, ${reply}`;
     // Record first, act second.
     const said = this.log.append({ source: 'talker', kind: 'said', details: { to, to_whom: who, text: reply, about: a?.about ?? null, event_ids: a?.about === 'past' && !withheld ? a.event_ids : [], first, ms: Date.now() - at, private: to != null, ...(withheld ? { withheld } : {}) }, cause_id: from });
     await this.say(reply, to);
@@ -180,7 +196,7 @@ export class Talker {
     const ids = Array.isArray(a.event_ids) ? a.event_ids : [];
     const missing = ids.find((id) => !shown.has(id)); if (missing !== undefined) return `event ${missing} is not among those you were shown`;
     if (a.about === 'past' && !ids.length && !decided) return 'it tells of the past, but names no event that shows it; name them, or say that you do not remember';
-    if (around.split('\n').includes(`You: ${a.reply}`)) return 'you have said exactly that already';
+    if (around.split('\n').some((l) => l === `You: ${a.reply}` || (l.startsWith('You: ') && l.endsWith(`, ${a.reply}`)))) return 'you have said exactly that already';
     if (around.includes('You have no bed.') && sleepsSoon(a.reply)) return 'you have no bed, so you cannot sleep, tonight or any other time, before you have one';
     return offVoice(a.reply, hidden) ?? (decided ? null : oversteps(a.reply, a.request, { intends: a.intends, doing: around.split('\n')[0] })) ?? untrue(a.reply, `${around}\n${ids.map((id) => eventLine(shown.get(id))).join('\n')}\n${ids.length || ''}`);
   }

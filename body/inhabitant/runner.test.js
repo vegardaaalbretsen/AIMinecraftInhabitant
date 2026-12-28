@@ -112,11 +112,15 @@ test('dying during a skill is reported as died, and a reflex taking over as inte
 
 test('every skill has the whole contract', () => {
   const names = Object.keys(SKILLS);
-  assert.ok(names.length >= 10 && names.length <= 40, names.join(', ')); // a short list keeps the Planner's prompt small
+  assert.ok(names.length >= 10 && names.length <= 45, names.join(', ')); // a short list keeps the Planner's prompt small
   for (const [name, s] of Object.entries(SKILLS)) {
     for (const k of ['description', 'args', 'timeout_s', 'retry_when', 'needs', 'run', 'done']) assert.ok(s[k] != null, `${name} lacks ${k}`);
     assert.ok(s.timeout_s > 0 && s.timeout_s <= 900, `${name} timeout`);
   }
   assert.equal(describeSkills().length, names.length);
   assert.deepEqual(inventoryChange({ a: 2, b: 1 }, { a: 1, c: 4 }), { gained: { c: 4 }, lost: { a: 1, b: 1 } });
+});
+
+test('so many pieces are crafted as were asked for, rounded up to whole recipes', async () => {
+  const { batches } = await import('./skills.js'); assert.deepEqual([batches(20, 4), batches(120, 6), batches(1, 4), batches(undefined, 4), batches(5, 4), batches(3, 1), batches(16, undefined)], [5, 20, 1, 1, 2, 3, 16]);
 });

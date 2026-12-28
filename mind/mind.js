@@ -71,7 +71,7 @@ export class Mind {
     this.memory = /Birth seed/.test(character?.sheet ?? '') ? new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper }) : null;
     this.night = this.memory && new NightShift({ memory: this.memory, queue, character });
     this.talker = new Talker({ log, memory: this.memory, queue, character, botName, kin, say: (text, to) => this.body.say(text, to),
-      now: () => this.#telling(), where: () => this.state.perception?.where ?? null, onRequest: (r) => this.#asked(r) });
+      now: () => this.#telling(), where: () => this.state.perception?.where ?? null, online: () => this.state.perception?.online ?? null, onRequest: (r) => this.#asked(r) });
     this.names = [character?.name, botName].filter(Boolean); this.kin = kin;
     this.bound = kin.filter((k) => character?.temper?.bound_to?.[k.called] > 0).map((k) => ({ ...k, strong: Math.min(1.7, character.temper.bound_to[k.called]) }));
     this.nightRule = nightSkips ? 'When everybody who is in this world lies in bed at the same time, the night is over within seconds, for all of them; one who stays up keeps the night going for everybody. Who means to sleep and who does not can only be known by asking in the chat.' : null;
