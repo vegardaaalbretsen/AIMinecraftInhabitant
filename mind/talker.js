@@ -10,7 +10,7 @@ import { whyWords } from './why.js';
 const TRIES = 3;
 const LINES = 14;               // how much of a conversation it has in mind
 const KIN_LINES = 4;            // answers to another like itself ...
-const KIN_MS = 900_000;         // ... in this long: they would otherwise go on for ever
+const KIN_MS = 480_000;         // ... in this long: they would otherwise go on for ever
 const FIRST_PER_VISIT = 3;      // lines of its own accord while somebody is there
 const FIRST_GAP_MS = 60_000;
 const EMBED_MS = 350;
@@ -31,7 +31,7 @@ export class Talker {
   isKin(name) { return this.kin.some((k) => k.name === name); }
   /** What somebody is called: a body may join the game under a longer name. */
   called(name) { return this.kin.find((k) => k.name === name)?.called ?? name; }
-  #kinLines(name) { return this.log.recent(40, 'said').filter((e) => e.details.to === name && Date.now() - Date.parse(e.real_time) < KIN_MS).length; }
+  #kinLines(name) { return this.log.recent(40, 'said').filter((e) => e.details.to_whom === name && Date.now() - Date.parse(e.real_time) < KIN_MS).length; }
 
   /** Somebody spoke. @param {{from:string, text:string, private:boolean, looking_at?:object}} h @param {number} id its event */
   hear(h, id, { obeyed = false } = {}) {
@@ -72,9 +72,15 @@ export class Talker {
     return this.#next(() => this.#speak({ who: name, to: null, cause, first: true, memories, request: false, occasion: `${occasion}\nSay a line about it to ${this.called(name)}, or leave reply empty if you would rather not. request is null.` }));
   }
 
-  /** A line to another like itself from afar, when they have not spoken for a day. It may leave it. */
+  /** A line in the chat to another like itself, near or far. It may leave it. */
   write(name, occasion, cause = null) {
-    return this.#next(() => this.#speak({ who: name, to: name, cause, first: true, request: false, occasion }));
+    const from = this.log.recent(1)[0]?.id ?? 0; // unless the other one wrote in the meantime: then it answers that
+    return this.#next(() => (this.log.recent(20, 'heard').some((e) => e.id > from && e.details.from === name) ? null : this.#speak({ who: name, to: null, cause, first: true, request: false, occasion })));
+  }
+  /** What was said with anybody in the last minutes, for whoever chooses the actions: he hears it too. */
+  lately(ms = 240_000) {
+    const near = (e) => Date.now() - Date.parse(e.real_time) < ms;
+    return [...this.log.recent(12, 'heard'), ...this.log.recent(12, 'said')].filter(near).sort((a, b) => a.id - b.id).slice(-8).map((e) => `- ${e.kind === 'heard' ? this.called(e.details.from) : `${this.character.name}, to ${this.called(e.details.to_whom)}`}: ${e.details.text}`).join('\n') || null;
   }
   /** When they last spoke, as a Minecraft day, or null. */
   spoke(name) { return this.log.db.prepare("SELECT MAX(mc_day) d FROM events WHERE (kind = 'heard' AND json_extract(details, '$.from') = ?) OR (kind = 'said' AND json_extract(details, '$.to_whom') = ?)").get(name, name).d; }
@@ -147,11 +153,11 @@ export class Talker {
     if (a?.request && (heard?.obeyed || !heard)) a.request = null; // the stop word has been obeyed already
     if (a?.request && a.request.size !== 'large') { a.reply = ''; problem = null; } // whoever decides answers in a moment
     let reply = a?.reply ?? ''; let withheld = null;
-    if (problem) { withheld = { reply, problem }; reply = heard && a?.about !== 'talk' ? 'I don\'t remember.' : ''; }
+    if (problem) { withheld = { reply, problem }; reply = heard && (a?.about === 'past' || a?.about === 'unknown') ? 'I don\'t remember.' : ''; }
     if (heard && a) this.#note(a, heard);
     if (!reply) { this.log.append({ source: 'talker', kind: 'unsaid', details: { to_whom: who, first, must, ...(withheld ? { withheld } : {}) }, cause_id: from }); return null; }
     // Record first, act second.
-    const said = this.log.append({ source: 'talker', kind: 'said', details: { to, to_whom: who, text: reply, about: a?.about ?? null, event_ids: a?.about === 'past' && !withheld ? a.event_ids : [], first, ms: Date.now() - at, ...(this.isKin(who) ? { to: who } : {}), private: to != null, ...(withheld ? { withheld } : {}) }, cause_id: from });
+    const said = this.log.append({ source: 'talker', kind: 'said', details: { to, to_whom: who, text: reply, about: a?.about ?? null, event_ids: a?.about === 'past' && !withheld ? a.event_ids : [], first, ms: Date.now() - at, private: to != null, ...(withheld ? { withheld } : {}) }, cause_id: from });
     await this.say(reply, to);
     return said;
   }
@@ -161,7 +167,8 @@ export class Talker {
     const ids = Array.isArray(a.event_ids) ? a.event_ids : [];
     const missing = ids.find((id) => !shown.has(id)); if (missing !== undefined) return `event ${missing} is not among those you were shown`;
     if (a.about === 'past' && !ids.length && !decided) return 'it tells of the past, but names no event that shows it; name them, or say that you do not remember';
-    return offVoice(a.reply, hidden) ?? (decided ? null : oversteps(a.reply, a.request)) ?? untrue(a.reply, `${around}\n${ids.map((id) => eventLine(shown.get(id))).join('\n')}\n${ids.length || ''}`);
+    if (around.split('\n').includes(`You: ${a.reply}`)) return 'you have said exactly that already';
+    return offVoice(a.reply, hidden) ?? (decided ? null : oversteps(a.reply, a.request, { intends: a.intends, doing: around.split('\n')[0] })) ?? untrue(a.reply, `${around}\n${ids.map((id) => eventLine(shown.get(id))).join('\n')}\n${ids.length || ''}`);
   }
 
   /** What was heard, taken down: a request for whoever decides, a promise made to it, something it was told. */

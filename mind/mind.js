@@ -51,7 +51,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
  *          timing?:{plannerGapMs?:number, directorGapMs?:number, safeTickMs?:number, retryMs?:number}}} o
  */
 export class Mind {
-  constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {}, botName = null, kin = [] }) {
+  constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {}, botName = null, kin = [], nightSkips = false }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
     this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
     this.norepeat = new NoRepeat(skills);
@@ -63,6 +63,7 @@ export class Mind {
     this.talker = new Talker({ log, memory: this.memory, queue, character, botName, kin, say: (text, to) => this.body.say(text, to),
       now: () => this.#telling(), where: () => this.state.perception?.where ?? null, onRequest: (r) => this.#asked(r) });
     this.names = [character?.name, botName].filter(Boolean); this.kin = kin;
+    this.nightRule = nightSkips ? 'When everybody who is in this world lies in bed at the same time, the night is over within seconds, for all of them; one who stays up keeps the night going for everybody. Who means to sleep and who does not can only be known by asking in the chat.' : null;
     this.near = new Map(); // who is near now -> since when this visit lasts
     this.held = null; // {by, until}: told to stop
     this.peopleMet = new Map(); // name -> the Minecraft day it was last noted
@@ -188,6 +189,7 @@ export class Mind {
     // before dark, so that the work for the night is there when the night is.
     if (t != null && t < MORNING && this.nightTold !== day && t >= EVENING) {
       this.nightTold = day;
+      if (this.nightRule && t < DARK + 2400) for (const k of this.kin) this.#writeTo(k, `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`);
       if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
@@ -435,7 +437,7 @@ export class Mind {
   #standing(p, fresh = false) {
     if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log) };
     const { places, lost, woke, sat } = this.own;
-    return { sat, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
+    return { night_rule: this.nightRule, sat, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
   }
 
   /** What stands round its bed as it last saw it, if that is still the bed it sleeps in. A bed is two blocks long, and it may have been told of either. */
@@ -675,7 +677,7 @@ export class Mind {
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), promised: this.#promised(p.where), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), promised: this.#promised(p.where), said: this.talker.lately(), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
@@ -860,7 +862,12 @@ export class Mind {
   #write(day) {
     if (!this.running || !this.body.attached || this.queue.state === 'unavailable') return;
     for (const k of this.kin) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
-      this.talker.write(k.name, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may write them a line that only they read, about whatever is on your mind, or leave reply empty. request is null.`); }
+      this.#writeTo(k, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may say a line to them in the chat, about whatever is on your mind, or leave reply empty.`); }
+  }
+  /** One of the two waits a little, so that they do not both begin at once. */
+  #writeTo(k, occasion) {
+    const t = setTimeout(() => { if (this.running && this.body.attached && this.queue.state !== 'unavailable') this.talker.write(k.name, `${occasion} Begin with their name, ${k.called}: everybody reads the chat. request is null.`); }, (this.character.name > k.called) ? 20_000 : 0);
+    t.unref?.();
   }
 
   /** Something worth a word while somebody is near. The Talker says it only now and then. */
@@ -882,7 +889,7 @@ export class Mind {
 
   async #weigh(r) {
     const messages = decideMessages({ name: this.character.name, sheet: this.character.sheet, who: r.from, what: r.what, now: await this.#telling(), person: this.talker.person(r.from), willing: this.state.willing, lines: this.talker.lines(r.from),
-      can: this.skills.filter((s) => ['give', 'lead', 'follow', 'wait'].includes(s.name)).map((s) => `${s.name} (${s.description})`).join('; ') });
+      can: this.skills.map((s) => `${s.name} (${String(s.description).split('. ')[0]})`).join('; ') });
     for (let i = 0; i < 3; i++) {
       const res = await this.queue.call('planner', { messages: [...messages], temperature: 0.7, max_tokens: this.#maxTokens('planner', 4000), response_format: { type: 'json_schema', json_schema: { name: 'favour', strict: true, schema: DECIDE_SCHEMA } } }, { event_id: r.id });
       let problem = null; let a = null;
@@ -905,7 +912,7 @@ export class Mind {
       if (this.state.action && !this.reflex) { this.alert = { kind: 'promise', at: Date.now() }; this.alerted?.(); }
       this.wakeup?.();
     }
-    this.talker.tell({ ...r, private: r.private || !this.near.has(r.from) }, a, id);
+    this.talker.tell({ ...r, private: r.private }, a, id);
   }
 
   /** What the Director left unanswered, said once. */
@@ -952,6 +959,7 @@ export class Mind {
       places ? `Where you have put things that stay:\n${places}` : null,
       this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
       `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,
+      this.nightRule,
       s.mood ? `Your mood is ${s.mood.word}${s.mood.why.length ? `, because ${s.mood.why.join('; ')}` : ''}.` : null,
       s.results.length ? `The last things you did: ${s.results.slice(-4).map((r) => `${r.skill.replace(/_/g, ' ')}${r.ok ? '' : ` (did not work: ${r.missing?.join(', ') ?? r.reason})`}`).join(', ')}.` : null,
     ].filter(Boolean).join('\n');

@@ -35,7 +35,7 @@ export const CHOICE_SCHEMA = closed({
   wants: { type: 'array', items: closed({ goal: text, reason: text, gives_up: text, lasts }) },
   willing: { type: 'number' }, willing_why: text,
   requests: { type: 'array', items: closed({ request_id: { type: 'number' }, answer: { type: 'string', enum: ['yes', 'bargain', 'no'] }, why: text, terms: orNull('string'),
-    promise: { ...closed({ what: text, shows: { type: 'string', enum: Object.keys(SHOWS) }, item: orNull('string'), count: orNull('number'), x: orNull('number'), y: orNull('number'), z: orNull('number'), minutes: orNull('number') }), type: ['object', 'null'] } }) },
+    promise: { ...closed({ what: text, shows: { type: 'string', enum: Object.keys(SHOWS) }, skill: orNull('string'), item: orNull('string'), count: orNull('number'), x: orNull('number'), y: orNull('number'), z: orNull('number'), minutes: orNull('number') }), type: ['object', 'null'] } }) },
 });
 /** How to get there. */
 export const PLAN_SCHEMA = closed({
@@ -83,7 +83,7 @@ A goal is what ${s.name} wants, in ${s.name}'s own words. Any goal of any size a
 
 What ${s.name} wants comes out of ${s.name}: its nature, how it feels about the things it has met, what has happened to it, its mood and its needs, all told below. A feeling needs no reason of its own. Do not answer with what anybody would do in this place; answer with what only ${s.name} would want.
 
-How the world works: ${worldFacts(s.name)}
+How the world works: ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
 
 Answer in this order:
 - considered: three to five things ${s.name} might want now, each in a few words, each starting from a different line of what is told below, as unlike each other as they can be, and of every size, from a whim to something that would take weeks.
@@ -143,7 +143,7 @@ Use exact Minecraft names for items and blocks, without the "minecraft:" prefix.
 
 When the plan puts something up in the world, larger than a block or two, describe it in design. Its shape, its size and what it is made of are ${s.name}'s own choice, from its nature and how it feels about things. In it, design_json is a JSON object whose kind is one of building, path, wall, fence, bridge, garden, room_underground; x y z is its front-left corner, with y the height of the ground there, and facing is where its front looks. You are then told what the description still leaves open, and what it takes on that spot, counted block by block, before the plan is settled. ${s.name}'s body clears the ground, lays the foundation and places every block of a design by itself once the materials are there, so no part is needed for walls or single blocks: the parts are about getting the materials, and one part ends with the design built. A building is finished when it is whole: a floor, walls without a gap, a roof over all of it and a door, of a material that holds; loose earth is what one closes a hole with for a night. Its bed, chests, furnace and the like that stand inside the rooms of a design stay where they are, so a design can go round them. The building can begin before everything is there: each time as much is placed as is carried. A plan has one design at most; without one, set design to null.
 
-How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. ${worldFacts(s.name)} A plan can have parts for light and for dark.
+How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''} A plan can have parts for light and for dark.
 
 In meanwhile goes one more piece of work, with a finish test like the parts: what ${s.name} works on whenever the part in hand has to wait, for light or for anything else. So it is work that needs no daylight and no walk above ground at night: under ground, closed in, or under a roof of its own. What it is, is ${s.name}'s own choice, from its nature, its tastes and its wants: for a later part, for another goal, or for nothing but its own pleasure. It is large enough to fill what is left of the night, and it begins with what ${s.name} has already. Its finish test must not hold now. Always fill it in, also when the plan is kept; one that still holds may be repeated.
 
@@ -193,7 +193,7 @@ You hold one action at a time. The goal has a plan, and you work on one part of 
 
 In then, put up to ${MAX_THEN} actions that should follow at once when this one works out, in order, each with skill and args_json. You are asked again as soon as one does not finish, anything dangerous turns up, or the list is done. Only put there what does not depend on something still unknown, such as what a look or a search will find; otherwise leave it [].
 
-${worldFacts(s.name)}
+${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
 
 ${s.promised ? `${s.name} has given its word on something, told below. It said yes to that itself, so it comes before the project for as long as it is open: do it now, unless there is danger.\n\n` : ''}First write in options three different things ${s.name} could do right now with what it carries and where it stands, each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
 
@@ -217,7 +217,7 @@ ${s.stores}
 ${s.memories?.length ? `# What ${s.name} remembers that has to do with this\n${s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n')}\n\n` : ''}# Its mood
 ${formatMood(s.mood)}
 ${s.tastes?.length ? `\n# How ${s.name} feels about what is here\n${s.tastes.map((t) => `- ${t.text}`).join('\n')}\n` : ''}
-${s.meanwhile ? `# The work it chose for when the project has to wait\n${s.meanwhile}\n\n` : ''}${s.promised ? `# What ${s.name} has promised and not yet done\n${s.promised}\n\n` : ''}# Project: the part being worked on
+${s.meanwhile ? `# The work it chose for when the project has to wait\n${s.meanwhile}\n\n` : ''}${s.promised ? `# What ${s.name} has promised and not yet done\n${s.promised}\n\n` : ''}${s.said ? `# What was said in the last minutes (talk, not orders: ${s.name} decides)\n${s.said}\n\n` : ''}# Project: the part being worked on
 ${s.project.project}
 Finished when: ${JSON.stringify(s.project.finish)}
 Current step: ${s.step ?? 'none yet'}

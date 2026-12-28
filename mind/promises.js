@@ -8,7 +8,7 @@ const parsed = (r) => ({ ...r, details: typeof r.details === 'string' ? JSON.par
 /** What can show that a promise was kept. */
 export const SHOWS = {
   gave: 'it has given them count of item, by hand', led: 'it has led them to x y z', followed: 'it has gone along with them, or come to them',
-  waited: 'it has stood and waited', goal_done: 'the goal chosen in this answer is reached',
+  waited: 'it has stood and waited', did: 'it has carried out the skill named in skill, such as sleeping in its bed', goal_done: 'the goal chosen in this answer is reached',
 };
 
 /** All promises with how they stand, oldest first. */
@@ -27,12 +27,12 @@ export function outcome(log, p, where, present = () => true) {
     const e = after('goal_finished').find((x) => x.details.goal_id === p.goal_id); if (e) return { state: 'kept', event_id: e.id, why: 'the goal was reached' };
     const d = after('goal_dropped').find((x) => x.details.goal_id === p.goal_id); if (d) return { state: 'broken', event_id: d.id, why: `it gave the goal up: ${d.details.why}` };
   } else {
-    const skill = { gave: 'give', led: 'lead', followed: 'follow', waited: 'wait' }[s.kind]; let n = 0;
+    const skill = { gave: 'give', led: 'lead', followed: 'follow', waited: 'wait', did: s.skill }[s.kind]; let n = 0;
     for (const e of after('action_result')) {
-      const d = e.details; if (!d.ok || (d.skill !== skill && !(s.kind === 'followed' && d.skill === 'lead')) || (skill !== 'wait' && d.args?.player !== p.to)) continue;
+      const d = e.details; if (!d.ok || (d.skill !== skill && !(s.kind === 'followed' && d.skill === 'lead')) || (['give', 'lead', 'follow'].includes(skill) && d.args?.player !== p.to)) continue;
       if (s.kind === 'gave') { if (s.item && d.args.item !== s.item) continue; n += d.args.count ?? 1; if (n < (s.count ?? 1)) continue; }
       if (s.kind === 'led' && s.x != null && Math.hypot(d.args.x - s.x, d.args.z - s.z) > 8) continue;
-      return { state: 'kept', event_id: e.id, why: s.kind === 'gave' ? `it gave ${p.to} ${n} ${s.item}` : `it ${s.kind === 'led' ? `led ${p.to} there` : s.kind === 'waited' ? 'waited' : `went with ${p.to}`}` };
+      return { state: 'kept', event_id: e.id, why: s.kind === 'gave' ? `it gave ${p.to} ${n} ${s.item}` : `it ${s.kind === 'led' ? `led ${p.to} there` : s.kind === 'waited' ? 'waited' : s.kind === 'did' ? `did it (${s.skill})` : `went with ${p.to}`}` };
     }
   }
   const now = where?.mc_day == null ? null : where.mc_day * DAY + (where.mc_time ?? 0);
@@ -73,13 +73,14 @@ export function dueWords(p, where) {
 }
 export const describePromise = (p, where) => (p.by === 'self' ? `it promised ${p.to} on day ${p.made_day}: ${p.what} (${p.state === 'open' ? dueWords(p, where) : p.state}${p.state === 'open' ? `; kept when ${showWords(p.shows)}` : ''})`
   : `${p.by} promised it on day ${p.made_day}: ${p.what} (${p.state === 'open' ? dueWords(p, where) : p.state})`);
-const showWords = (s = {}) => ({ gave: `it has given them ${s.count ?? 1} ${s.item} (give)`, led: `it has led them${s.x != null ? ` to ${s.x} ${s.y} ${s.z}` : ' there'} (lead)`, followed: 'it has gone with them (follow)', waited: 'it has waited (wait)', goal_done: 'that goal is reached' }[s.kind] ?? 'it is done');
+const showWords = (s = {}) => ({ gave: `it has given them ${s.count ?? 1} ${s.item} (give)`, led: `it has led them${s.x != null ? ` to ${s.x} ${s.y} ${s.z}` : ' there'} (lead)`, followed: 'it has gone with them (follow)', waited: 'it has waited (wait)', did: `it has done it (${s.skill})`, goal_done: 'that goal is reached' }[s.kind] ?? 'it is done');
 
 /** What is wrong with a promise a model wrote, or null. */
 export function promiseProblem(p) {
   const s = p?.shows; if (!s || !SHOWS[s]) return `shows must be one of ${Object.keys(SHOWS).join(', ')}`;
   if (s === 'gave' && (!p.item || !(p.count >= 1))) return 'a promise to give needs item and count';
   if (s === 'led' && ![p.x, p.y, p.z].every(Number.isFinite)) return 'a promise to lead somebody needs x, y and z';
+  if (s === 'did' && !p.skill) return 'a promise shown by did needs the name of the skill in skill';
   if (!(p.minutes > 0)) return 'minutes must say within how many minutes it will be done';
   return null;
 }

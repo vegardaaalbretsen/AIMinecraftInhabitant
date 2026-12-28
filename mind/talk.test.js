@@ -25,8 +25,8 @@ function talker(replies, { kin = [] } = {}) {
 }
 
 test('it answers somebody near aloud and a private message in private, and writes it down first', async () => {
-  const s = talker([line()]); await s.hear('hello'); await s.hear('hello', { private: true, distance: null });
-  assert.deepEqual(s.said, [['Morning.', null], ['Morning.', 'Ann']]);
+  const s = talker([line(), line({ reply: 'You again.' })]); await s.hear('hello'); await s.hear('hello', { private: true, distance: null });
+  assert.deepEqual(s.said, [['Morning.', null], ['You again.', 'Ann']]);
   assert.equal(s.log.recent(1, 'said')[0].cause_id, s.log.recent(1, 'heard')[0].id);
 });
 test('a made-up number is sent back, and after three tries it does not remember', async () => {
@@ -60,6 +60,13 @@ test('asked about the other one, it is told whether they ever met', async () => 
   const s = talker([line()], { kin: [{ name: 'TotoDev', called: 'Toto' }] }); s.log.append({ source: 'mind', kind: 'person_met', details: { name: 'TotoDev' } });
   await s.hear('do you know Toto?'); assert.match(s.calls[0].messages[1].content, /Of Toto, who lives in this world too: you have seen them on 1 day\(s\), last on day 3, and you have never spoken/);
 });
+test('it does not announce what it has not decided, and a promise to sleep is kept by sleeping', async () => {
+  const s = talker([line({ reply: 'Deal! Heading straight to the black bed.' }), line({ intends: 'go to bed', reply: 'Soon.' }), line({ reply: '', request: { what: 'go to sleep', size: 'small' } })]);
+  await s.hear('okay, lets sleep it off!'); assert.equal(s.said.length, 0); assert.equal(s.asked[0].what, 'go to sleep');
+  s.log.append({ source: 'mind', kind: 'promise_made', details: { by: 'self', to: 'Ann', what: 'sleep', shows: { kind: 'did', skill: 'sleep' }, due: 99999 } });
+  const [p] = promises(s.log); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }), null);
+  s.log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill: 'sleep', args: {} } }); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }).state, 'kept');
+});
 test('counts are worked out by code', () => {
   const { log } = talker([]); for (const m of ['Testa was slain by Zombie', 'Testa was slain by Zombie', 'Testa drowned']) log.append({ source: 'body', kind: 'death', details: { message: m } });
   log.append({ source: 'body', kind: 'death', details: { carried: {} } }); assert.match(tallies(log), /died 3 time\(s\) in all \(2 x was slain by Zombie, 1 x drowned\)/);
@@ -83,7 +90,7 @@ test('the stop word is heard only when it is the whole line and meant for it', (
   assert.equal(c('ok go on'), 'go_on');
 });
 test('two characters do not talk for ever, and one leaves alone what is said to a person or to the other', async () => {
-  const s = talker([line()], { kin: [{ name: 'Toto', called: 'Toto' }] });
+  const s = talker([(log) => line({ reply: `Line ${'abcdefghij'[log.recent(50, 'said').length]}.` })], { kin: [{ name: 'Toto', called: 'Toto' }] });
   for (let i = 0; i < 9; i++) await s.hear(`and ${i}`, { from: 'Toto' });
   assert.equal(s.said.length, 4); await s.hear('Toto, hello'); assert.equal(s.said.length, 4);
 });
