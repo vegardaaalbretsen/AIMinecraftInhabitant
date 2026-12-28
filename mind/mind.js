@@ -23,7 +23,7 @@ import { Talker } from './talker.js';
 import { DECIDE_SCHEMA, decideMessages, command } from './talk.js';
 import { promises, outcome, openRequests, describePromise, promiseProblem } from './promises.js';
 import { workNear } from './why.js';
-import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, MAX_THEN, choiceMessages, planMessages, plannerMessages, parseAnswer, hour } from './prompts.js';
+import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, MAX_THEN, choiceMessages, planMessages, plannerMessages, parseAnswer, hour, toolWords } from './prompts.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
@@ -953,7 +953,7 @@ export class Mind {
       parts.length ? `What is done for it: ${parts.filter((x) => x.done).map((x) => x.what).join(' / ') || 'nothing yet'}. Still to do: ${parts.filter((x) => !x.done).slice(0, 4).map((x) => x.what).join(' / ') || 'nothing'}.` : null,
       s.goals.length > 1 ? `You also want, later: ${s.goals.filter((g) => g.id !== s.goal?.id).slice(-4).map((g) => g.goal).join(' / ')}` : null,
       w.x == null ? null : `You are at ${Math.round(w.x)} ${Math.round(w.y)} ${Math.round(w.z)}, in the ${String(p.biome ?? w.dimension).replace(/_/g, ' ')}. It is day ${w.mc_day}, ${hour(w.mc_time, p.is_day)}${p.raining ? ', raining' : ''}. ${p.roof ? 'There is something over your head.' : 'The sky is open above you.'}`,
-      `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}.`,
+      `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}. ${toolWords(p)}${Object.entries(p.wear ?? {}).filter(([k]) => /axe$|shovel$/.test(k)).map(([k, n]) => ` The ${k.replace(/_/g, ' ')} is good for ${n} more blocks.`).join('')}`,
       near ? `Near you: ${near}.` : null,
       s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
       places ? `Where you have put things that stay:\n${places}` : null,
