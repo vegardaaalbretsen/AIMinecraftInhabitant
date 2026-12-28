@@ -46,3 +46,11 @@ test('without a dream nothing is claimed about one', () => {
   const s = { name: 'Testa', sheet: 'x', tastes: [], perception: {}, needs: {}, recent: [], goals: '', deaths: [], trigger: 't' };
   assert.doesNotMatch(choiceMessages(s)[1].content, /dream/); assert.match(choiceMessages({ ...s, dream: 'the great thing' })[1].content, /The dream of Testa's life, chosen by Testa\nthe great thing/);
 });
+
+test('the bed it lies down in is its bed at once, and a visitor is not taken for somebody who lives here', async (t) => {
+  const log = new EventLog(':memory:', { lifeId: 't', where: () => ({ mc_day: 1 }) }); const body = new FakeBody({ skills: {} });
+  const mind = new Mind({ log, queue: { state: 'available', stats: () => ({}), call: () => new Promise(() => {}) }, body: body.link, character: { name: 'Testa', sheet: 'x' }, kin: [{ name: 'Ola', called: 'Ola' }], skills: [] }); t.after(() => mind.stop(50));
+  log.append({ source: 'body', kind: 'slept', details: {} }); mind.onBodyEvent('slept', { bed: { x: 1, y: 2, z: 3 } }, { mc_day: 1 }); mind.onBodyEvent('slept', { bed: { x: 1, y: 2, z: 4 } }, { mc_day: 2 });
+  assert.deepEqual(mind.state.home, { x: 1, y: 2, z: 3 }); assert.equal(log.recent(9, 'home_set').length, 1, 'the other half is the same bed');
+  assert.equal(mind.talker.called('Ola'), 'Ola'); assert.match(mind.talker.called('OlaNor'), /OlaNor \(a visitor, not the Ola who lives here\)/); assert.match(mind.talker.called('Testa99'), /not you/); assert.equal(mind.talker.called('Kari'), 'Kari');
+});

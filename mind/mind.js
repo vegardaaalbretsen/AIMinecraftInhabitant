@@ -171,6 +171,7 @@ export class Mind {
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
       if (where?.mc_day != null) this.lastSleptDay = where.mc_day;
+      if (details?.bed) this.#bedIs(details.bed, this.#lastId('slept')); // at once: a night that is broken off was slept in it all the same
     } else if (kind === 'container_seen') {
       const loss = this.possessions.container({ mc_day: where?.mc_day ?? null, ...details });
       if (loss) { this.#record('loss_noticed', loss, this.#lastId('container_seen')); this.wakeup?.(); }
@@ -981,8 +982,7 @@ export class Mind {
     // what it took down itself is not a loss
     if (result.ok && skill === 'take_down') this.possessions.frames.delete(`${args.x},${args.y},${args.z}`);
     if (result.ok && skill === 'sleep' && result.details?.bed) {
-      this.state.home = result.details.bed;
-      this.#record('home_set', { ...result.details.bed, why: 'it slept in this bed' }, resultId);
+      this.#bedIs(result.details.bed, resultId);
     }
     if (result.ok && skill === 'lead') this.#arrived(args, resultId);
     let after = before;
@@ -992,6 +992,13 @@ export class Mind {
     this.#save();
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
+  }
+
+  /** The bed it sleeps in is its bed. Either half of it may be named: the one it knows already is kept. */
+  #bedIs(bed, cause) {
+    const h = this.state.home; if (h && !this.#homeState()?.gone && Math.abs(h.x - bed.x) + Math.abs(h.y - bed.y) + Math.abs(h.z - bed.z) <= 1) return;
+    this.state.home = { x: bed.x, y: bed.y, z: bed.z }; this.homeLookedAt = 0;
+    this.#record('home_set', { ...this.state.home, why: 'it slept in this bed' }, cause);
   }
 
   /** It has cleared the ground for a building: what of that was its own work is a loss, and is felt as one. */

@@ -30,7 +30,12 @@ export class Talker {
 
   isKin(name) { return this.kin.some((k) => k.name === name); }
   /** What somebody is called: a body may join the game under a longer name. */
-  called(name) { return this.kin.find((k) => k.name === name)?.called ?? name; }
+  called(name) {
+    const kin = this.kin.find((k) => k.name === name); if (kin) return kin.called;
+    // a visitor may join under a name that begins like that of somebody who lives here
+    const like = [this.character.name, ...this.kin.map((k) => k.called)].find((n) => n && name?.toLowerCase().startsWith(n.toLowerCase()));
+    return like ? `${name} (a visitor, not ${like === this.character.name ? 'you' : `the ${like} who lives here`})` : name;
+  }
   #kinLines(name) { return this.log.recent(40, 'said').filter((e) => e.details.to_whom === name && Date.now() - Date.parse(e.real_time) < KIN_MS).length; }
 
   /** Somebody spoke. @param {{from:string, text:string, private:boolean, looking_at?:object}} h @param {number} id its event */
