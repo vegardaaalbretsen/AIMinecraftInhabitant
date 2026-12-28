@@ -7,7 +7,7 @@ const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'and
 
 export const BUILD_SKILLS = {
   build: {
-    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. It needs only enough for the next part of the work: it places what it carries, stops when a material runs out, and run again it carries on where it stopped.',
+    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration, contents) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. It needs only enough for the next part of the work: it places what it carries, stops when a material runs out, and run again it carries on where it stopped.',
     args: { design: 'object', x: 'number', y: 'number', z: 'number', facing: 'string' },
     timeout_s: 900, retry_when: ['inventory'],
     needs: (bot, a) => {

@@ -178,3 +178,8 @@ test('told to stop, the body stops at once and stands still until it is told to 
   const n = () => s.body.requests.filter((r) => r.name === 'do_skill').length; const before = n(); await new Promise((r) => setTimeout(r, 80)); assert.equal(n(), before);
   s.event('heard', { from: 'Ann', text: 'go on', private: false, distance: 5 }); await until(() => n() > before); await s.m.stop();
 });
+
+test('speaking of sleep as part of a goal is no announcement; going to bed now is', () => {
+  for (const l of ['Finish the hut walls and roof, get the bed inside, and sleep safe. After that, a food chest so I stop running on fumes!', 'Right now it is getting that bed safely inside the hut. After that, I want a chest full of food.', 'I will get to the bed soon.', 'One day I will sleep under a roof of my own.']) assert.equal(oversteps(l, null, { doing: 'wait' }), null, l);
+  for (const l of ['I am heading to bed.', 'Going to sleep now!', 'Off to my black bed.', "I'll sleep right here."]) assert.match(oversteps(l, null, { doing: 'quarry' }) ?? '', /not going to bed/, l);
+});

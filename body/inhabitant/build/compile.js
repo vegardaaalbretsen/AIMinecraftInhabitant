@@ -18,7 +18,7 @@ import { checkDesign, tidyDesign } from './design.js';
 
 export const DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 const nameOf = (dx, dz) => Object.entries(DIRS).find(([, v]) => v[0] === dx && v[1] === dz)?.[0];
-const PHASE = { foundation: 1, floor: 2, walls: 3, openings: 4, roof: 5, decoration: 6 };
+const PHASE = { foundation: 1, floor: 2, walls: 3, openings: 4, roof: 5, decoration: 6, contents: 7 };
 const LOCAL = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
 const k2 = (x, z) => `${x},${z}`;
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -85,11 +85,13 @@ export function compile(given, at, info = null) {
 
   if (design.kind === 'building') building(design, fr, put, air, out);
   else if (design.kind === 'bridge') bridge(design, fr, put);
-  else if (design.kind === 'room_underground') underground(design, fr, put, air);
+  else if (design.kind === 'room_underground') underground(design, fr, put, air, out);
   else lineOrGarden(design, fr, out);
   if (out.questions.length) return { blocks: [], air: [], foundation: [], columns: [], questions: out.questions };
 
-  out.air = out.air.filter((a) => !taken.has(a._l)).map(({ _l, ...a }) => a);
+  // the head end of a bed comes with the bed: its spot has to be empty before
+  const comes = (l) => { const b = out.blocks[taken.get(l)]; return b?.auto && b.group === 'contents'; };
+  out.air = out.air.filter((a) => !taken.has(a._l) || comes(a._l)).map(({ _l, ...a }) => a);
   out.blocks.sort((a, b) => a.phase - b.phase || a.y - b.y || a.z - b.z || a.x - b.x);
   const materials = {};
   const count = (b, n = 1) => { materials[b] = (materials[b] ?? 0) + n; };
@@ -256,6 +258,8 @@ function building(d, fr, put, air, out) {
       if (nextToCorner && !doors.some((dr) => Math.abs(dr.x - cx) + Math.abs(dr.z - cz) <= 1 && dr.fy === fy)) put(cx, fy + 1, cz, x.block, 'in a corner inside', 'decoration');
     }
   }
+  furnish(d, fr, put, out, { room: new Set([...cells].filter((k) => !perimeter.has(k))), levels, W, D, inner: 1,
+    keep: new Map(doors.map((dr) => { const [ox, oz] = LOCAL[dr.wall]; return [`${dr.x - ox},${dr.fy + 1},${dr.z - oz}`, 'the way in at the door']; })) });
   // the site is levelled: two blocks round it are cleared as high as the building, so a slope does not bury a wall,
   // and it can walk round it and in at the door
   const top = Math.max(wallTop + 2, ...[...cells].map(() => 0)) + (r.shape === 'flat' || r.shape === 'none' ? 0 : Math.ceil(Math.max(W, D) / 2) + 1);
@@ -297,7 +301,25 @@ function bridge(d, fr, put) {
   }
 }
 
-function underground(d, fr, put, air) {
+/** What stands in the rooms. A spot that cannot be is asked about, with where it could be. `keep`: spots that stay free, and why. */
+function furnish(d, fr, put, out, { room, levels, W, D, inner, keep }) {
+  out.space = { floor: room.size * levels.length, taken: 0 }; out.unfurnished = d.contents == null;
+  const used = new Map(); const spots = `${inner} to ${W - 1 - inner} across and ${inner} to ${D - 1 - inner} back`;
+  const at = (x, fy, z) => `${x},${fy + 1},${z}`; const ladder = new Set(out.blocks.filter((b) => b.block === 'ladder').map((b) => `${b.x},${b.y},${b.z}`));
+  const why = (x, fy, z) => { const w = fr.world(x, fy + 1, z); return !room.has(k2(x, z)) ? 'is not inside the room' : used.has(at(x, fy, z)) ? `is taken by the ${used.get(at(x, fy, z))}` : ladder.has(`${w.x},${w.y},${w.z}`) ? 'is where the ladder goes up' : keep.get(at(x, fy, z)) ? `is ${keep.get(at(x, fy, z))}` : null; };
+  for (const c of d.contents ?? []) {
+    const [x, z] = c.at; const fy = levels[(c.floor ?? 1) - 1]; const bad = why(x, fy, z);
+    if (bad) { out.questions.push(`The ${c.block} at [${x}, ${z}] ${bad}; the room is ${spots}. Where should it stand?`); continue; }
+    if (!/_bed$/.test(c.block)) { used.set(at(x, fy, z), c.block); put(x, fy + 1, z, c.block, `the ${c.block} in the room`, 'contents'); continue; }
+    const head = (c.head ? [c.head] : ['back', 'left', 'right', 'front']).find((h) => !why(x + LOCAL[h][0], fy, z + LOCAL[h][1]));
+    if (!head) { out.questions.push(`The ${c.block} at [${x}, ${z}] is two blocks long, and there is no room for its head${c.head ? ` towards the ${c.head}` : ''}. Where should it stand, and which way (head)?`); continue; }
+    const [hx, hz] = LOCAL[head]; const facing = fr.dir(hx, hz); used.set(at(x, fy, z), c.block); used.set(at(x + hx, fy, z + hz), c.block);
+    put(x, fy + 1, z, c.block, `the ${c.block} in the room`, 'contents', { facing, part: 'foot' }); put(x + hx, fy + 1, z + hz, c.block, `the head of the ${c.block}`, 'contents', { facing, part: 'head' }, true);
+  }
+  out.space.taken = used.size;
+}
+
+function underground(d, fr, put, air, out) {
   const W = d.footprint.width; const D = d.footprint.depth; const m = d.materials;
   const yf = -d.depth;
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
@@ -316,6 +338,8 @@ function underground(d, fr, put, air) {
     for (let h = 1; h <= 3; h++) air(cx, y + h, lz, 'headroom over the stairs');
   }
   for (let h = 1; h <= 2; h++) air(cx, yf + h, -1, 'the doorway of the room underground');
+  const room = new Set(); for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) room.add(k2(x, z));
+  furnish(d, fr, put, out, { room, levels: [yf], W, D, inner: 0, keep: new Map([[`${cx},${yf + 1},0`, 'the way in from the stairs']]) });
 }
 
 /** Cells on the line between two points, both included. */

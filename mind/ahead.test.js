@@ -42,7 +42,8 @@ test('nothing thought out beforehand is done after danger, after an unforeseen e
   const cut = live(t, { planner, ahead: never, skills: { eat: () => ({ ok: false, reason: 'stopped' }), rest: () => new Promise(() => {}), hunt: ok } });
   const dark = live(t, { is_day: false, planner: (n) => act(n === 1 ? 'wait' : 'rest'), ahead: never, skills: { wait: slow, rest: () => new Promise(() => {}), hunt: ok } });
   for (const l of [danger, cut, dark]) { await until(() => l.chosen().length >= 2); assert.equal(l.chosen()[1].skill, 'rest'); }
-  assert.equal(dark.calls.filter((c) => c.half === 'ahead').length, 1, 'only for the action after the wait');
+  const thought = () => dark.calls.filter((c) => c.half === 'ahead'); await until(() => thought().length); await sleep(30); // it begins a moment after the action is chosen
+  assert.equal(thought().length, 1, 'only for the action after the wait'); assert.match(thought()[0].user, /Running now\nrest/);
 });
 test('a bad answer while thinking ahead costs nothing: it is asked again when the action has ended', async (t) => {
   const { chosen } = live(t, { planner: (n) => act(n === 1 ? 'eat' : 'rest'), ahead: () => act(null, { impossible: 'no way' }), skills: { eat: slow, rest: slow } });

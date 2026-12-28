@@ -201,3 +201,22 @@ Measured since 11:00 UTC: a move that was thought out before began 0.4 s after t
 | Each choice names one action for when it does not work out (`if_not`), or null | About 100 choices were refused, for 30 different small reasons. No rule catches those, but it can foresee them |
 | All of that is dropped at danger, hurt, a reflex, a stop word, a death, a new project, a promise that is due, nightfall or daybreak, an end nobody could foresee, and after a wait in the dark | It was thought out for a moment that has passed |
 | The Planner thinks with low effort | Six recorded situations: median 6.3 s against 11.4 s, with the same or an equally sensible choice. Six is few |
+
+Measured in the game over eight minutes after it went live: standing still fell from 68 % to 16 % (Toto) and from 46 % to 21 % (Halvor). Choices took about 4 s, against 13 to 19 s just before. Eight minutes is short.
+
+### Buildings that are used (28 December 2026)
+
+The human saw small houses without a bed in them, and Toto tearing down half of a finished one. The logs say why: the design had no words for what stands inside, so a building counted as built while it was an empty shell. Of the three huts they had finished above ground, none was ever slept in. Toto then drew his finished hut again with the front the other way round, and was told only that "94 blocks stand in its way", never that they were his own.
+
+| Decision | Why |
+| --- | --- |
+| A design can say what stands inside and where. `build` puts it in, and the survey tells what is missing. A new design that does not say it is asked about once more | A bed inside was not something a design could express |
+| They are told what they have built so far and what came of it: when it was finished, how often they slept in it | Building was never compared with using |
+| When a design would tear down something they built themselves, that is said, with which building and how many blocks | A fact, not a rule: they may still do it |
+| A bed, chest or furnace they take down is picked up; if that fails, they are told it lies on the ground | Toto broke his bed, walked off and could not place it again |
+| Speaking of sleep as part of a goal or of later is no announcement of going to bed | Toto was asked twice for his long-term goal, answered, and the check on the Talker silenced him |
+| The Talker is told the road the Strategist sees | It knew only the present goal and the next ones |
+
+The human asked whether the mind needs an orchestrator above the parts. Proposed: no extra model. `mind/mind.js` already does that work: it holds the one shared state, wakes each part and hands it what it needs. A model on top would add a call to every step and a second owner to every decision. What failed here was that one part was not handed something another part knew.
+
+Have their goals become larger? Not yet. Since the Strategist began, the only new goal was a meal; the roads are larger (40 to 45 days), the goals are not. The Director is now told that when what it wants most is a piece of something larger, the larger thing can be the goal.

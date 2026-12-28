@@ -92,6 +92,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/fight-test.js [x] [z] [times]` | Fights a skeleton and a zombie, breaking off late and early, in `dev` (about 30 s a round) |
 | `node tools/bed-test.js [x] [z]` | Sleeps, puts everything away and fights back, in `dev`, at night (about 30 s) |
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |
+| `node tools/furnish-test.js [x] [z]` | Builds a room with its bed, chest and furnace in it, the bed standing outside at first, in `dev` (about 3 min) |
 | `node tools/tree-test.js [x] [z] [log] [trees]` | Fells trees in `dev` and counts what is left standing (about 30 s a tree) |
 | `node tools/night-work-test.js [x] [z]` | Crafts, cooks and quarries while closed in, in `dev` (about 3 min) |
 | `node tools/talk-test.js <life> --file <lines>` | Talks with a character on a copy of its life: one conversation a line, `+` goes on with the last (makes model calls) |

@@ -9,6 +9,7 @@ import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { blows, describeBlows } from './blows.js';
+import { buildings, describeBuildings, tornDown } from './buildings.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -326,6 +327,7 @@ export class Mind {
             else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(base?.design)) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
           }
+          if (!problem && site && survey?.unfurnished && JSON.stringify(site) !== JSON.stringify(base?.design)) problem = 'the design leaves open: What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?';
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
           const met = problem ? [] : a.plan.map((x) => evaluateFinish(cleanFinish(x.finish), here, now).done);
           // a test that holds before the work begins shows nothing; asked twice, its answer stands, so it is never left without a plan
@@ -338,7 +340,7 @@ export class Mind {
             settled = { ...a, site, survey };
             if (site && measured !== JSON.stringify(site)) {
               measured = JSON.stringify(site);
-              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings())}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the same design and the plan for it; otherwise change the design, the place or the plan.`;
+              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings(), tornDown(this.log, buildings(this.log), survey?.gone))}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the same design and the plan for it; otherwise change the design, the place or the plan.`;
             }
           }
         }
@@ -510,9 +512,9 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log) };
-    const { places, lost, woke, sat } = this.own;
-    return { night_rule: this.nightRule, sat, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log), built: describeBuildings(buildings(this.log)) };
+    const { places, lost, woke, sat, built } = this.own;
+    return { night_rule: this.nightRule, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
   }
 
@@ -629,7 +631,7 @@ export class Mind {
     return {
       meanwhile: describeMeanwhile(this.state.plan?.meanwhile, p, known),
       plan: describePlan(this.state.plan, this.state.project?.state === 'open' && this.state.project.plan_id === this.state.plan?.id ? this.state.project.part : -1, p, known),
-      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings())}` : null,
+      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings(), this.survey?.gone?.length ? tornDown(this.log, buildings(this.log), this.survey.gone) : null)}` : null,
       stores: describeStores([...this.possessions.chests.values()], p.where),
     };
   }
@@ -1073,6 +1075,7 @@ export class Mind {
       s.goal ? `What you are after: ${s.goal.goal} Why: ${s.goal.reason}` : 'You do not know yet what you are after.',
       parts.length ? `What is done for it: ${parts.filter((x) => x.done).map((x) => x.what).join(' / ') || 'nothing yet'}. Still to do: ${parts.filter((x) => !x.done).slice(0, 4).map((x) => x.what).join(' / ') || 'nothing'}.` : null,
       s.goals.length > 1 ? `You also want, later: ${s.goals.filter((g) => g.id !== s.goal?.id).slice(-4).map((g) => g.goal).join(' / ')}` : null,
+      s.strategy?.road?.length ? `Your long-term goals, the road you see ahead of you for the coming weeks, as you have thought it out yourself: ${s.strategy.road.map((r) => `${r.done ? '(done) ' : ''}${r.what}`).join(' / ')}. You are at this stage of it: ${(s.strategy.road.find((r) => !r.done) ?? s.strategy.road.at(-1)).what}${s.strategy.in_reach ? ` Something larger still that it could lead to, if you want it: ${s.strategy.in_reach}` : ''}` : null,
       w.x == null ? null : `You are at ${Math.round(w.x)} ${Math.round(w.y)} ${Math.round(w.z)}, in the ${String(p.biome ?? w.dimension).replace(/_/g, ' ')}. It is day ${w.mc_day}, ${hour(w.mc_time, p.is_day)}${p.raining ? ', raining' : ''}. ${p.roof ? 'There is something over your head.' : 'The sky is open above you.'}`,
       `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}. ${toolWords(p)}${Object.entries(p.wear ?? {}).filter(([k]) => /axe$|shovel$/.test(k)).map(([k, n]) => ` The ${k.replace(/_/g, ' ')} is good for ${n} more blocks.`).join('')}`,
       near ? `Near you: ${near}.` : null,

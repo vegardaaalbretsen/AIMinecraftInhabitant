@@ -83,3 +83,32 @@ test('a survey says which ground the design covers, whichever way it faces', () 
   assert.deepEqual(lies('east'), [[-4, 0], [-4, 0]]); assert.deepEqual(lies('west'), [[0, 4], [0, 4]]);
   assert.equal(survey(world(), site).rooms, true);
 });
+
+test('what stands in a building is part of it: it is not built while its bed stands somewhere else', () => {
+  const with_ = (contents) => ({ ...site, design: { ...design, contents } }); const furnished = with_([{ block: 'black_bed', at: [1, 2] }, { block: 'chest', at: [3, 3] }]);
+  const plan = planFor(world(), furnished); assert.deepEqual(plan.questions, []); assert.deepEqual(plan.space, { floor: 9, taken: 3 });
+  const bed = plan.blocks.filter((b) => b.block === 'black_bed').sort((a, b) => b.z - a.z); assert.deepEqual(bed.map((b) => [b.x, b.y, b.z, b.props.part, b.props.facing, !!b.auto]), [[1, 65, -2, 'foot', 'north', false], [1, 65, -3, 'head', 'north', true]]);
+  const put = Object.fromEntries(plan.blocks.filter((b) => b.group !== 'contents').map((b) => [`${b.x},${b.y},${b.z}`, { name: b.block, props: b.props }]));
+  const shell = survey(world(put), furnished); assert.equal(shell.built, false); assert.deepEqual(shell.needs, {}, 'the materials are what the walls take; the bed may still be slept in elsewhere');
+  assert.deepEqual(shell.contents.map((c) => [c.block, c.stands]).sort(), [['black_bed', false], ['chest', false]]); assert.ok(['black_bed', 'chest'].includes(nextItem(world(put), plan)));
+  const full = Object.fromEntries(plan.blocks.map((b) => [`${b.x},${b.y},${b.z}`, { name: b.block, props: b.props }])); assert.equal(survey(world(full), furnished).built, true);
+  assert.equal(survey(world({ ...put, '1,65,-3': 'dirt' }), furnished).clear, 1, 'what lies where the head of the bed comes is in the way');
+  assert.equal(survey(world(put), site).unfurnished, true); assert.equal(survey(world(put), site).built, true, 'a design from before is as it was'); assert.equal(survey(world(put), with_([])).unfurnished, false);
+});
+test('a thing that cannot stand where the design says is asked about, with where it could be', () => {
+  const ask = (...contents) => survey(world(), { ...site, design: { ...design, contents } }).questions;
+  assert.match(ask({ block: 'chest', at: [0, 2] })[0], /not inside the room; the room is 1 to 3 across and 1 to 3 back/); assert.match(ask({ block: 'chest', at: [2, 1] })[0], /the way in at the door/);
+  assert.match(ask({ block: 'chest', at: [1, 1] }, { block: 'furnace', at: [1, 1] })[0], /taken by the chest/); assert.match(ask({ block: 'red_bed', at: [1, 3], head: 'back' })[0], /no room for its head towards the back/);
+  assert.match(ask({ block: 'chest' })[0], /where does it stand/); assert.match(ask({ block: 'chest', at: [1, 1], floor: 2 })[0], /on which floor/);
+});
+test('a room underground is furnished too', () => {
+  const s = planFor(world(), { ...site, design: { kind: 'room_underground', footprint: { shape: 'rect', width: 4, depth: 5 }, height: 3, depth: 5, materials: { stairs: 'oak_stairs' }, contents: [{ block: 'red_bed', at: [0, 3] }] } });
+  assert.deepEqual(s.questions, []); assert.equal(s.blocks.find((b) => b.block === 'red_bed').y, 60); assert.deepEqual(s.space, { floor: 20, taken: 2 });
+});
+
+test('what comes with another block is put down by that other one: a head by its foot, an upper half by its lower', async () => {
+  const { comesWith } = await import('./place.js');
+  const foot = { block: 'red_bed', x: 5, y: 65, z: 5, props: { facing: 'west', part: 'foot' } }; const head = { block: 'red_bed', x: 4, y: 65, z: 5, props: { facing: 'west', part: 'head' }, auto: true };
+  const low = { block: 'oak_door', x: 1, y: 65, z: 1, props: {} }; const up = { block: 'oak_door', x: 1, y: 66, z: 1, props: {}, auto: true };
+  const all = [low, up, foot, head]; assert.equal(comesWith(all, head), foot); assert.equal(comesWith(all, up), low);
+});

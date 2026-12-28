@@ -10,7 +10,7 @@ import * as skills from '../../src/agent/library/skills.js';
 import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
 import { blockInfo } from './info.js';
-import { placeOriented, matches, isEmpty, itemFor, REACH } from './place.js';
+import { placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
@@ -37,10 +37,10 @@ function groundAt(bot, x, z, nearY, skip = null) {
 }
 
 /** Every block the design will need here, counted on the site: the foundation and the ground-following work too. */
-export function materialsNeeded(bot, plan) {
+export function materialsNeeded(bot, plan, contents = true) {
   const need = {};
   const add = (b, n = 1) => { const it = itemFor(b); need[it] = (need[it] ?? 0) + n; };
-  for (const b of plan.blocks) if (!b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) add(b.block);
+  for (const b of plan.blocks) if (!b.auto && (contents || b.group !== 'contents') && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) add(b.block);
   for (const f of plan.foundation) {
     let n = 0;
     for (let y = f.top; y > f.top - 8; y--) { const b = bot.blockAt(new Vec3(f.x, y, f.z)); if (!b || !isEmpty(b)) break; n++; }
@@ -61,7 +61,7 @@ export function missingMaterials(bot, plan) {
 }
 
 /** What the rest does not rest on: a gap for a door can stay open while the roof goes on. */
-const CAN_WAIT = new Set(['openings', 'decoration']);
+const CAN_WAIT = new Set(['openings', 'decoration', 'contents']);
 
 /** The item it needs for the next block of the work, in the order `build` goes: foundation, then the design. Null when nothing is left to place. */
 export function nextItem(bot, plan) {
@@ -93,15 +93,16 @@ export function survey(bot, a) {
   const spots = [...plan.blocks, ...plan.columns.map((c) => ({ x: c.x, y: c.near_y, z: c.z }))];
   if (spots.some((s) => !bot.blockAt(new Vec3(s.x, s.y, s.z)))) return { questions: [], loaded: false };
   const at = (s) => bot.blockAt(new Vec3(s.x, s.y, s.z));
+  const gone = []; // what is taken away for it, block by block
   const parts = {}; let right = 0; let total = 0; let clear = 0;
   for (const b of plan.blocks) {
     if (b.auto) continue;
     const p = (parts[b.group ?? 'other'] ??= { done: 0, of: 0 }); const ok = matches(at(b), b);
-    p.of++; total++; if (ok) { p.done++; right++; } else if (!isEmpty(at(b))) clear++;
+    p.of++; total++; if (ok) { p.done++; right++; } else if (!isEmpty(at(b))) { clear++; gone.push([b.x, b.y, b.z]); }
   }
   const cp = columnPlan(bot, plan.columns);
   for (const c of plan.columns) { const p = (parts[c.part ?? 'other'] ??= { done: 0, of: 0 }); p.of++; total++; if (columnDone(bot, c, cp)) { p.done++; right++; } }
-  for (const s of plan.air) if (!roomy(at(s))) clear++;
+  for (const s of plan.air) if (!roomy(at(s))) { clear++; gone.push([s.x, s.y, s.z]); }
   // its own things on the site: those in the rooms stay, those where a wall or the floor comes would be broken
   const named = (s) => ({ block: at(s).name, x: s.x, y: s.y, z: s.z }); const thing = (s) => FURNITURE.test(at(s)?.name ?? '');
   const inside = plan.air.filter((s) => s.part?.startsWith('inside') || s.part === 'the room underground').filter(thing).map(named);
@@ -117,9 +118,9 @@ export function survey(bot, a) {
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
   // where it lies: the corner and the front alone were read the wrong way round, and a bed was left outside its room
-  const body = plan.blocks.filter((b) => !['roof', 'decoration'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
+  const body = plan.blocks.filter((b) => !['roof', 'decoration', 'contents'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
   const rooms = plan.air.some((s) => s.part?.startsWith('inside') || s.part === 'the room underground');
-  return { questions: [], loaded: true, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  return { questions: [], loaded: true, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 
@@ -292,7 +293,7 @@ export async function build(bot, a) {
       for (const s of inWay) { if (stop()) return stats; await clear(bot, new Vec3(s.x, s.y, s.z), protect, scaffold); }
       for (const b of wrong) {
         if (stop()) return stats;
-        if (b.auto) { const lower = plan.blocks.find((x) => x.block === b.block && !x.auto && x.x === b.x && x.z === b.z && x.y === b.y - 1); if (lower) { await clear(bot, new Vec3(lower.x, lower.y, lower.z), protect, scaffold); if (await placeOne(lower, `${lower.part} (repaired)`)) stats.repaired++; } continue; }
+        if (b.auto) { const lower = comesWith(plan.blocks, b); if (matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) continue; if (lower) { await clear(bot, new Vec3(lower.x, lower.y, lower.z), protect, scaffold); if (await placeOne(lower, `${lower.part} (repaired)`)) stats.repaired++; } continue; }
         if (await placeOne(b, `${b.part} (repaired)`)) stats.repaired++;
       }
       // scaffolding comes down from the top
