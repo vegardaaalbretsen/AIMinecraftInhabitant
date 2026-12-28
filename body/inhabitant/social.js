@@ -45,6 +45,9 @@ export function installSocial(bot, emit) {
   bot.inhabitant = { ...(bot.inhabitant ?? {}), collectedBy: (name, since) => collected.filter((c) => c.by === name && c.at >= since) };
 }
 
+/** Who can be seen, for a refusal: whoever is out of sight can still be asked over the chat where they are. */
+function whoIsIn(bot) { const l = Object.keys(bot.players ?? {}).filter((n) => n !== bot.username && seenPlayer(bot, n)); return ` (${l.length ? `in sight ${l.length > 1 ? 'are' : 'is'} ${l.join(', ')}` : 'nobody is in sight'}; it can ask over the chat where they are, and go there)`; }
+
 /** A player it can see, by name, or null. */
 export function seenPlayer(bot, name) {
   const pe = bot.players[name]?.entity;
@@ -83,7 +86,7 @@ export const SOCIAL = {
     needs: (bot, a) => {
       const miss = [];
       if (!has(bot, a.item, a.count ?? 1)) miss.push(`${a.count ?? 1} ${a.item} in its inventory`);
-      if (!seenPlayer(bot, a.player)) miss.push(`${a.player} in sight`);
+      if (!seenPlayer(bot, a.player)) miss.push(`${a.player} in sight${whoIsIn(bot)}`);
       return miss;
     },
     run: async (bot, a) => { a._t0 = Date.now(); await skills.giveToPlayer(bot, a.item, a.player, a.count ?? 1); await wait(800); },
@@ -97,7 +100,7 @@ export const SOCIAL = {
     description: 'Walk along with a player it can see, wherever they go, for a number of seconds (at most 300). Also the way to come to somebody: a few seconds are enough for that.',
     args: { player: 'string', seconds: 'number' },
     timeout_s: 320, retry_when: ['creatures'],
-    needs: (bot, a) => (seenPlayer(bot, a.player) ? [] : [`${a.player} in sight`]),
+    needs: (bot, a) => (seenPlayer(bot, a.player) ? [] : [`${a.player} in sight${whoIsIn(bot)}`]),
     run: async (bot, a) => {
       const them = () => bot.players[a.player]?.entity ?? null; const t0 = Date.now();
       // it takes as long as it takes to reach them; from then on the time counts
@@ -112,7 +115,7 @@ export const SOCIAL = {
     description: 'Lead a player it can see to x y z: walk ahead, stop and look back when they fall behind, give up if they wander off.',
     args: { player: 'string', x: 'number', y: 'number', z: 'number' },
     timeout_s: 600, retry_when: ['creatures'],
-    needs: (bot, a) => (seenPlayer(bot, a.player) ? [] : [`${a.player} in sight`]),
+    needs: (bot, a) => (seenPlayer(bot, a.player) ? [] : [`${a.player} in sight${whoIsIn(bot)}`]),
     run: async (bot, a) => {
       const goal = new Vec3(a.x, a.y, a.z);
       const them = () => bot.players[a.player]?.entity ?? null;

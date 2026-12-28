@@ -5,6 +5,8 @@
 // Whether a thing is "its own" is not decided here: every chest it has opened, every frame it has seen holding
 // something and every named animal it has seen is remembered. The Director decides what a loss means.
 
+import { tally } from './finish.js';
+
 const NEAR = 6;            // blocks: close enough to see whether a frame or an animal is still there
 const ANIMAL_GONE_MS = 60_000; // an animal not in sight from its spot for this long is missing, not just behind it
 
@@ -66,7 +68,7 @@ export class Possessions {
   /** How many of an item lie in the chests it has filled itself, as it last saw them. */
   stored(item) {
     let n = 0;
-    for (const c of this.chests.values()) if (c.mine) n += c.contents?.[item] ?? 0;
+    for (const c of this.chests.values()) if (c.mine) n += tally(c.contents, item);
     return n;
   }
 

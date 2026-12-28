@@ -16,6 +16,7 @@ import { perceive } from './perceive.js';
 import Vec3 from 'vec3';
 
 import { placeBed } from './bed.js';
+import { GROWING } from './growing.js';
 import { NEEDS_ROOM, bedWays, overBed, roomWords } from './spots.js';
 import { inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
@@ -138,9 +139,11 @@ export const SKILLS = {
       return has(bot, 'crafting_table') || near(bot, 'crafting_table', 16) ? [] : ['a crafting_table, carried or nearby'];
     },
     run: async (bot, a) => {
-      wornBefore.set(a, worn(bot));
+      wornBefore.set(a, worn(bot)); const had = inv(bot)[a.item] ?? 0;
       const work = () => skills.craftRecipe(bot, a.item, batches(a.count, bot.recipesFor(mc.getItemId(a.item), null, 1, true)[0]?.result?.count));
       await (bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work));
+      // what comes off the table is in the pockets a moment later; looked for at once, a bed that was made counted as none
+      if (!ARMOUR.test(a.item)) for (let i = 0; i < 25 && (inv(bot)[a.item] ?? 0) <= had; i++) await new Promise((r) => setTimeout(r, 100));
       // on its way from the table to the body it is in neither place for a moment
       if (ARMOUR.test(a.item)) for (let i = 0; i < 20 && !(worn(bot).includes(a.item) && !wornBefore.get(a).includes(a.item)) && !(i > 8 && inv(bot)[a.item]); i++) await new Promise((r) => setTimeout(r, 100));
     },
@@ -203,7 +206,7 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a._ate] ?? 0) < (before[a._ate] ?? 0),
   },
   sleep: {
-    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm, and only in a bed with the block above it free.',
+    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm, with no hostile creature within 8 blocks, and only in a bed with the block above it free. One that can walk up to a sleeper wakes it with a blow. Afterwards it wakes there when it dies.',
     args: {},
     timeout_s: 720, retry_when: ['sight', 'time'],
     needs: (bot) => {
@@ -325,7 +328,7 @@ export const SKILLS = {
     done: () => true,
   },
   ...EXPRESSIVE,
-  ...ANIMALS,
+  ...ANIMALS, ...GROWING,
   ...SOCIAL,
   ...CONTAINER_SKILLS,
   ...BUILD_SKILLS,

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
-import { cleanFinish, evaluateFinish, bareName } from './finish.js';
+import { tally, cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { blows, describeBlows } from './blows.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
@@ -18,7 +18,7 @@ import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
-import { groundWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
+import { groundWords, roomWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
@@ -209,7 +209,7 @@ export class Mind {
     if (t != null && t < MORNING && this.nightTold !== day && t >= EVENING) {
       this.nightTold = day;
       if (this.nightRule && t < DARK + 2400) for (const k of this.#kinHere()) this.#writeTo(k, this.#hasBed() ? `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`
-        : `Evening comes. You have no bed, so you cannot sleep tonight, and will spend the night some other way. Whether ${k.called} has one you know only if you saw it or were told. You may say a line to ${k.called} in the chat about whatever is on your mind, or leave reply empty.`);
+        : `Evening comes. You may say a line to ${k.called} in the chat about whatever is on your mind, or leave reply empty.`);
       if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
@@ -317,7 +317,7 @@ export class Mind {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, ...this.#craft(), goal, ...words }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
-    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let groundOnce = false; let meanwhileMet = false;
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let groundOnce = false; let roomOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
@@ -347,6 +347,7 @@ export class Mind {
           // asked once: whoever wants to live up in the air says so again
           if (!problem && !liftOnce && liftWords(survey)) { liftOnce = true; problem = `${liftWords(survey)} Choose the height again, or keep it if that is how it is meant`; }
           if (!problem && !groundOnce && site && !a.keep_design && groundWords(survey)) { groundOnce = true; problem = `${groundWords(survey, (t) => putItself(this.log, t))} Choose the place again (the drawing is kept with the same wish, only x, y and z change), or keep it, if that is how it is meant, with what stands there moved first in the plan`; }
+          if (!problem && !roomOnce && site && !a.keep_design && roomWords(survey)) { roomOnce = true; problem = roomWords(survey, this.character.name); }
           if (!problem && site && survey?.unfurnished && JSON.stringify(site) !== JSON.stringify(base?.design)) problem = 'the design leaves open: What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?';
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
           const met = problem ? [] : a.plan.map((x) => evaluateFinish(cleanFinish(x.finish), here, now).done);
@@ -578,7 +579,7 @@ export class Mind {
   #standing(p, fresh = false) {
     if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log), known: describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin), built: describeBuildings(buildings(this.log)) };
     const { places, lost, woke, sat, built, known } = this.own;
-    return { night_rule: this.nightRule, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
+    return { night_rule: p.is_day === false || (p.where?.mc_time ?? 0) >= 11000 ? this.nightRule : null, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
   }
 
@@ -742,7 +743,7 @@ export class Mind {
   /** What the finish tests may look at besides what is in sight: its chests as it last saw them, and its design. */
   #known(survey = this.survey, slept = this.sleptSinceProject) {
     const carried = this.state.perception?.inventory ?? {};
-    return { sleptSinceStart: slept, survey, home: this.#homeState(), owned: (item) => ({ carried: carried[item] ?? 0, stored: this.possessions.stored(item) }) };
+    return { sleptSinceStart: slept, survey, home: this.#homeState(), owned: (item) => ({ carried: tally(carried, item), stored: this.possessions.stored(item) }) };
   }
 
   /** The plan, its design and its stores as the Director and the Planner read them. */
@@ -1238,7 +1239,7 @@ export class Mind {
       `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}. ${toolWords(p)}${Object.entries(p.wear ?? {}).filter(([k]) => /axe$|shovel$/.test(k)).map(([k, n]) => ` The ${k.replace(/_/g, ' ')} is good for ${n} more blocks.`).join('')}`,
       p.online ? `In this world at this moment, besides you: ${p.online.map((n) => this.talker.called(n)).join(', ') || 'nobody'}. Whoever is not named here is not in it now, and hears nothing you say.` : null,
       near ? `Near you: ${near}.` : null,
-      s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : this.#hasBed() ? 'You carry a bed and have not slept in it yet.' : 'You have no bed. You cannot sleep until you have one.',
+      s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : this.#hasBed() ? 'You carry a bed and have not slept in it yet.' : 'You have no bed.',
       places ? `The places you know: what you have put up, holes you have dug, places of others and where you last saw them:\n${places}` : null,
       this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
       `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,

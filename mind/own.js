@@ -76,7 +76,7 @@ export function tallies(log) {
   const goals = log.db.prepare("SELECT json_extract(details, '$.goal') g FROM events WHERE kind = 'goal_finished' ORDER BY id").all();
   const born = n('SELECT MIN(mc_day) d FROM events')?.d; const slept = n("SELECT COUNT(*) c FROM events WHERE kind = 'slept'").c;
   return [`died ${deaths.length} time(s) in all${deaths.length ? ` (${list(how, 8).replace(/(\d+) ([^,]+)/g, '$1 x $2')}), the last time on day ${deaths.at(-1).mc_day}: ${String(deaths.at(-1).m).replace(/^\S+ /, '')}${deaths.at(-1).x == null ? '' : `, at ${Math.round(deaths.at(-1).x)} ${Math.round(deaths.at(-1).y)} ${Math.round(deaths.at(-1).z)}`}` : ''}`,
-    `slept in a bed ${slept} time(s)`, `reached ${goals.length} goal(s)${goals.length ? `, the last ones: ${goals.slice(-3).map((g) => g.g).join(' / ')}` : ''}`, born == null ? null : `been in this world since day ${born}`].filter(Boolean).join('; ');
+    slept ? `slept in a bed ${slept} time(s)` : null, `reached ${goals.length} goal(s)${goals.length ? `, the last ones: ${goals.slice(-3).map((g) => g.g).join(' / ')}` : ''}`, born == null ? null : `been in this world since day ${born}`].filter(Boolean).join('; ');
 }
 
 /** Every death with things on it, and what came of them. */
@@ -147,7 +147,7 @@ export function describeStakes({ p, bed, places, lost: all, woke, chests = null,
   return [
     `If it died now it would drop ${n ? `the ${n} things of ${kinds} kinds it carries` : 'nothing, for it carries nothing'}.`,
     bed ? `It would wake at its bed at ${bed.x} ${bed.y} ${bed.z}${from(bed)}, as long as the bed stands.`
-      : `It has never slept in a bed, so it would wake where everybody starts${wake ? `: last time near ${Math.round(wake.x)} ${Math.round(wake.y)} ${Math.round(wake.z)}${from(wake)}` : ''}. Sleeping in a bed makes that the place.`,
+      : `It would wake where everybody starts${wake ? `: last time near ${Math.round(wake.x)} ${Math.round(wake.y)} ${Math.round(wake.z)}${from(wake)}` : ''}.`,
     with_.length ? `It has died ${all.length} times. ${with_.length} times it dropped things: ${with_.filter((l) => l.back).length} times it got back to the spot, ${with_.filter((l) => l.regained).length} times it got something back, ${sum(with_.map((l) => l.regained))} of ${sum(with_.map((l) => sum(l.dropped)))} things in all.` : (all.length ? `It has died ${all.length} times.` : ''),
     after,
     unopened.length ? `By its bed stand${unopened.length > 1 ? '' : 's'} ${unopened.map((c) => `a ${c.block} at ${c.x} ${c.y} ${c.z}`).join(', ')} that it has never opened.` : '',

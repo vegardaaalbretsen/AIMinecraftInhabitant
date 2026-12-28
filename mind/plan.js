@@ -92,6 +92,13 @@ export function groundWords(s, own = null) {
 /** What a building of a size gives and takes, counted from drawings: hardly anybody guesses it. */
 export const SIZES = 'What size means, counted on plain buildings with one floor and a flat roof, outside measures: 7 by 5 leaves 15 blocks of floor inside, for about 130 blocks, and a bed, two chests, a table and a furnace fill 6 of them: one can turn round in it, and no more. 9 by 7 leaves 35, for about 210 blocks; 11 by 9 leaves 63, for about 300; 15 by 11 leaves 117, for about 470; 21 by 15 leaves 247, for about 840. So a building with four times the room takes little more than twice the blocks. One digs about 70 blocks of rock in a minute, and 36 slots carry over 2000. A building can also be made larger later, a wing or a floor at a time, if there is free ground beside it.';
 
+const ROOMY = 40; // blocks of floor left free: below that, somebody who is to live there is asked whether that is enough
+/** Asked once of a building somebody is to sleep in, before it is begun: is there room in it for the life that is to go on there? No limit, a question. */
+export function roomWords(s, name = 'it') {
+  const sp = s?.space; if (!sp || s.right > s.total / 4 || !(s.contents ?? []).some((c) => /_bed$/.test(c.block))) return null; const left = sp.floor - (sp.taken ?? 0); if (left >= ROOMY) return null;
+  return `before this is begun: with what is to stand in it, ${left} blocks of floor are left free, in all its rooms together. Walk through a whole day in it, and then through one a season from now: everything ${name} will own by then and where it is put, what is worked on indoors, who comes by and where they sit and sleep, what one sees standing in the middle of it. It takes ${s.total} blocks; one with four times that room takes little more than twice as many, and can be built in turns, the first part lived in while the rest grows. If it is too small for that life, set keep_design to false and wish again, with from_old true or on a new sheet, and say in the wish how many blocks wide and deep it is and which rooms it has. If it is as large as ${name} wants it to be, answer as before`;
+}
+
 /** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
 export function describeSurvey(s, owned, things = [], torn = null, own = null) {
   if (!s) return 'It has not been measured yet.';
