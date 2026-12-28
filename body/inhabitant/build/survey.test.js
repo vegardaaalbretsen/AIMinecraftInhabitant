@@ -1,7 +1,7 @@
 // The survey against a small made-up world: what a design takes, what stands, what is in the way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { otherHalves, survey, nextItem, planFor, tooHard } from './builder.js';
+import { inTheWay, otherHalves, survey, nextItem, planFor, tooHard } from './builder.js';
 import { matches } from './place.js';
 import { groundWords, liftWords } from '../../../mind/plan.js';
 
@@ -133,4 +133,10 @@ test('what lies under the floor of a new building is told, and where there is fr
 test('a stone where the top of the door comes is in the way too', () => {
   const bot = world(); const plan = planFor(bot, site); const door = plan.blocks.find((b) => b.block === 'oak_door' && !b.auto); const [top] = otherHalves(plan.blocks, door); assert.equal(top.y, door.y + 1);
   assert.equal(survey(world({ [`${top.x},${top.y},${top.z}`]: 'cobblestone' }), site).clear, survey(bot, site).clear + 1);
+});
+
+test('it knows when any part of its body is where a block goes', () => {
+  const pos = { x: 5, y: 64, z: 5 };
+  assert.equal(inTheWay({ x: 5.5, y: 64, z: 5.5 }, pos), true); assert.equal(inTheWay({ x: 6.2, y: 64, z: 5.5 }, pos), true, 'its middle over the next block, a shoulder in this one');
+  assert.equal(inTheWay({ x: 6.4, y: 64, z: 5.5 }, pos), false); assert.equal(inTheWay({ x: 5.5, y: 65, z: 5.5 }, pos), false); assert.equal(inTheWay({ x: 5.5, y: 65, z: 5.5 }, pos, true), true, 'standing on it');
 });

@@ -187,9 +187,15 @@ function holdOnLadder(bot) {
 }
 
 /** Walk until the spot is within reach, without standing in it. */
-export async function approach(bot, pos, protect, scaffold) {
+/** Whether any part of its body is in a block's place; with `under` also when it stands on it. It is 0.6 wide: half in a hole it stood in its own way, with its middle over the next block. */
+export function inTheWay(at, pos, under = false) {
+  const wide = 0.5 + 0.3 - 0.001; if (Math.abs(at.x - (pos.x + 0.5)) >= wide || Math.abs(at.z - (pos.z + 0.5)) >= wide) return false;
+  return at.y + 1.8 > pos.y && at.y < pos.y + 1 - 0.001 + (under ? 0.1 : 0);
+}
+
+export async function approach(bot, pos, protect, scaffold, under = false) {
   const eye = () => bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
-  const inside = () => { const f = bot.entity.position.floored(); return (f.x === pos.x && f.z === pos.z && (f.y === pos.y || f.y + 1 === pos.y)); };
+  const inside = () => inTheWay(bot.entity.position, pos, under);
   if (eye().distanceTo(pos.offset(0.5, 0.5, 0.5)) <= REACH - 0.4 && !inside()) return true;
   bot.pathfinder.setMovements(movementsFor(bot, protect, scaffold));
   const goal = new pf.goals.GoalCompositeAll([new pf.goals.GoalNear(pos.x, pos.y, pos.z, 3), new pf.goals.GoalInvert(new pf.goals.GoalNear(pos.x, pos.y, pos.z, 1))]);
@@ -205,12 +211,12 @@ export async function approach(bot, pos, protect, scaffold) {
  * the best tool it carries, and never more than 15 seconds on it. Mindcraft's breakBlockAt walked its own way and
  * could not get there from a ladder, and tried for ever.
  */
-export async function clear(bot, pos, protect = new Set(), scaffold = null) {
+export async function clear(bot, pos, protect = new Set(), scaffold = null, stepOff = false) {
   const b = bot.blockAt(pos);
   if (!b || isEmpty(b) || b.name === 'bedrock' || b.hardness == null || b.hardness < 0) return isEmpty(b);
   // by hand it takes many times as long and gives nothing: that is for the mind to know of, not for the body to begin
   if (tooHard(bot, b)) throw new Error(`It has not the right tool for ${b.name} at ${pos.x} ${pos.y} ${pos.z}, which stands in the way: that takes a pickaxe, and it carries none. What is built stays.`);
-  if (!(await approach(bot, pos, protect, scaffold))) return false;
+  if (!(await approach(bot, pos, protect, scaffold, stepOff)) && !(stepOff && await approach(bot, pos, protect, scaffold))) return false;
   if (!bot.canDigBlock(bot.blockAt(pos))) return false; // out of reach after all
   try { await bot.tool?.equipForBlock?.(b, {}); } catch { /* bare hands */ }
   try {
@@ -259,7 +265,7 @@ export async function build(bot, a) {
   const placeOne = async (b, reason = b.part) => {
     const pos = new Vec3(b.x, b.y, b.z);
     if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
-    if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold))) return false; stats.cleared++; }
+    if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold, true))) return false; stats.cleared++; } // not the ground under its own feet: it falls in, and stands where the block goes
     // a door is two high and a bed two long: a stone where the other half comes, and the game refuses the whole of it
     if (/_door$|_bed$/.test(b.block)) for (const o of otherHalves(plan.blocks, b)) { const q = new Vec3(o.x, o.y, o.z); if (!isEmpty(bot.blockAt(q)) && bot.blockAt(q).name !== b.block && await clear(bot, q, protect, scaffold)) stats.cleared++; }
     if (!(await approach(bot, pos, protect, scaffold))) return false;
@@ -290,15 +296,22 @@ export async function build(bot, a) {
       }
     }
     const waiting = new Set();
+    // What the server refused is set again before the next row is begun, and before the last of it is used up: left for
+    // the end, a floor kept its holes while the stone for them went into the walls.
+    let missed = []; let row = null;
+    const goBack = async () => { const l = missed; missed = []; for (const m of l) { if (stop()) return; if (!matches(bot.blockAt(new Vec3(m.b.x, m.b.y, m.b.z)), m.b) && (inv(bot)[itemFor(m.b.block)] ?? 0) > 0 && !(await placeOne(m.b)) && m.n < 4) missed.push({ b: m.b, n: m.n + 1 }); } };
     // 3. the blocks, in the design's order: floor, walls from the bottom up, openings, roof, decoration
     for (const b of plan.blocks) { if (stop()) return stats; if (b.auto) continue;
+      const at = `${b.group} ${b.y}`; if (missed.length && (at !== row || (inv(bot)[itemFor(b.block)] ?? 0) <= missed.filter((m) => m.b.block === b.block).length)) await goBack();
+      row = at;
       if (!matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) {
         if (CAN_WAIT.has(b.group)) { // its place is cleared, and the work goes on without it
           if ((inv(bot)[itemFor(b.block)] ?? 0) === 0) { if (!isEmpty(bot.blockAt(new Vec3(b.x, b.y, b.z)))) await clear(bot, new Vec3(b.x, b.y, b.z), protect, scaffold); waiting.add(b.block); continue; }
         } else if (without(b.block)) return stats;
       }
-      await placeOne(b);
+      if (!(await placeOne(b)) && !stop()) missed.push({ b, n: 1 });
     }
+    if (missed.length) await goBack();
     if (waiting.size) { without([...waiting][0]); return stats; }
     // 4. work that follows the ground
     const cp = columnPlan(bot, plan.columns);
@@ -350,7 +363,7 @@ export async function build(bot, a) {
     for (const it of designItems) reserved.delete(it);
   }
   stats.wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
-  stats.failed = stats.failed.slice(-10);
+  stats.failed = stats.failed.filter((f) => bot.blockAt(new Vec3(f.x, f.y ?? 0, f.z))?.name !== f.block).slice(-10);
   return stats;
 }
 
