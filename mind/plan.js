@@ -5,6 +5,7 @@
 // on to the next open part in the Director's own order. A plan outlives nights, deaths and restarts: it is an event,
 // and what is done is read back from the events that followed it.
 import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
+import { mended } from './drawing.js';
 
 export const MAX_PARTS = 12;
 
@@ -34,7 +35,7 @@ export const nextOpen = (plan) => plan?.parts.findIndex((p) => !p.done) ?? -1;
  */
 export function planFrom(set, later = []) {
   const d = set.details;
-  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, wish: d.wish ?? null, meanwhile: d.meanwhile ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
+  const plan = { id: set.id, goal_id: d.goal_id, design: d.design?.design ? { ...d.design, design: mended(d.design.design) } : d.design ?? null, wish: d.wish ?? null, meanwhile: d.meanwhile ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
   for (const e of later) {
     if (e.details?.plan_id !== plan.id) continue;
     if (e.kind === 'project_finished' || e.kind === 'plan_part_done') { if (plan.parts[e.details.part]) plan.parts[e.details.part].done = { evidence: e.details.evidence }; }
