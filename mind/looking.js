@@ -15,7 +15,10 @@ export const LOOK_SCHEMA = {
   },
 };
 
-/** @param {{name:string, sheet:string, meant?:string|null, wish?:string|null, facts?:string|null, there?:string|null, from?:any, at?:any}} s @param {Buffer} image */
+/**
+ * What it is meant for is left out on purpose: told that a bare room was for sleeping, the model saw a bed in it four times of five.
+ * @param {{name:string, sheet:string, facts?:string|null, there?:string|null, from?:any, at?:any}} s @param {Buffer} image
+ */
 export function lookMessages(s, image) {
   const system = `You are the eyes of ${s.name}, who lives in a Minecraft survival world, and the picture is what ${s.name} sees at this moment. First look, then feel.
 
@@ -26,7 +29,7 @@ would_change: what ${s.name} would do about it, as precisely as the eye can say 
 content: whether ${s.name} would leave it as it is now.
 Answer with JSON only.`;
   const words = [`# Who ${s.name} is\n${s.sheet.trim()}`, s.from && s.at ? `# Where ${s.name} stands\nAt ${s.from.x} ${s.from.y} ${s.from.z}, looking at ${s.at.x} ${s.at.y} ${s.at.z}, which is to the ${towards(s.from, s.at)}. That is the middle of the picture; its left side is towards the ${towards({ x: 0, z: 0 }, { x: s.at.z - s.from.z, z: s.from.x - s.at.x })}, its right side towards the ${towards({ x: 0, z: 0 }, { x: s.from.z - s.at.z, z: s.at.x - s.from.x })}.` : null,
-    s.meant ? `# What ${s.name} is making there\n${s.meant}` : null, s.wish ? `# How ${s.name} wished it to be\n${s.wish}` : null, s.facts ? `# How far it is\n${s.facts}` : null, s.there ? `# What is known to stand there, by touch and not by sight\n${s.there}` : null].filter(Boolean).join('\n\n');
+    s.facts ? `# How far it is\n${s.facts}` : null, s.there ? `# What is known to stand there, by touch and not by sight\n${s.there}` : null].filter(Boolean).join('\n\n');
   return [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text: words }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.toString('base64')}` } }] }];
 }
 
@@ -43,8 +46,12 @@ export async function look(queue, s, file, { eventId = null, maxTokens = 4000 } 
   return { sees: String(a.sees), wrong: (Array.isArray(a.wrong) ? a.wrong : []).filter((w) => w?.what).slice(0, 6).map((w) => ({ what: String(w.what), where: String(w.where ?? '') })), strikes: String(a.strikes ?? ''), would_change: a.would_change ? String(a.would_change) : null, content: a.content !== false };
 }
 
+const THINGS = { bed: /_bed$/, chest: /chest$|barrel$/, furnace: /furnace$|smoker$/, table: /_table$/ };
+/** What it believes it saw and the game does not know of there. @param {string[]} names the furniture that stands there */
+export const mistaken = (l, names) => Object.entries(THINGS).filter(([w, re]) => new RegExp(`\\b${w}s?\\b`, 'i').test(`${l.sees} ${l.wrong.map((x) => x.what).join(' ')}`) && !names.some((n) => re.test(n))).map(([w]) => w);
+
 /** In words, for whoever decides. */
-export const lookWords = (l) => `It saw: ${l.sees}${l.wrong?.length ? ` What is wrong with it: ${l.wrong.map((w) => `${w.what}${w.where ? ` (${w.where})` : ''}`).join('; ')}.` : ''} How it struck it: "${l.strikes}"${l.would_change ? ` It would change: ${l.would_change}` : ''}${l.content ? '' : ' It is not content with it as it is.'}`;
+export const lookWords = (l) => `It saw: ${l.sees}${l.wrong?.length ? ` What is wrong with it: ${l.wrong.map((w) => `${w.what}${w.where ? ` (${w.where})` : ''}`).join('; ')}.` : ''} How it struck it: "${l.strikes}"${l.would_change ? ` It would change: ${l.would_change}` : ''}${l.content ? '' : ' It is not content with it as it is.'}${l.mistaken?.length ? ` In truth no ${l.mistaken.join(' and no ')} is known there: what looked like one is not.` : ''}`;
 
 /** What it saw when it last looked at its places, the newest first, one a place. */
 export function lately(log, n = 2) {
