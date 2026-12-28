@@ -165,7 +165,7 @@ export class Talker {
       looked = `${l.block} at ${l.x} ${l.y} ${l.z}. ${w ? `You put it there yourself: ${w.text} [${w.ids.map((i) => `#${i}`).join(' ')}]` : 'You did not put it there, as far as you know.'}`;
       for (const id of w?.ids ?? []) shown.set(id, this.log.get(id));
     }
-    const s = { name: this.character.name, sheet: this.character.sheet, who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_CALLED - 1 };
+    const s = { name: this.character.name, sheet: this.character.sheet, knows: this.character.knows, who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_CALLED - 1 };
     const messages = talkMessages(s); const hidden = `${messages[0].content} ${this.character.sheet.replace(/^\s+\d+\..*$/gm, '')}`;
     const around = [s.now, s.person, looked, lines.join('\n'), occasion].join('\n'); const from = heard?.id ?? cause;
     let a = null; let problem = null;

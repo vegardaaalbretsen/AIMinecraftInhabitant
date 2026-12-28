@@ -177,7 +177,7 @@ function building(d, fr, put, air, out, hand) {
   }
 
   // the roof
-  const r = d.roof;
+  const r = d.roof; let roofAt = null;
   if (r.shape === 'flat') {
     for (const k of cells) { const [x, z] = parse(k); put(x, wallTop + 1, z, m.roof, 'the roof', 'roof'); }
     if (r.battlements) for (const k of perimeter) { const [x, z] = parse(k); if ((x + z) % 2 === 0) put(x, wallTop + 2, z, m.battlements, 'the battlements', 'roof'); }
@@ -204,6 +204,7 @@ function building(d, fr, put, air, out, hand) {
     };
     const base = wallTop + 1 - r.overhang;
     const H = new Map([...E].map((k) => { const [x, z] = parse(k); return [k, height(x, z)]; }));
+    roofAt = new Map([...H].map(([k, v]) => [k, base + v.h]));
     for (const k of E) {
       const [x, z] = parse(k);
       const { h, axis } = H.get(k);
@@ -220,6 +221,13 @@ function building(d, fr, put, air, out, hand) {
         else air(x, yy, z, 'the loft under the roof');
       }
     }
+  }
+
+  // where a high part of the roof meets a lower one, the step between them is wall, or it rains in there
+  if (roofAt) for (const [k, y] of roofAt) {
+    if (!cells.has(k) || perimeter.has(k)) continue; const [x, z] = parse(k);
+    const low = Math.min(...N4.map(([dx, dz]) => roofAt.get(k2(x + dx, z + dz)) ?? Infinity));
+    for (let yy = Math.max(low + 1, wallTop + 1); yy < y; yy++) put(x, yy, z, m.walls, 'the wall between two heights of the roof', 'roof');
   }
 
   // the way up: a ladder on the inside of the back wall, through each floor above, and onto a flat roof

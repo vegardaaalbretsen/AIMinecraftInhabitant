@@ -45,7 +45,9 @@ export function loadCharacter(id) {
   if (!name) throw new Error(`characters/${id}.md has no name`);
   // Read from the sheet once by tools/temper.js and kept beside it, so every copy of a character feels the same.
   const file = path.join(ROOT, 'characters', `${id}.temper.json`);
-  return { id, name, sheet, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
+  // what it has learned of how things are done, for those who have: never what to do (characters/<id>.knows.md)
+  const known = path.join(ROOT, 'characters', `${id}.knows.md`); const knows = existsSync(known) ? readFileSync(known, 'utf8').trim() : null;
+  return { id, name, sheet, knows, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
 }
 
 /** The other characters in the same world: under which name each joins, and what it is called. */

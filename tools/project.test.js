@@ -41,6 +41,9 @@ test('model prompts name no goal and no favourite thing', () => {
     const m = src.match(GOAL_WORDS);
     assert.equal(m, null, `${f} contains "${m?.[0]}"`);
   }
+  // what a character knows says how things are done, never what to want
+  const dir = new URL('../characters/', import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.knows.md'))) assert.equal(readFileSync(new URL(f, dir), 'utf8').match(GOAL_WORDS), null, f);
 });
 
 test('the test designs never reach the mind (rule 1)', async () => {
