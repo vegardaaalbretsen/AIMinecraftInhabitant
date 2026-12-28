@@ -29,6 +29,16 @@ function inTheWay(bot, p) {
   return SHUT.has(`${p}`) || (/^cobble/.test(n) && buried(bot, p)) ? null : n;
 }
 
+/** What stopped it, seen where it stopped: "could not get further" sent three people into the same sea all day long. */
+export function ahead(blockAt, next, cells) {
+  const at = (p) => `${p.x} ${p.y} ${p.z}`; const round = [...cells, ...cells.flatMap((c) => [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, 1, 0]].map((o) => c.offset(...o)))];
+  const wet = round.find((p) => /water|lava/.test(blockAt(p)?.name ?? ''));
+  if (wet) { const liquid = blockAt(wet).name; let deep = 0; while (deep < 12 && blockAt(wet.offset(0, -deep, 0))?.name === liquid) deep++; return `${liquid} lies ahead at ${at(wet)}${deep > 1 ? `, ${deep} deep` : ''}${wet.y >= 60 && wet.y <= 63 && liquid === 'water' ? ', as high as the sea: near the shore every way down comes out in it, further inland or from higher ground it does not' : ''}`; }
+  const under = next.offset(0, -1, 0); if (blockAt(under)?.boundingBox === 'empty') return `there is no ground ahead: open air at ${at(under)}, a slope, a drop or a cave`;
+  const left = cells.find((p) => blockAt(p)?.boundingBox === 'block'); if (left) return `${blockAt(left).name} at ${at(left)} would not break`;
+  return `it could not walk on to ${at(next)}`;
+}
+
 async function way(bot, a) {
   const start = Date.now(); const d = DIRS[a.direction]; const dy = SLOPES[a.slope ?? 'level'];
   const length = between(a.length, 1, 100, 10); const width = between(a.width, 1, 5, 1); const height = between(a.height, 2, 4, 2);
@@ -46,7 +56,7 @@ async function way(bot, a) {
     const cells = section(d, dy, width, height).map(([x, y, z]) => next.offset(x, y, z));
     const foreign = cells.map((p) => inTheWay(bot, p)).find(Boolean); if (foreign) { const p = cells.find((c) => inTheWay(bot, c)); ended = `${foreign} stands in the way at ${p.x} ${p.y} ${p.z}, which is no ground; \`dig\` takes away a single block, if that one may go`; break; }
     const went = await step(bot, d, dy);
-    if (went !== true) { if (!bot.interrupt_code) ended = went === 'open' ? 'the ground ends in open air or water here' : 'it could not get further this way'; break; }
+    if (went !== true) { if (!bot.interrupt_code) ended = ahead((p) => bot.blockAt(p, false), next, cells); break; }
     a._dug++; rememberDug(bot, spot(bot));
     for (const p of cells) {
       if (bot.interrupt_code || !solid(bot, p)) continue;
