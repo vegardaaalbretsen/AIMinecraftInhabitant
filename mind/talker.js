@@ -52,6 +52,8 @@ export class Talker {
     // said to the other one: "Toto, come here" or "hi Toto", but not "what do you think of Toto?"
     if (this.kin.some((k) => [k.name, k.called].some((n) => new RegExp(`^((hey|hi|hello|ok|okay|and|so)\\W+)*${n}\\b|,\\s*${n}\\W*$`, 'i').test(t)))) return false;
     if (!this.isKin(h.from)) return true;
+    // far away it hears the other talk with people it cannot hear: only what carries on their own talk is for it
+    if (h.far && !this.log.recent(12, 'said').some((e) => e.details.to_whom === h.from && Date.now() - Date.parse(e.real_time) < 90_000)) return false;
     // what the other says to a person standing there is not for it
     const people = this.log.recent(10, 'heard').some((e) => !this.isKin(e.details.from) && Date.now() - Date.parse(e.real_time) < 60_000);
     return !people && this.#kinLines(h.from) < KIN_LINES;

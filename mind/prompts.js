@@ -277,7 +277,7 @@ export function formatPerception(p, home) {
 }
 
 /** Which tools it has, said outright: a list without one was read as if it were there. */
-function toolWords({ inventory = {}, can_make: m }) {
+export function toolWords({ inventory = {}, can_make: m }) {
   const all = Object.keys(inventory).filter((n) => /_(\w*axe|shovel|hoe|sword)$|^(bow|crossbow|shield|shears)$/.test(n)); const has = all.some((n) => /_pickaxe$/.test(n));
   const now = [...(m?.craft ?? []), ...(m?.at_table ?? [])].filter((n) => /_pickaxe$/.test(n));
   return `Tools and weapons it carries: ${all.join(', ') || 'none'}.${has ? '' : ` NO tool that breaks rock: by hand stone takes many times as long and gives nothing.${now.length ? ` It carries what one takes: ${now.join(' or ')}${m.craft.includes(now[0]) || m.table ? '' : ', at a crafting table, which can be crafted too'}.` : ''}`}`;

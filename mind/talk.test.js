@@ -67,6 +67,11 @@ test('it does not announce what it has not decided, and a promise to sleep is ke
   const [p] = promises(s.log); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }), null);
   s.log.append({ source: 'mind', kind: 'action_result', details: { ok: true, skill: 'sleep', args: {} } }); assert.equal(outcome(s.log, p, { mc_day: 3, mc_time: 1 }).state, 'kept');
 });
+test('from afar it leaves alone what the other says to somebody else, but answers when called', async () => {
+  const s = talker([line()], { kin: [{ name: 'Toto', called: 'Toto' }] });
+  await s.hear('Ha! I do have one.', { from: 'Toto', far: true }); assert.equal(s.said.length, 0);
+  await s.hear('Testa, are you there?', { from: 'Toto', far: true }); assert.equal(s.said.length, 1);
+});
 test('counts are worked out by code', () => {
   const { log } = talker([]); for (const m of ['Testa was slain by Zombie', 'Testa was slain by Zombie', 'Testa drowned']) log.append({ source: 'body', kind: 'death', details: { message: m } });
   log.append({ source: 'body', kind: 'death', details: { carried: {} } }); assert.match(tallies(log), /died 3 time\(s\) in all \(2 x was slain by Zombie, 1 x drowned\)/);
