@@ -26,6 +26,17 @@ button:disabled{opacity:.5;cursor:default} button:focus-visible,input:focus-visi
 #term{flex:1;min-height:0;margin:0;overflow:auto;background:var(--term);color:var(--termfg);border-radius:8px;padding:12px;font:12.5px/1.5 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 iframe{flex:1;border:1px solid var(--line);border-radius:8px;width:100%}
 form{display:flex;gap:8px}input{flex:1;min-width:0;font:13px Consolas,ui-monospace,monospace;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#thoughts{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px}
+#now,#flow{overflow:auto;min-height:0;min-width:0} #now>section{padding:0 0 16px} h4{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 4px}
+#now section:first-child{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.doing{font-size:21px;line-height:1.3;font-weight:650;margin:0 0 6px;text-wrap:balance;overflow-wrap:anywhere} #now p,.th p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}
+.goalnow{font-size:16px;font-weight:650} #now ul,#now ol,.th ul{margin:0 0 10px;padding-left:1.3em} #now li,.th li{margin:0 0 4px;overflow-wrap:anywhere;white-space:pre-line} li.done{color:var(--muted)} li.now{font-weight:600}
+.chips{position:sticky;top:0;background:var(--bg);display:flex;flex-wrap:wrap;gap:4px;padding:0 0 8px;z-index:1} .chips button{font:inherit;font-size:13px;border:1px solid var(--line);background:none;color:var(--fg);padding:3px 11px;border-radius:99px;cursor:pointer} .chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.th{border-top:1px solid var(--line)} .th>summary{display:grid;grid-template-columns:62px 88px minmax(0,1fr);gap:8px;padding:8px 4px;cursor:pointer;list-style:none;align-items:baseline} .th>summary::-webkit-details-marker{display:none}
+.th>summary:hover{background:var(--card)} .th time,.th .who{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums} .th .who{color:var(--accent)} .th.happened .who,.th.happened .ti{color:var(--muted)} .th .ti{font-weight:600;overflow-wrap:anywhere} .th.happened .ti{font-weight:400} .th.bad .ti{color:var(--warn)}
+.th .sub{display:block;font-weight:400;color:var(--muted);font-size:14px} .th[open] .sub{display:none} .th .in{padding:2px 4px 12px 78px} .th pre{margin:0 0 10px;padding:10px;max-height:420px;overflow:auto;background:var(--term);color:var(--termfg);border-radius:7px;font:12px/1.5 Consolas,ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px} .need{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;font-size:14px;margin:0 0 3px} .need i{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden} .need i b{display:block;height:100%;background:var(--accent)}
+@media(max-width:1150px){#thoughts{display:block;overflow:auto}#now,#flow{overflow:visible}}
 [hidden]{display:none!important}
 dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);max-width:460px;padding:20px}dialog::backdrop{background:#0007}
 dialog p{margin:0 0 16px}.opts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
@@ -35,7 +46,8 @@ dialog p{margin:0 0 16px}.opts{display:flex;flex-wrap:wrap;gap:8px;justify-conte
 <h2>Servers</h2><div id="servers"></div><h2>People</h2><div id="people"></div></aside>
 <main><div class="head"><h3 id="title"></h3><span class="muted" id="info"></span><div class="tabs" id="tabs"></div></div>
 <div class="warn" id="note" role="status"></div>
-<pre id="term" tabindex="0" aria-label="Terminal"></pre><iframe id="mind" title="Mind window" hidden></iframe>
+<pre id="term" tabindex="0" aria-label="Terminal"></pre><div id="thoughts" hidden><div id="now"></div><div id="flow"><div class="chips" id="chips" role="group" aria-label="Whose thoughts"></div><div id="list"></div><button class="act" id="older">Show older thoughts</button></div></div>
+<iframe id="mind" title="Mind window" hidden></iframe>
 <form id="cmd"><input id="line" aria-label="Server command" placeholder="Server command, for example: list" autocomplete="off"><button class="act">Send</button></form></main>
 <dialog id="ask"><p id="q"></p><div class="opts" id="opts"></div></dialog>
 <script>
@@ -97,26 +109,27 @@ function draw(){
   for(const p of state.people) row('person',p,p.label,[
     [say(p.state)+(p.sleeping?', asleep':'')+' · '+p.world+' world'],
     p.health!=null&&['health '+Math.round(p.health)+' of 20 · food '+p.food+' of 20'],
-    p.goal&&['Goal: '+p.goal,'muted goal'], p.safe_since&&['Safe mode','warn']]);
+    p.doing&&['Now: '+p.doing,'goal'], p.goal&&['Goal: '+p.goal,'muted goal'], p.safe_since&&['Safe mode','warn']]);
   const x=find(); if(!x){ select('server',state.servers[0].name); return; }
   $('title').textContent=sel.kind==='server'?x.name+' server':x.label;
-  $('info').textContent=say(x.state)+(sel.kind==='server'?' · join at 127.0.0.1:'+x.port:' · plays as '+x.bot_name)+(source&&view!=='mind'?' · showing the '+source:'');
+  $('info').textContent=say(x.state)+(sel.kind==='server'?' · join at 127.0.0.1:'+x.port:' · plays as '+x.bot_name)+(source&&(view==='terminal'||view==='body')?' · showing the '+source:'');
   $('note').textContent=x.note||'';
-  const tabs=sel.kind==='server'?[]:[['terminal','Terminal'],['body','Body log'],...(x.mind?[['mind','Mind']]:[])];
+  const tabs=sel.kind==='server'?[]:[...(x.mind?[['thoughts','Thoughts'],['mind','Mind window']]:[]),['terminal','Terminal'],['body','Body log']];
   const key=JSON.stringify([tabs,view,sel]);
   if($('tabs').dataset.key!==key){ $('tabs').dataset.key=key; $('tabs').replaceChildren(...tabs.map(([v,t])=>{const b=el('button','',t); b.setAttribute('aria-pressed',v===view); b.onclick=()=>show(v); return b;})); }
   $('cmd').hidden=sel.kind!=='server'; for(const e of $('cmd').elements)e.disabled=x.state!=='running';
 }
 function show(v){
   view=v; pos=null; source=null; gen++; $('term').textContent='';
-  $('term').hidden=v==='mind'; $('mind').hidden=v!=='mind';
+  $('term').hidden=v==='mind'||v==='thoughts'; $('mind').hidden=v!=='mind'; $('thoughts').hidden=v!=='thoughts';
+  if(v==='thoughts'){ clearThoughts(); $('now').replaceChildren(); nowText=''; }
   const src=v==='mind'?'/mind/'+sel.name+'/':'about:blank';
   if($('mind').getAttribute('src')!==src)$('mind').setAttribute('src',src);
-  if(state)draw(); terminal();
+  if(state)draw(); terminal(); think();
 }
 function select(kind,name){
   if(sel?.kind===kind&&sel.name===name&&gen)return;
-  sel={kind,name}; localStorage.setItem('board-sel',JSON.stringify(sel)); show('terminal');
+  sel={kind,name}; localStorage.setItem('board-sel',JSON.stringify(sel)); show(first());
 }
 function print(text,reset){
   const t=$('term'), atEnd=t.scrollHeight-t.scrollTop-t.clientHeight<40;
@@ -127,7 +140,7 @@ function print(text,reset){
 }
 let reading=0;
 async function terminal(){
-  if(!sel||view==='mind'||reading===gen)return;
+  if(!sel||view==='mind'||view==='thoughts'||reading===gen)return;
   const g=gen; reading=g;
   try{
     const q=new URLSearchParams({kind:sel.kind,name:sel.name,view}); if(pos!==null){q.set('from',pos);q.set('source',source);}
@@ -138,6 +151,69 @@ async function terminal(){
     pos=r.next; source=r.source;
   }catch{}finally{ if(reading===g)reading=0; }
 }
+// ---- thoughts: what it chooses now, and every thought as it comes
+const first=()=>sel.kind==='person'&&find()?.mind!==false?'thoughts':'terminal';
+const PARTS=[['','All'],['director','Director'],['strategist','Strategist'],['planner','Planner'],['talker','Talker'],['night_shift','Night shift'],['happened','What happened']];
+let part='', items=new Map(), shown=new Map(), nowText='', thinking=0, more=false, turn=0;
+function clearThoughts(){ items=new Map(); shown=new Map(); more=false; turn++; $('list').replaceChildren(); $('older').hidden=true; }
+function chips(){ $('chips').replaceChildren(...PARTS.map(([v,t])=>{const b=el('button','',t); b.setAttribute('aria-pressed',v===part); b.onclick=()=>{part=v; clearThoughts(); chips(); think();}; return b;})); }
+const section=(title,...inside)=>{const s=el('section'); if(title)s.append(el('h4','',title)); s.append(...inside.filter(Boolean)); return s;};
+const bullets=(xs,tag='ul')=>{const u=el(tag); u.append(...xs.map((x)=>typeof x==='string'?el('li','',x):el('li',x.done?'done':x.now?'now':'',(x.done?'Done: ':x.now?'Now: ':'')+x.text+(x.days?' (about '+x.days+(x.days===1?' day)':' days)'):'')))); return u;};
+function drawNow(n){
+  const text=JSON.stringify([n,find()?.state]); if(text===nowText)return; nowText=text; const box=$('now'); const top=box.scrollTop; box.replaceChildren();
+  if(!n){ box.append(section('',el('p','muted','No thoughts yet. They appear here once this person has been started.'))); return; }
+  const away=find()?.state!=='connected'; const c=section(away?'Last thing it did':'Doing now',el('p','doing',n.doing||(away?'Not in the world':'Thinking about what to do next')));
+  if(n.safe_since)c.append(el('p','warn','Safe mode: the models do not answer, so it stays safe.'));
+  if(!n.doing&&!away&&n.chosen)c.append(el('h4','','Its last choice: '+n.chosen));
+  if(n.why)c.append(el('p','',n.why));
+  if(n.last)c.append(el('p','muted','Before that: '+n.last.what+(n.last.ok?', done':', did not work ('+n.last.reason+')')));
+  if(n.options.length)c.append(el('h4','','What it weighed'),bullets(n.options));
+  if(n.next.length&&n.doing)c.append(el('h4','','Next, if this works out'),bullets(n.next,'ol'));
+  box.append(c);
+  if(n.goal)box.append(section('Its goal',el('p','goalnow',n.goal.text),el('p','',n.goal.why)));
+  if(n.plan.length)box.append(section('The plan',bullets(n.plan,'ol'),n.meanwhile&&el('p','muted','When that has to wait: '+n.meanwhile)));
+  const r=n.road; if(r)box.append(section('The long road',el('p','',r.stands),bullets(r.stages,'ol'),r.undoes&&el('p','','What keeps undoing its work: '+r.undoes),r.reach&&el('p','','Larger, within reach: '+r.reach)),...(r.ifs.length?[section('Thought out beforehand',bullets(r.ifs))]:[]));
+  if(n.others.length)box.append(section('It also wants',bullets(n.others)));
+  if(n.mood||n.needs.length){ const s=section('How it feels',n.mood&&el('p','',n.mood.word+(n.mood.why.length?': '+n.mood.why.join('; '):''))); for(const x of n.needs){ const d=el('div','need'),i=el('i'),b=el('b'); b.style.width=Math.round(x.level*100)+'%'; i.append(b); d.title=x.why||''; d.append(el('span','',x.name),i); s.append(d); } box.append(s); }
+  box.scrollTop=top;
+}
+function inside(t){
+  const box=el('div','in');
+  for(const s of t.sections){ if(s.label)box.append(el('h4','',s.label)); box.append(s.items?bullets(s.items):el('p','',s.text)); }
+  if(t.reasoning)box.append(el('h4','','Its own words while thinking'),el('p','muted',t.reasoning));
+  if(t.call){ const b=el('button','act','Show all it was told'); b.onclick=async()=>{ b.disabled=true; try{ const f=await (await fetch('/api/thought?'+new URLSearchParams({name:sel.name,id:t.call}))).json(); if(f.error)throw 0;
+    b.replaceWith(el('p','muted',f.model+(t.ms?' · '+(t.ms/1000).toFixed(1)+' seconds':'')),...f.told.flatMap((m)=>[el('h4','',{system:'Its task',user:'What it was told',assistant:'Its earlier answer'}[m.role]||m.role),el('pre','',m.text)]),el('h4','','Its answer as it came'),el('pre','',f.answer)); }catch{ b.disabled=false; b.textContent='That did not load. Try again'; } }; box.append(b); }
+  return box;
+}
+function card(t,n){
+  const d=el('details','th'+(t.part==='happened'?' happened':'')+(t.bad?' bad':'')), s=el('summary'), ti=el('span','ti',t.title+(n>1?' ('+n+' times)':''));
+  const why=t.sections.find((x)=>x.text); if(why)ti.append(el('span','sub goal',(why.label&&why.label!=='Why'?why.label+': ':'')+why.text));
+  s.append(el('time','',new Date(t.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})),el('span','who',t.part==='happened'?'':(PARTS.find((x)=>x[0]===t.part)||['',t.part])[1]),ti);
+  d.append(s); d.ontoggle=()=>{ if(d.open&&!d.full){ d.full=true; d.append(inside(t)); } }; return d;
+}
+function drawList(){
+  const runs=[]; for(const t of [...items.values()].sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0)){ const l=runs.at(-1); if(l&&t.part==='happened'&&l.t.part==='happened'&&!t.sections.length&&l.t.title===t.title){ l.n++; l.key=t.id; } else runs.push({t,n:1,key:t.id}); }
+  const keep=new Map(); let at=$('list').firstChild;
+  for(const r of runs){ let c=shown.get(r.key); if(!c||c.n!==r.n){ c?.e.remove(); if(c&&at===c.e)at=null; c={e:card(r.t,r.n),n:r.n}; } keep.set(r.key,c); }
+  for(const [k,c] of shown)if(keep.get(k)!==c)c.e.remove();
+  at=$('list').firstChild; for(const c of keep.values()){ if(c.e===at)at=at.nextSibling; else $('list').insertBefore(c.e,at); }
+  shown=keep; $('older').hidden=!more;
+}
+async function think(before){
+  if(!sel||view!=='thoughts'||(!before&&thinking===turn+1))return;
+  const g=gen,mine=turn; if(!before)thinking=turn+1;
+  try{
+    const q=new URLSearchParams({name:sel.name}); if(part)q.set('part',part); if(before)q.set('before',before);
+    const r=await (await fetch('/api/thoughts?'+q)).json(); if(g!==gen||mine!==turn)return;
+    if(r.error){ $('now').replaceChildren(section('',el('p','warn',r.error==='Not found'?'This board was started before it could show thoughts. Close it and start it again with: npm run board':r.error))); return; }
+    if(before||!items.size)more=r.more; if(!before)drawNow(r.now);
+    let fresh=false; for(const t of r.list)if(!items.has(t.id)){ items.set(t.id,t); fresh=true; }
+    if(fresh||before)drawList(); if(!items.size)$('list').replaceChildren(el('p','muted','Nothing here yet.'));
+  }catch{}finally{ if(!before&&thinking===mine+1)thinking=0; }
+}
+$('older').onclick=()=>think([...items.values()].reduce((a,t)=>t.at<a?t.at:a,'9999'));
+chips();
+
 async function refresh(){
   try{ state=await (await fetch('/api/state')).json(); draw(); }
   catch{ $('mem').textContent='The board does not answer. Start it again with: npm run board'; }
@@ -148,6 +224,6 @@ $('cmd').onsubmit=async(e)=>{
   let r; try{ r=await post('/api/server/command',{name:sel.name,command}); }catch{ r={error:'The board does not answer.'}; }
   if(g===gen)print('> '+command+'\n'+(r.answer??r.error)+'\n',false);
 };
-if(sel)show('terminal');
-refresh(); setInterval(refresh,2000); setInterval(terminal,1000);
+if(sel)show(first());
+refresh(); setInterval(refresh,2000); setInterval(terminal,1000); setInterval(think,2000);
 </script></body></html>

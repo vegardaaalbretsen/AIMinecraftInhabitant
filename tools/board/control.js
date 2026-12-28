@@ -1,6 +1,7 @@
 // What the control board can see and do. It starts the same scripts the npm commands start, as separate
 // processes that outlive the board, and stops them the same clean way as `npm run stop`.
 // It never talks to a mind: it can start and stop a life, not tell it anything.
+import { actionWords } from './thoughts.js';
 import { spawn, execFileSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -274,7 +275,7 @@ export function createControl(config, deps = {}) {
           state: busy.get(`person:${name}`) ?? (run ? (live ? s.state : 'starting') : 'stopped'),
           note: notes.get(`person:${name}`) ?? null,
           health: live ? s.health : null, food: live ? s.food : null, sleeping: live ? s.sleeping : false,
-          goal: m?.goal?.goal ?? null, safe_since: run ? m?.safe_since ?? null : null,
+          goal: m?.goal?.goal ?? null, doing: run && m?.action ? actionWords(m.action.skill, m.action.args) : null, safe_since: run ? m?.safe_since ?? null : null,
         };
       }),
     };
