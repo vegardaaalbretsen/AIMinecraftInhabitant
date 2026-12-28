@@ -4114,6 +4114,10 @@ export async function goToGoal(bot, goal) {
     nonDestructiveMovements.digCost = 10;
 
     const destructiveMovements = new pf.Movements(bot);
+    // nobody walks through a furnace, a bed or a crafting table somebody has put there (chests are kept already)
+    for (const block of bot.registry.blocksArray) if (/(^|_)(chest|barrel|furnace|smoker|crafting_table|bed|shulker_box)$/.test(block.name)) {
+        nonDestructiveMovements.blocksCantBreak.add(block.id); destructiveMovements.blocksCantBreak.add(block.id);
+    }
     // the blocks a search wanted to dig and could not, for want of a tool, and how often: said when no path is found
     const no_tool = new Map();
 

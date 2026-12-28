@@ -5,6 +5,7 @@
 export const FINISH_KINDS = {
   has_item: { args: { item: 'string', count: 'number' }, says: 'it carries at least <count> of <item>' },
   owns_item: { args: { item: 'string', count: 'number' }, says: 'it has at least <count> of <item>, counting what it carries and what it has put in chests, together. wool, bed, log, planks, door and the like count every colour and wood of it' },
+  stored: { args: { item: 'string', count: 'number' }, says: 'at least <count> of <item> lie in its chests, as it last saw them. What it still carries does not count: this is the test for putting something away, which owns_item cannot show' },
   materials_ready: { args: {}, says: 'it has, carried and in its chests together, everything the design still takes; what stands already counts (only with a design)' },
   built: { args: {}, says: 'every block of the design stands in the world, in its place (only with a design)' },
   at_place: { args: { x: 'number', y: 'number', z: 'number', radius: 'number' }, says: 'it stands within <radius> blocks of x y z' },
@@ -61,6 +62,10 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
     case 'owns_item': {
       const o = owned?.(f.item) ?? { carried: tally(p.inventory, f.item), stored: 0 };
       return { done: o.carried + o.stored >= f.count, evidence: `has ${o.carried + o.stored} of ${f.count} ${f.item} (carries ${o.carried}, ${o.stored} in chests)` };
+    }
+    case 'stored': {
+      const o = owned?.(f.item) ?? { carried: tally(p.inventory, f.item), stored: 0 };
+      return { done: o.stored >= f.count, evidence: `${o.stored} of ${f.count} ${f.item} lie in its chests (it carries ${o.carried})` };
     }
     case 'materials_ready': {
       if (!survey?.loaded) return { done: false, evidence: 'the design has not been measured from here' };

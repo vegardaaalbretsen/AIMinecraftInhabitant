@@ -23,3 +23,9 @@ test('a home is complete only when its room is whole, and what it lacks is named
   assert.equal(see({ closed: true, roof: true, door: false }).done, false);
   assert.equal(see({ closed: true, roof: true, door: true }).done, true);
 });
+
+test('what is still carried is not stored', () => {
+  const f = { kind: 'stored', item: 'aa', count: 5 }; assert.equal(checkFinish(f), null);
+  assert.equal(evaluateFinish(f, {}, { owned: () => ({ carried: 9, stored: 0 }) }).done, false);
+  assert.equal(evaluateFinish(f, {}, { owned: () => ({ carried: 0, stored: 5 }) }).done, true);
+});

@@ -128,6 +128,7 @@ export async function torch(bot, trip) {
 
 /** Breaks the block at p, and whatever falls into its place. False when it could not. */
 export async function clear(bot, p) {
+  if (SOMEBODYS.test(bot.blockAt(p, false)?.name ?? '')) return false; // put there by somebody: a tunnel goes round it (seen: a quarry took a chest away with all that lay in it)
   for (let i = 0; i < 8 && !bot.interrupt_code; i++) {
     const b = bot.blockAt(p, false);
     if (!b || AIR.has(b.name) || b.boundingBox === 'empty') return !!b && !/water|lava/.test(b.name);
@@ -137,6 +138,9 @@ export async function clear(bot, p) {
   }
   return open(bot, p);
 }
+
+/** What only stands where somebody has put it, to be used. */
+export const SOMEBODYS = /(^|_)(chest|barrel|furnace|smoker|crafting_table|bed|door|trapdoor|fence_gate|campfire|anvil|smithing_table|cartography_table|enchanting_table|shulker_box|composter|loom|lectern|stonecutter|grindstone|cauldron|bookshelf|brewing_stand)$/;
 
 /** Closes openings to water or lava it can see next to a spot it just opened. False when it cannot. */
 export async function plugLeaks(bot, cells) {
