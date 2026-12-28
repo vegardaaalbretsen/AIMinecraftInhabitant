@@ -298,7 +298,16 @@ export function formatPerception(p, home) {
 export function toolWords({ inventory = {}, can_make: m }) {
   const all = Object.keys(inventory).filter((n) => /_(\w*axe|shovel|hoe|sword)$|^(bow|crossbow|shield|shears)$/.test(n)); const has = all.some((n) => /_pickaxe$/.test(n));
   const now = [...(m?.craft ?? []), ...(m?.at_table ?? [])].filter((n) => /_pickaxe$/.test(n));
-  return `Tools and weapons it carries: ${all.join(', ') || 'none'}.${has ? '' : ` NO tool that breaks rock: by hand stone takes many times as long and gives nothing.${now.length ? ` It carries what one takes: ${now.join(' or ')}${m.craft.includes(now[0]) || m.table ? '' : ', at a crafting table, which can be crafted too'}.` : ''}`}`;
+  return `Tools and weapons it carries: ${all.join(', ') || 'none'}.${has ? '' : ` NO tool that breaks rock: by hand stone takes many times as long and gives nothing.${now.length ? ` It carries what one takes: ${now.join(' or ')}${m.craft.includes(now[0]) || m.table ? '' : ', at a crafting table, which can be crafted too'}.` : ''}`}${lackWords(all, m)}`;
+}
+
+/** What it goes at with its hands for want of an axe or a shovel, how much slower that is, and whether it could make one now. */
+function lackWords(all, m) {
+  const lacks = [['axe', 'wood'], ['shovel', 'dirt, sand, gravel and snow']].filter(([t]) => !all.some((n) => n.endsWith(`_${t}`))); if (!lacks.length) return '';
+  return lacks.map(([t, what]) => {
+    const now = [...(m?.craft ?? []), ...(m?.at_table ?? [])].filter((n) => n.endsWith(`_${t}`));
+    return ` No ${t}: ${what} it breaks with its bare hands, which takes twice as long as with a wooden one, four times as long as with one of stone and six times as long as with one of iron.${now.length ? ` It carries what one takes: ${now.join(' or ')}${m.craft?.includes(now[0]) || m.table ? '' : ', at a crafting table'}.` : ''}`;
+  }).join('');
 }
 
 /** What the crafting book offers for what it carries. */
