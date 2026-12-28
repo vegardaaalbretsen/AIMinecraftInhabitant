@@ -11,6 +11,7 @@
     "director":     { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 2, "timeout_s": 600, "max_tokens": 32000, "reasoning_effort": "low" },
     "strategist":   { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 2, "timeout_s": 600, "max_tokens": 32000, "reasoning_effort": "low" },
     "night_shift":  { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 3, "timeout_s": 600, "max_tokens": 32000, "reasoning_effort": "low" },
+    "eyes":         { "model": "zai-org/GLM-5.3-Flash",     "priority": 3, "timeout_s": 120, "max_tokens": 6000 },
     "build_critic": { "model": "zai-org/GLM-5.3-Flash",     "priority": 4, "timeout_s": 120 },
     "skill_writer": { "model": "moonshotai/Kimi-K2.6",      "priority": 5, "timeout_s": 600 },
     "replay":       { "model": "Inferact/GLM-5.3-NVFP4",    "priority": 6, "timeout_s": 600, "max_tokens": 32000, "reasoning_effort": "low" },

@@ -190,7 +190,7 @@ addEventListener('resize',()=>{const c=$('plan')?.querySelector('canvas'); if(vi
 
 // ---- thoughts: what it chooses now, and every thought as it comes
 const first=()=>sel.kind==='person'&&find()?.mind!==false?'thoughts':'terminal';
-const PARTS=[['','All'],['director','Director'],['strategist','Strategist'],['planner','Planner'],['talker','Talker'],['night_shift','Night shift'],['happened','What happened']];
+const PARTS=[['','All'],['director','Director'],['strategist','Strategist'],['planner','Planner'],['talker','Talker'],['eyes','Eyes'],['night_shift','Night shift'],['happened','What happened']];
 let part='', items=new Map(), shown=new Map(), nowText='', thinking=0, more=false, turn=0;
 function clearThoughts(){ items=new Map(); shown=new Map(); more=false; turn++; $('list').replaceChildren(); $('older').hidden=true; }
 function chips(){ $('chips').replaceChildren(...PARTS.map(([v,t])=>{const b=el('button','',t); b.setAttribute('aria-pressed',v===part); b.onclick=()=>{part=v; clearThoughts(); chips(); think();}; return b;})); }
