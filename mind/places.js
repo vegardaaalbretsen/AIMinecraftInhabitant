@@ -51,6 +51,12 @@ export function othersPlaces(log) {
   return out;
 }
 
+/** Whether it put this very thing down itself: the same kind of block, there. A floor of its own beside somebody's bed does not make the bed its own. */
+export function putItself(log, t) {
+  return !!log.db.prepare(`SELECT 1 FROM events WHERE (kind = 'block_placed' AND json_extract(details, '$.block') = $b AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1)
+    OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND json_extract(details, '$.ok') = 1 AND json_extract(details, '$.args.block') = $b AND ABS(json_extract(details, '$.args.x') - $x) + ABS(json_extract(details, '$.args.y') - $y) + ABS(json_extract(details, '$.args.z') - $z) <= 1) LIMIT 1`).get({ $b: t.block, $x: t.x, $y: t.y, $z: t.z });
+}
+
 /** Whether something standing there is its own: it put it there, or sleeps in it. A bed and a door are two blocks. */
 export function isOwn(log, t) {
   if (leftStanding(log).some((l) => Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) <= 1)) return true;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
 import { ownPlaces } from './own.js';
-import { diggings, othersPlaces, isOwn, describeKnown } from './places.js';
+import { diggings, othersPlaces, isOwn, putItself, describeKnown } from './places.js';
 
 const make = () => { let where = { mc_day: 0, x: 0, y: 64, z: 0, dimension: 'overworld' }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); return { log, at: (w) => { where = { ...where, ...w }; }, add: (kind, details) => log.append({ source: 't', kind, details }) }; };
 const hole = (x, z, blocks = 50) => ({ from: { x: x[0], y: 64, z: z[0] }, to: { x: x[1], y: 50, z: z[1] }, x, y: [50, 64], z, blocks });
@@ -27,4 +27,8 @@ test('places of others are kept with who was there and how the bed stands, its o
 test('a table it put down to work at and left there is its own, whoever stands beside it; one it took along again is nowhere', () => {
   const { log, add } = make(); add('action_result', { ok: true, skill: 'craft', message: 'Placed crafting_table at (5, 64, 5).\nCollected 0 crafting_table.' }); add('action_result', { ok: true, skill: 'craft', message: 'Placed furnace at (90, 64, 5).\nCollected 1 furnace.' });
   add('others_place_seen', { block: 'crafting_table', x: 5, y: 64, z: 5, with: ['Ola'] }); assert.ok(isOwn(log, { x: 5, y: 64, z: 5 })); assert.deepEqual(othersPlaces(log), []); assert.deepEqual(ownPlaces(log).map((p) => p.things), [{ crafting_table: 1 }]); log.close();
+});
+test('a bed beside its own floor is not its own bed, unless it set it there', () => {
+  const { log, add } = make(); add('block_placed', { x: 5, y: 67, z: 5, block: 'birch_planks' }); add('action_result', { skill: 'place', ok: true, args: { block: 'chest', x: 9, y: 66, z: 5 } }); add('action_result', { skill: 'place', ok: false, args: { block: 'white_bed', x: 5, y: 66, z: 5 } });
+  assert.equal(putItself(log, { block: 'white_bed', x: 5, y: 66, z: 5 }), false); assert.equal(putItself(log, { block: 'chest', x: 9, y: 66, z: 5 }), true); log.close();
 });
