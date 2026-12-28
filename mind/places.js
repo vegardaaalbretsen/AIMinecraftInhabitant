@@ -30,8 +30,8 @@ export function namesToKeep(log, given, { own = [], home = null } = {}) {
   const holes = diggings(log); const known = namedPlaces(log);
   return (given ?? []).filter((g) => g?.name?.trim() && ['x', 'y', 'z'].every((k) => Number.isFinite(g[k])))
     .filter((g) => holes.some((h) => within(h, g, 6) || near3(h.to, g, 6) || (h.from && near3(h.from, g, 6))) || [...own, home].some((p) => p && near3(p, g, 16)))
-    .filter((g) => !known.some((k) => k.name === g.name.trim() && k.use === g.use && near3(k, g, 3))).slice(0, 6)
-    .map((g) => ({ name: g.name.trim().slice(0, 60), use: String(g.use ?? '').slice(0, 200), x: Math.round(g.x), y: Math.round(g.y), z: Math.round(g.z) }));
+    .filter((g) => !known.some((k) => k.name === g.name.trim() && (k.kind ?? 'other') === (g.kind ?? 'other') && near3(k, g, 16))).slice(0, 6)
+    .map((g) => ({ name: g.name.trim().slice(0, 60), kind: g.kind ?? 'other', use: String(g.use ?? '').slice(0, 200), x: Math.round(g.x), y: Math.round(g.y), z: Math.round(g.z) }));
 }
 
 /** The part of a hole that an old action's words still show: before dug_out there was nothing else. */

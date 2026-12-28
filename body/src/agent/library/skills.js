@@ -4097,6 +4097,12 @@ async function getFree(bot) {
     }
 }
 
+/** Whether it can get ten blocks away from here without breaking anything: if not, it is shut in. */
+async function walksOut(bot) {
+    const free = new pf.Movements(bot); free.canDig = false; const p = bot.entity.position;
+    return (await searchPath(bot, free, new pf.goals.GoalInvert(new pf.goals.GoalNear(p.x, p.y, p.z, 10)), 500)).status === 'success';
+}
+
 export async function goToGoal(bot, goal) {
     /**
      * Navigate to the given goal. Use doors and attempt minimally destructive movements.
@@ -4187,6 +4193,11 @@ export async function goToGoal(bot, goal) {
     }
     else {
         const blocked = [...no_tool].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name]) => name);
+        // shut in on every side, with no door: only then a way through what somebody has built (see body/inhabitant/leftovers.js)
+        destructiveMovements.mayBreakBuilt = true;
+        const through = bot.pathfinder.getPathTo(destructiveMovements, goal, pathfind_timeout).status === 'success' && bot.entity.position.distanceTo(new Vec3(goal.x ?? Infinity, goal.y ?? 0, goal.z ?? 0)) < 24 && !(await walksOut(bot));
+        destructiveMovements.mayBreakBuilt = through;
+        if (through) log(bot, `There is no way but through a wall that somebody built: it breaks through.`);
         log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
             (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.` : ''));
     }

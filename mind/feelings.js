@@ -8,7 +8,7 @@ import { instincts } from './instincts.js';
 const DAY = 24000;
 const HALF_LIFE = 8000; // ticks after which half of a push on the mood is left: a third of a day
 export const SICK_OF_IT = 0.6;
-export const DRIVES = ['supplies', 'curiosity', 'pride', 'company', 'comfort', 'attachment', 'fear'];
+export const DRIVES = ['supplies', 'curiosity', 'pride', 'company', 'comfort', 'attachment', 'fear', 'beauty'];
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 const two = (v) => Math.round(v * 100) / 100 || 0;
 
@@ -106,6 +106,8 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   // what the log does not hold is not claimed: it is felt as half urgent, and said to be unknown
   const drive = (k, d, days, said, never) => add(k, d == null ? 0.5 : d / days, d == null ? never : `${ago(d)} since it last ${said}`);
   const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);
+  // how the land about it looks: what it minds of that is its own, from its temperament
+  const l = p.leftovers; if (l?.near) add('beauty', between(l.near / 12 + l.near_blocks / 80, 0, 1), `within 32 blocks stand ${l.near} pillars, rows and loose blocks that were only put up to get somewhere, ${l.near_blocks} blocks in all`);
   drive('curiosity', since(['first_impressions']), 2, 'came across anything new', 'it remembers nothing new yet');
   drive('pride', since(['project_finished', 'goal_finished']), 2, 'finished a piece of work', 'it remembers no finished work yet');
   drive('company', since(['person_met', 'received', 'heard']), 3, 'saw or heard anyone', 'it does not remember seeing anyone');

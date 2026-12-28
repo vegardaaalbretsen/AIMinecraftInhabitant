@@ -56,7 +56,7 @@ export const siteWords = (w) => [w.above.length && `${w.above.length} blocks sti
 function nearest(bot, list) { const p = bot.entity.position; let best = 0; for (let i = 1; i < list.length; i++) if (p.distanceTo(new Vec3(list[i].x, list[i].y, list[i].z)) < p.distanceTo(new Vec3(list[best].x, list[best].y, list[best].z))) best = i; return list.splice(best, 1)[0]; }
 
 /** Takes up what lies about on the plot: it is what the holes are filled with. */
-async function takeUp(bot, { x0, x1, z0, z1, y }) {
+export async function takeUp(bot, { x0, x1, z0, z1, y }) {
   const lies = () => Object.values(bot.entities).filter((e) => e.name === 'item' && e.position.x >= x0 - 2 && e.position.x <= x1 + 3 && e.position.z >= z0 - 2 && e.position.z <= z1 + 3 && Math.abs(e.position.y - y) < 5);
   const been = new Set(); const until = Date.now() + 40_000;
   while (!bot.interrupt_code && Date.now() < until) {

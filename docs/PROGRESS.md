@@ -4,6 +4,8 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- 28 Dec 22:20 UTC: homes are kept whole, places have a sort, and pillars are noticed. `node tools/tidy-test.js` passed 8 of 8 in `dev` (pillar of nine taken down, items picked up, in by the door, own wall left alone, no cell indoors, hole mended, out when shut in). To watch in the lives: whether they take their pillars down and mend what is open. Pillars from before this are noticed only from three blocks high and in sight. How a place looks to them is still blocks and counts, not a picture.
+
 - 28 Dec 21:10 UTC, live in `vegard2`, `frida2` and `toto4`:
   - People within 32 blocks are noticed, also behind a tree or a wall, unless they sneak. Passed with two test players in `dev`; not yet watched in a life.
   - The ready-made `quarry` is gone; stone comes from `dig_way`, begun at a place of their choosing. They are told how the land lies for digging down. Read on real terrain in `dev`; the digging itself was left to the human to watch.

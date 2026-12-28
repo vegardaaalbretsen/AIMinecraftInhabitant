@@ -8,6 +8,7 @@ import { FINISH_KINDS } from './finish.js';
 import { SIZES, MAX_PARTS } from './plan.js';
 import { LASTS } from './goals.js';
 import { SHOWS } from './promises.js';
+import { PLACE_KINDS } from './kinds.js';
 
 export const finishVocabulary = () => Object.entries(FINISH_KINDS)
   .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
@@ -46,7 +47,7 @@ export const PLAN_SCHEMA = closed({
   design: { ...closed({ wish: text, from_old: { type: 'boolean' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } }), type: ['object', 'null'] },
   plan: { type: 'array', items: closed({ what: text, finish: FINISH_SCHEMA }) },
   meanwhile: { ...closed({ what: text, finish: FINISH_SCHEMA }), type: ['object', 'null'] },
-  places: { type: 'array', items: closed({ name: text, use: text, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' } }) },
+  places: { type: 'array', items: closed({ name: text, kind: { type: 'string', enum: Object.keys(PLACE_KINDS) }, use: text, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' } }) },
 });
 
 const SLEEP_FROM = 12542; // the time of day from which the game lets a player sleep
@@ -159,7 +160,7 @@ In meanwhile goes one more piece of work, with a finish test like the parts: wha
 
 What has been begun is there to be gone on with: a hole, a wall, a store. The world as ${s.name} knows it, below, says where each is, how large, and where the work stopped. Gone on with, one place grows and the way there is made already; begun anew, there are two small ones. Which it is to be, say in the part, with the place.
 
-In places goes what ${s.name} calls the places it goes back to, as anybody has a word for the spots of their life. name: its own word; use: what the place is to it and what goes on there; x y z: where it begins or stands. Only places that are there already. A name stays until another is given, so places is [] when there is nothing new to name.
+In places goes what ${s.name} calls the places it goes back to, as anybody has a word for the spots of their life. name: its own word; kind: what sort of place it is, other when none of them fits or it is somebody else's; use: what the place is to it and what goes on there; x y z: where it begins or stands. Only places that are there already. A name stays until another is given, so places is [] when there is nothing new to name.
 
 When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
 
@@ -277,6 +278,19 @@ export function formatNeeds(n) {
   return Object.entries(n ?? {}).map(([k, v]) => `- ${k}: ${v.level} (${v.why})`).join('\n');
 }
 
+/** What lies about, the same kind close together as one. */
+export function lyingWords(items) {
+  const heaps = [];
+  for (const e of items) { const name = e.name.slice(5); const h = heaps.find((o) => o.name === name && o.from === e.from && Math.hypot(o.x - e.x, o.z - e.z) <= 4); if (h) h.count += e.count ?? 1; else heaps.push({ ...e, name, count: e.count ?? 1 }); }
+  return heaps.slice(0, 10).map((h) => `${h.count} ${h.name} at ${h.x} ${h.y} ${h.z}, ${h.distance} away${h.from ? `, thrown there by ${h.from}` : ''}`).join('; ');
+}
+
+/** Its own building, from within, and what is missing from it. */
+const ownWords = (o) => `${o.indoors ? 'It is indoors, in a building of its own, with walls of it on every side and its roof overhead.' : ''}${o.gone ? ` Gone from what it has built: ${o.some.map((g) => `${g.block} at ${g.x} ${g.y} ${g.z}`).join('; ')}${o.gone > o.some.length ? ` and ${o.gone - o.some.length} more` : ''}. Where a block is gone from a wall or a roof the building is open; put back, it is whole again.` : ''}`.trim();
+const thing = (g) => `${g.shape} of ${g.of} at ${g.x} ${g.y} ${g.z}`;
+/** What stands about that is no building and grew there by nobody's wish. */
+const leftWords = (l) => `Standing in the land, put there only to climb, cross or close something, and there for good until somebody takes it down: ${l.list.map((g) => `${thing(g)}, ${g.distance} away${g.own ? '' : ' (it does not remember putting it there)'}`).join('; ')}${l.total > l.list.length ? `; and ${l.total - l.list.length} more` : ''}.`;
+
 /** How the land lies for going down into it (body/inhabitant/footing.js). */
 export const groundWords = (places) => places.map((g) => `${g.here ? 'from where it stands' : `from ${g.x} ${g.y} ${g.z}, ${g.distance} blocks away`}: ${Object.entries(g.ways).map(([n, w]) => `${n} ${w.then ? `${w.free}, then ${w.then}` : `${w.free} or more`}`).join(', ')}`).join('; ');
 
@@ -285,7 +299,8 @@ export function formatPerception(p, home) {
   const blocks = Object.entries(p.blocks ?? {}).sort((a, b) => a[1].nearest.distance - b[1].nearest.distance).slice(0, 30)
     .map(([n, b]) => `${n} x${b.count} (nearest at ${b.nearest.x} ${b.nearest.y} ${b.nearest.z}, ${b.nearest.distance} away)`);
   const people = (p.entities ?? []).filter((e) => e.kind === 'player');
-  const ents = (p.entities ?? []).filter((e) => e.kind !== 'player').slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
+  const lying = (p.entities ?? []).filter((e) => String(e.name).startsWith('item:'));
+  const ents = (p.entities ?? []).filter((e) => e.kind !== 'player' && !String(e.name).startsWith('item:')).slice(0, 12).map((e) => `${e.name}${e.called ? ` called "${e.called}"` : ''}${e.young ? ' (young)' : ''}${e.wool ? ` (${e.wool === 'sheared' ? 'sheared' : `${e.wool} wool`})` : ''}${e.lead ? ` (${e.lead})` : ''}${'holds' in e ? (e.holds ? ` holding ${e.holds}` : ' (empty)') : ''}${e.hostile ? ' (hostile)' : ''} at ${e.x} ${e.y} ${e.z}, ${e.distance} away`);
   const signs = (p.signs ?? []).slice(0, 8).map((s) => `at ${s.x} ${s.y} ${s.z}: ${s.lines.length ? `"${s.lines.join(' / ')}"` : 'blank'}`);
   const inv = Object.entries(p.inventory ?? {}).map(([k, v]) => `${k} x${v}${p.wear?.[k] != null && /_pickaxe$|_axe$|_shovel$/.test(k) ? ` (good for ${p.wear[k]} more blocks)` : ''}`);
   return [
@@ -303,6 +318,9 @@ export function formatPerception(p, home) {
     p.furniture?.length ? `Beds, tables, chests and furnaces in sight, each by itself: ${p.furniture.map((f) => `${f.name} at ${f.x} ${f.y} ${f.z}, ${f.distance} away (${useOf(f.name)}${f.over ? `; ${f.over.name} lies right on top of it, so nobody can sleep in it` : ''})`).join('; ')}. What stands here already need not be made again.` : null,
     `Seen further away: ${Object.keys(p.far ?? {}).length ? Object.entries(p.far).map(([n, b]) => `${n} (at ${b.x} ${b.y} ${b.z}, ${b.distance} away)`).join('; ') : 'nothing new'}.`,
     `People it sees: ${people.length ? `${people.map((e) => `${e.name} at ${e.x} ${e.y} ${e.z}, ${e.distance} away${e.behind ? ' (something is between, the name shows)' : ''}`).join('; ')}. Where they are needs no asking` : 'nobody'}.`,
+    p.own_building?.indoors || p.own_building?.gone ? ownWords(p.own_building) : null,
+    lying.length ? `Lying on the ground, for whoever walks over it: ${lyingWords(lying)}. After five minutes it is gone.` : null,
+    p.leftovers?.total && !p.walled_in && !p.closed_space ? leftWords(p.leftovers) : null,
     `Creatures and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     p.online ? `Players in this world at this moment, near or far: ${(p.online_called ?? p.online).join(', ') || 'nobody else'}. Nobody else is in it now.` : null,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
@@ -377,7 +395,7 @@ export function formatResult(r) {
   const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
     ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
   return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
-    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.ok && r.details?.told ? `, ${r.details.told}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.details?.under_water ? `, the one at ${r.details.under_water.x} ${r.details.under_water.y} ${r.details.under_water.z} with ${r.details.under_water.deep} blocks of water over it: one breath lasts 15 seconds, and under water a block takes five times as long to break` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.ok && r.details?.told ? `, ${r.details.told}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.details?.under_water ? `, the one at ${r.details.under_water.x} ${r.details.under_water.y} ${r.details.under_water.z} with ${r.details.under_water.deep} blocks of water over it: one breath lasts 15 seconds, and under water a block takes five times as long to break` : ''}${r.details?.left_standing?.length ? `. It left standing behind it: ${r.details.left_standing.map(thing).join('; ')}` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
 }
 
 export function formatBlocked(b) {

@@ -2,6 +2,7 @@
 // It runs through Mindcraft's ActionManager, so the reflexes (modes) can interrupt it as they would any action.
 import { SKILLS, checkArgs, inv } from './skills.js';
 import { watchEffort } from './effort.js';
+import { isSheltered } from '../src/agent/library/skills.js';
 
 /** Sorts a Mindcraft log message into a reason, for skills that ended without the game showing them finished. */
 export function reasonFromMessage(msg) {
@@ -57,11 +58,13 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     const before = inv(bot);
     actions.timedout = false; // Mindcraft never resets this flag after a timeout
     let details;
-    const effort = watchEffort(bot);
+    const effort = watchEffort(bot); if (bot.inhabitant) bot.inhabitant.doing = name;
     const r = await actions.runAction(`action:${name}`, async () => { details = await skill.run(bot, args); }, { timeout: skill.timeout_s / 60 });
-    if (current === me) current = null;
+    if (current === me) { current = null; if (bot.inhabitant) bot.inhabitant.doing = null; }
     const change = inventoryChange(before, inv(bot)); const byHand = effort();
     const base = { message: [String(r.message ?? '').replace(/^Action output:\n/, '').slice(-1500), byHand].filter(Boolean).join('\n'), ...change, details: details && typeof details === 'object' ? details : undefined };
+    let left = []; try { left = isSheltered(bot) ? [] : bot.inhabitant?.leftovers?.since?.(started) ?? []; } catch { /* the world is not there */ }
+    if (left.length) base.details = { ...(base.details ?? {}), left_standing: left.slice(0, 4) };
 
     if (me.died) return result(false, { ...base, reason: 'died' });
     // The game decides (rule 5): a skill stopped, cut off or timed out just after the work was done has finished.

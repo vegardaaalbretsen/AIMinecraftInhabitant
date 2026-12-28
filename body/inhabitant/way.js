@@ -27,7 +27,8 @@ const SHUT = new Set(); // what it set itself to close a way behind it: it may o
 
 /** What stands in the way that is no ground: a trunk, a wall, a chest. Deep in the ground cobblestone is a hole it closed itself. */
 function inTheWay(bot, p) {
-  const n = nameAt(bot, p); if (!n || !solid(bot, p) || GROUND.test(n) || /^(snow|\w*ice|obsidian|magma_block|\w*amethyst\w*|sculk\w*)$/.test(n)) return null;
+  const n = nameAt(bot, p); if (n && solid(bot, p) && bot.inhabitant?.leftovers?.isBuilt?.({ name: n, position: p })) return `${n} of a building`;
+  if (!n || !solid(bot, p) || GROUND.test(n) || /^(snow|\w*ice|obsidian|magma_block|\w*amethyst\w*|sculk\w*)$/.test(n)) return null;
   return SHUT.has(`${p}`) || (/^cobble/.test(n) && (buried(bot, p) || ownDigging(bot, p, 1))) ? null : n;
 }
 
