@@ -3,6 +3,7 @@
 // or saw itself is in here, or what somebody told it, and then as their words (rule 7).
 import { toldPlace } from './instincts.js';
 import { describeAsks } from './ask.js';
+import { leftStanding } from './own.js';
 
 const JOINED = 4;  // blocks: dug this close to another hole, it is the same one
 const ONE = 16;    // blocks: things of others this close together are one place
@@ -43,7 +44,7 @@ export function diggings(log) {
 export function othersPlaces(log) {
   const out = [];
   for (const r of log.db.prepare("SELECT mc_day, details FROM events WHERE kind = 'others_place_seen' ORDER BY id").all()) {
-    const d = JSON.parse(r.details); let p = out.find((o) => flat(o, d) <= ONE);
+    const d = JSON.parse(r.details); if (isOwn(log, d)) continue; let p = out.find((o) => flat(o, d) <= ONE);
     if (!p) out.push(p = { x: d.x, y: d.y, z: d.z, things: new Map(), who: new Set(), room: null });
     p.things.set(`${d.x},${d.y},${d.z}`, d.block); for (const n of d.with ?? []) p.who.add(n); p.room = d.room ?? p.room; p.day = r.mc_day;
   }
@@ -52,6 +53,7 @@ export function othersPlaces(log) {
 
 /** Whether something standing there is its own: it put it there, or sleeps in it. A bed and a door are two blocks. */
 export function isOwn(log, t) {
+  if (leftStanding(log).some((l) => Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) <= 1)) return true;
   return !!log.db.prepare(`SELECT 1 FROM events WHERE (kind IN ('block_placed', 'home_set') AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1)
     OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND ABS(json_extract(details, '$.args.x') - $x) + ABS(json_extract(details, '$.args.y') - $y) + ABS(json_extract(details, '$.args.z') - $z) <= 1) LIMIT 1`).get({ $x: t.x, $y: t.y, $z: t.z });
 }

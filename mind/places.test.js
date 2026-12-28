@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
+import { ownPlaces } from './own.js';
 import { diggings, othersPlaces, isOwn, describeKnown } from './places.js';
 
 const make = () => { let where = { mc_day: 0, x: 0, y: 64, z: 0, dimension: 'overworld' }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); return { log, at: (w) => { where = { ...where, ...w }; }, add: (kind, details) => log.append({ source: 't', kind, details }) }; };
@@ -21,4 +22,9 @@ test('places of others are kept with who was there and how the bed stands, its o
   add('others_place_seen', { block: 'red_bed', x: 50, y: 64, z: 5, with: ['Ola'], room: { closed: true, floor: 9 } }); add('others_place_seen', { block: 'chest', x: 52, y: 64, z: 5, with: [] }); add('person_met', { name: 'Ola', x: 51, y: 64, z: 5 });
   assert.equal(othersPlaces(log).length, 1); const w = describeKnown(log, { x: 0, y: 64, z: 5 }, (n) => n, [{ name: 'Ola', called: 'Ola' }]);
   assert.match(w[0], /saw Ola, around 50 64 5, 50 blocks from here: 1 red_bed, 1 chest; the bed stands in a closed room with 9 blocks/); assert.match(w[1], /Ola: last seen on day 0 at 51 64 5/); log.close();
+});
+
+test('a table it put down to work at and left there is its own, whoever stands beside it; one it took along again is nowhere', () => {
+  const { log, add } = make(); add('action_result', { ok: true, skill: 'craft', message: 'Placed crafting_table at (5, 64, 5).\nCollected 0 crafting_table.' }); add('action_result', { ok: true, skill: 'craft', message: 'Placed furnace at (90, 64, 5).\nCollected 1 furnace.' });
+  add('others_place_seen', { block: 'crafting_table', x: 5, y: 64, z: 5, with: ['Ola'] }); assert.ok(isOwn(log, { x: 5, y: 64, z: 5 })); assert.deepEqual(othersPlaces(log), []); assert.deepEqual(ownPlaces(log).map((p) => p.things), [{ crafting_table: 1 }]); log.close();
 });

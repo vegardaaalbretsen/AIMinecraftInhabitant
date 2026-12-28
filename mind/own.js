@@ -9,15 +9,26 @@ const sum = (o) => Object.values(o ?? {}).reduce((s, n) => s + n, 0);
 const list = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${v} ${k}`).join(', ');
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Tables and the like it put down in the middle of other work and did not take up again: the action's words are the only trace. */
+export function leftStanding(log) {
+  const out = [];
+  for (const r of log.db.prepare("SELECT id, mc_day, json_extract(details, '$.message') m FROM events WHERE kind = 'action_result' AND json_extract(details, '$.message') LIKE '%Placed %' ORDER BY id").all()) {
+    for (const [, block, x, y, z] of r.m.matchAll(/Placed ([a-z_]+) at \((-?\d+), (-?\d+), (-?\d+)\)/g)) if (FURNITURE.test(block) && !new RegExp(`(Collected|Picked up) [1-9]\\d* ${block}`).test(r.m)) out.push({ id: r.id, day: r.mc_day ?? 0, block, x: +x, y: +y, z: +z });
+  }
+  return out;
+}
+
 /** The places where it has put things that stay, most of its work first. @param {any} log */
 export function ownPlaces(log) {
   const spots = new Map(); // "x,y,z" -> {x, y, z, block, day, built}
   const put = (d, block, day, built) => { if (d?.x != null && block) spots.set(`${d.x},${d.y},${d.z}`, { x: d.x, y: d.y, z: d.z, block, day, built }); };
   const stores = new Map(); // chests it put things into, before chests were remembered on their own
+  const left = leftStanding(log);
   const rows = log.db.prepare(`SELECT id, mc_day, x, y, z, kind, details FROM events WHERE kind = 'block_placed' OR kind = 'home_set'
     OR (kind = 'action_result' AND json_extract(details, '$.ok') = 1 AND json_extract(details, '$.skill') IN ('place', 'dig', 'store', 'take')) ORDER BY id`).all();
   let day = 0;
   for (const r of rows) {
+    while (left.length && left[0].id <= r.id) { const l = left.shift(); put(l, l.block, l.day, false); }
     const d = JSON.parse(r.details); day = Math.max(day, r.mc_day ?? 0); // a clock set back does not make it younger
     if (r.kind === 'block_placed') put(d, d.block, day, true);
     else if (r.kind === 'home_set') put(d, 'bed', day, false);
@@ -32,6 +43,7 @@ export function ownPlaces(log) {
       chest.day = day;
     }
   }
+  for (const l of left) put(l, l.block, l.day, false);
   const places = [];
   for (const s of spots.values()) {
     const weight = s.block === 'bed' ? 20 : FURNITURE.test(s.block) ? 3 : 1;
@@ -43,7 +55,7 @@ export function ownPlaces(log) {
     if (FURNITURE.test(s.block) || s.block === 'bed') p.things[s.block] = (p.things[s.block] ?? 0) + 1; else p.blocks++;
     const c = stores.get(`${s.x},${s.y},${s.z}`); if (c && Object.keys(c).length) p.stored.push({ x: s.x, y: s.y, z: s.z, contents: c });
   }
-  return places.filter((p) => p.weight >= LEAST).sort((a, b) => b.weight - a.weight).map((p) => ({ ...p, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) }));
+  return places.filter((p) => p.weight >= LEAST || Object.keys(p.things).length).sort((a, b) => b.weight - a.weight).map((p) => ({ ...p, x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z) }));
 }
 
 /** @param {object[]} places @param {any} where @param {Set<string>} opened chests ("x,y,z") told of elsewhere, from what it saw in them */
