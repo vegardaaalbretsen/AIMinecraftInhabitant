@@ -597,7 +597,7 @@ export class Mind {
     this.homeLookedAt = Date.now();
     let r = null; try { r = await this.body.room(b); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (!r?.loaded) return;
-    const same = (h) => JSON.stringify([h.gone, h.closed, h.roof, h.open_sides, h.floor, h.door, h.walls, h.inside, h.outside]);
+    const same = (h) => JSON.stringify([h.gone, h.over, h.closed, h.roof, h.open_sides, h.floor, h.door, h.walls, h.inside, h.outside]);
     const before = this.#homeState();
     if (before && same(before) === same(r)) return;
     this.homeSeen = { ...r, ...b, mc_day: w.mc_day };

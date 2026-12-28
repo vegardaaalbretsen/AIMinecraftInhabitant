@@ -355,6 +355,7 @@ function furnish(d, fr, put, out, { room, levels, W, D, inner, keep, held = () =
   const used = new Map(); const spots = `${inner} to ${W - 1 - inner} across and ${inner} to ${D - 1 - inner} back`;
   const at = (x, fy, z) => `${x},${fy + 1},${z}`; const ladder = new Set(out.blocks.filter((b) => b.block === 'ladder').map((b) => `${b.x},${b.y},${b.z}`));
   const why = (x, fy, z) => { const w = fr.world(x, fy + 1, z); return !room.has(k2(x, z)) ? 'is not inside the room' : used.has(at(x, fy, z)) ? `is taken by the ${used.get(at(x, fy, z))}` : d.details?.length && held(x, fy + 1, z) && !ladder.has(`${w.x},${w.y},${w.z}`) ? `is where the ${held(x, fy + 1, z)} stands that is drawn there` : ladder.has(`${w.x},${w.y},${w.z}`) ? 'is where the ladder goes up' : keep.get(at(x, fy, z)) ? `is ${keep.get(at(x, fy, z))}` : null; };
+  const over = (x, fy, z) => { if (!d.details?.length) return null; const w = fr.world(x, fy + 2, z); const h = ladder.has(`${w.x},${w.y},${w.z}`) ? null : held(x, fy + 2, z); return h && !/^\w*(torch|lantern|glass|glass_pane|slab|stairs|carpet|sign|banner|leaves|button|chain|fence|vine|trapdoor|bars) /.test(`${h} `) ? h : null; };
   // a room with corners cut off or parts standing out is not told as a full rectangle: that was answered with a plain one
   const plain = room.size === (W - 2 * inner) * (D - 2 * inner);
   const roomWords = (x, z, fy) => { const free = [...room].map(parse).filter((c) => !why(c[0], fy, c[1])); if (!free.length) return 'no spot on that floor is free: what is drawn there fills all of it (a box with hollow true, or without its middle, leaves the room open)';
@@ -363,7 +364,8 @@ function furnish(d, fr, put, out, { room, levels, W, D, inner, keep, held = () =
     const [x, z] = c.at; const fy = levels[(c.floor ?? 1) - 1]; const bad = why(x, fy, z);
     if (bad) { out.questions.push(`The ${c.block} at [${x}, ${z}] ${bad}; ${roomWords(x, z, fy)}. Where should it stand?`); continue; }
     if (!/_bed$/.test(c.block)) { used.set(at(x, fy, z), c.block); put(x, fy + 1, z, c.block, `the ${c.block} in the room`, 'contents'); continue; }
-    const head = (c.head ? [c.head] : ['back', 'left', 'right', 'front']).find((h) => !why(x + LOCAL[h][0], fy, z + LOCAL[h][1]));
+    const lid = [[x, z], ...(c.head ? [[x + LOCAL[c.head][0], z + LOCAL[c.head][1]]] : [])].map(([i, j]) => over(i, fy, j)).find(Boolean); if (lid) { out.questions.push(`The ${c.block} at [${x}, ${z}] has the ${lid} right on top of it, and nobody can sleep under that: a bed needs the block above it free. Where should it stand?`); continue; }
+    const head = (c.head ? [c.head] : ['back', 'left', 'right', 'front']).find((h) => !why(x + LOCAL[h][0], fy, z + LOCAL[h][1]) && !over(x + LOCAL[h][0], fy, z + LOCAL[h][1]));
     if (!head) { out.questions.push(`The ${c.block} at [${x}, ${z}] is two blocks long, and there is no room for its head${c.head ? ` towards the ${c.head}` : ''}. Where should it stand, and which way (head)?`); continue; }
     const [hx, hz] = LOCAL[head]; const facing = fr.dir(hx, hz); used.set(at(x, fy, z), c.block); used.set(at(x + hx, fy, z + hz), c.block);
     put(x, fy + 1, z, c.block, `the ${c.block} in the room`, 'contents', { facing, part: 'foot' }); put(x + hx, fy + 1, z + hz, c.block, `the head of the ${c.block}`, 'contents', { facing, part: 'head' }, true);

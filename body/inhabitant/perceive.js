@@ -4,6 +4,7 @@ import Vec3 from 'vec3';
 import { canSeeEntity } from './known.js';
 import { scan } from './scan.js';
 import { darkSpots, glow, GLOWS } from './light.js';
+import { furnitureOf } from './spots.js';
 import { closedSpace, makeable, oreLeft } from './possible.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
@@ -69,6 +70,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     online: Object.keys(bot.players ?? {}).filter((n) => n !== bot.username), // the list any player can call up
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
     is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, thundering: !!bot.isRaining && bot.thunderState > 0, sleeping: !!bot.isSleeping,
+    furniture: safe(() => furnitureOf((p) => bot.blockAt(p, false), near)) ?? [], // each bed, table and chest by itself
     in_water: !!me.isInWater, on_ground: !!me.onGround,
     lit: !scanBlocks ? null : safe(() => darkSpots((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), !!bot.time?.isDay, (p) => bot.inhabitant?.recalls?.(p) != null, glow((p) => bot.blockAt(p, false), (bot.inhabitant?.remembered?.(GLOWS, 26) ?? []).slice(-40)))) ?? null,
     roof: roofAbove(bot), walled_in: walledIn(bot),

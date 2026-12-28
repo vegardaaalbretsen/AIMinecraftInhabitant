@@ -15,7 +15,8 @@ import { isHostile } from '../src/agent/library/mobs.js';
 import { perceive } from './perceive.js';
 import Vec3 from 'vec3';
 
-import { bedWays, placeBed } from './bed.js';
+import { placeBed } from './bed.js';
+import { NEEDS_ROOM, bedWays, overBed, roomWords } from './spots.js';
 import { inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
@@ -62,6 +63,9 @@ const toStore = (bot, a) => { const keep = String(a.keep ?? '').split(/[,\s]+/).
 const worn = (bot) => [5, 6, 7, 8].map((s) => bot.inventory.slots[s]?.name).filter(Boolean);
 const ARMOUR = /_(helmet|chestplate|leggings|boots)$/;
 const wornBefore = new WeakMap(); // the arguments of a running craft -> what it wore when that began
+
+/** The nearest bed it can lie down in; one with something on top only when there is no other. */
+const goodBed = (bot) => { const at = (p) => bot.blockAt(p, false); const beds = bot.findBlocks({ matching: (b) => !!b && b.name.endsWith('_bed'), maxDistance: 32, count: 12 }).map((p) => bot.blockAt(p)).filter(Boolean); return beds.find((b) => !overBed(at, b.position)) ?? beds[0] ?? null; };
 
 export const SKILLS = {
   go_to: {
@@ -167,8 +171,8 @@ export const SKILLS = {
       if (!has(bot, a.block)) miss.push(`a ${a.block} in its inventory`);
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
       // What stands there is only said when it can be seen; otherwise it walks up and finds out.
-      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})`);
-      if (a.block.endsWith('_bed') && at && dist(bot, at.position) < 24 && !miss.length && !bedWays(bot, at.position).length) miss.push(`a second free block beside ${a.x} ${a.y} ${a.z}: a bed takes two, end to end`);
+      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})${NEEDS_ROOM.test(a.block) ? roomWords(bot, a.block, at.position) : ''}`);
+      if (a.block.endsWith('_bed') && at && dist(bot, at.position) < 24 && !miss.length && !bedWays(bot, at.position).length) miss.push(`room for a bed at ${a.x} ${a.y} ${a.z}: it takes two free blocks end to end, with nothing on top of either${roomWords(bot, a.block, at.position)}`);
       return miss;
     },
     run: (bot, a) => (a.block.endsWith('_bed') ? placeBed(bot, a.block, new Vec3(a.x, a.y, a.z)) : skills.placeBlock(bot, a.block, a.x, a.y, a.z, 'bottom', true)),
@@ -199,22 +203,24 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a._ate] ?? 0) < (before[a._ate] ?? 0),
   },
   sleep: {
-    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm.',
+    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm, and only in a bed with the block above it free.',
     args: {},
     timeout_s: 720, retry_when: ['sight', 'time'],
     needs: (bot) => {
       const miss = [];
       if (!isNight(bot)) miss.push('night or a thunderstorm');
-      if (!near(bot, '*_bed', 32)) miss.push('a bed it has seen nearby');
+      const bed = goodBed(bot); if (!bed) miss.push('a bed it has seen nearby');
+      const o = bed && overBed((p) => bot.blockAt(p, false), bed.position); if (o) miss.push(`one free block above the bed at ${bed.position.x} ${bed.position.y} ${bed.position.z}: ${o.name} at ${o.x} ${o.y} ${o.z} lies right on it, and nobody can sleep under that. Dig that block away, or take the bed up and set it where it stands free${roomWords(bot, bed.name, bed.position)}`);
       return miss;
     },
     run: async (bot, a) => {
-      const bed = near(bot, '*_bed', 32);
+      const bed = goodBed(bot);
       a._bed = bed ? { x: bed.position.x, y: bed.position.y, z: bed.position.z } : null;
       a._slept = false;
-      const onSleep = () => { a._slept = true; };
-      bot.on('sleep', onSleep);
-      try { await skills.goToBed(bot, bed); } finally { bot.off('sleep', onSleep); }
+      const onSleep = () => { a._slept = true; }; let told = null; const onTold = (m) => { told = String(m); };
+      bot.on('sleep', onSleep); bot.on('actionBar', onTold); // why not, in the game's own words
+      try { await skills.goToBed(bot, bed); } finally { bot.off('sleep', onSleep); bot.off('actionBar', onTold); }
+      if (!a._slept && told) skills.log(bot, `The game says: ${told}`);
       for (let i = 0; i < 20 && bot.isSleeping; i++) await new Promise((r) => setTimeout(r, 100)); // the server says a moment later that it is up
       return { bed: a._bed };
     },

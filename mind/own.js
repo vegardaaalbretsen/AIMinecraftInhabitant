@@ -123,15 +123,15 @@ export function describeHome(h) {
   if (!h) return null;
   const at = `Its bed at ${h.x} ${h.y} ${h.z}`; const seen = h.mc_day != null ? `, as it saw it on day ${h.mc_day}` : '';
   if (h.gone) return `${at} is gone${seen}.`;
-  const out = h.outside ?? [];
+  const out = h.outside ?? []; const lid = h.over ? ` But ${h.over.name} at ${h.over.x} ${h.over.y} ${h.over.z} lies right on top of the bed: nobody can sleep in it until that block is gone.` : '';
   if (h.closed) {
-    return [`${at} stands in a closed room${seen}: ${h.floor} blocks of floor, ${h.door ? 'with a door' : 'without a door, so it digs its way in and out'}, its walls of ${count(h.walls)}.`,
+    return [`${at} stands in a closed room${seen}: ${h.floor} blocks of floor, ${h.door ? 'with a door' : 'without a door, so it digs its way in and out'}, its walls of ${count(h.walls)}.${lid}`,
       h.inside?.length ? `In it stand ${h.inside.map(spot).join(', ')}.` : 'Nothing else stands in it.',
       out.length ? `Outside it stand ${out.map(spot).join(', ')}.` : ''].filter(Boolean).join(' ');
   }
   const sides = h.open_sides ?? [];
   const bare = out.filter((t) => !t.covered);
-  return [`${at} stands in no closed room${seen}. ${h.roof ? 'There is something overhead' : 'There is no roof over it, only the sky'}, and ${sides.length === 4 ? 'there is no wall on any side' : sides.length ? `there is no wall to the ${sides.join(', ')}` : 'the walls round it have gaps'}: any creature can walk up to it.`,
+  return [`${at} stands in no closed room${seen}. ${h.roof ? 'There is something overhead' : 'There is no roof over it, only the sky'}, and ${sides.length === 4 ? 'there is no wall on any side' : sides.length ? `there is no wall to the ${sides.join(', ')}` : 'the walls round it have gaps'}: any creature can walk up to it.${lid}`,
     out.length ? `Round it stand ${out.map(spot).join(', ')}${bare.length ? `, ${bare.length === out.length ? 'all' : bare.length} of them under the open sky` : ''}.` : ''].filter(Boolean).join(' ');
 }
 
