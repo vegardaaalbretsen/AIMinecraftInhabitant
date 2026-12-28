@@ -42,9 +42,9 @@ export async function withStation(bot, name, work) {
   const p = inv(bot)[name] ? niche(bot, me) : null;
   if (!p) { skills.log(bot, `Closed in here, with no ${name} in reach${inv(bot)[name] ? ' and no wall thick enough to set one into' : ''}. Not opened for it.`); return false; }
   if (!(await skills.breakBlockAt(bot, p.x, p.y, p.z)) || !(await setInto(bot, name, p, me))) return false;
-  try { return await work(); } finally {
-    // a furnace breaks without a pickaxe, but drops nothing: then it stays
-    const left = name === 'furnace' && !Object.keys(inv(bot)).some((n) => n.endsWith('_pickaxe'));
+  let out; try { return (out = await work()); } finally {
+    // a furnace breaks without a pickaxe, but drops nothing: then it stays; and it stays when something was left to burn in it
+    const left = !!out?.told || name === 'furnace' && !Object.keys(inv(bot)).some((n) => n.endsWith('_pickaxe'));
     if (!left && !bot.interrupt_code && bot.blockAt(p, false)?.name === name) {
       try { await skills.breakBlockAt(bot, p.x, p.y, p.z); await wait(900);
         const plug = PLUG.find((n) => inv(bot)[n]); // the wall whole again: with a hole in it, it is not closed in for the next piece of work

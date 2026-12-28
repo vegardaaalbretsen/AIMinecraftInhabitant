@@ -366,7 +366,7 @@ export function formatResult(r) {
   const by = r.reason === 'interrupted' && r.details?.by && !/^action:/.test(r.details.by)
     ? `; its ${String(r.details.by).replace(/^mode:/, '')} reflex took over${r.details.reflex_said ? ` and said: "${r.details.reflex_said.replace(/\s+/g, ' ')}"` : ''}` : '';
   return `- ${r.skill} ${JSON.stringify(r.args)}: ${r.ok ? 'finished' : `did not finish (${r.reason}${r.missing ? `: ${r.missing.join(', ')}` : ''}${by})`}`
-    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.ok && r.details?.told ? `, ${r.details.told}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
+    + `${Object.keys(r.gained ?? {}).length ? `, gained ${JSON.stringify(r.gained)}` : ''}${r.details?.placed ? `, placed ${r.details.placed} blocks` : ''}${r.ok && r.details?.told ? `, ${r.details.told}` : ''}${r.details?.left_of_vein ? `, ${r.details.left_of_vein} more of the same vein in sight` : ''}${r.details?.under_water ? `, the one at ${r.details.under_water.x} ${r.details.under_water.y} ${r.details.under_water.z} with ${r.details.under_water.deep} blocks of water over it: one breath lasts 15 seconds, and under water a block takes five times as long to break` : ''}${r.message && !r.ok ? `. Body: ${String(r.message).slice(-200).replace(/\s+/g, ' ')}` : ''}`;
 }
 
 export function formatBlocked(b) {

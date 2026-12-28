@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { collectOre, isOreName, oreBlock, splitVein } from './vein.js';
+import { collectOre, isOreName, oreBlock, splitVein, waterOver } from './vein.js';
 import { collectTargets } from './skills.js';
 
 const v = (x, y = 0, z = 0) => new Vec3(x, y, z);
@@ -55,4 +55,9 @@ test('asked for diamond or iron, ore in deepslate counts too', () => {
   assert.ok(collectTargets(bot, 'lapis_lazuli').types.includes('deepslate_lapis_ore'));
   assert.deepEqual(['iron', 'deepslate_gold_ore', 'lapis_lazuli', 'ancient_debris'].map(oreBlock), ['iron_ore', 'gold_ore', 'lapis_ore', 'ancient_debris']);
   assert.deepEqual(collectTargets(bot, 'oak_log').types, ['oak_log']);
+});
+
+test('it knows how deep under water ore lies', () => {
+  const bot = { blockAt: (p) => ({ name: p.y <= 8 ? 'water' : 'air' }) };
+  assert.equal(waterOver(bot, v(0)), 8); assert.equal(waterOver(bot, v(0, 8)), 0);
 });
