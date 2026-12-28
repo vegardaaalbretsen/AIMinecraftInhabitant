@@ -52,7 +52,7 @@ if ((existsSync(paper.paperWorldDefaults(life)) && paper.applyAntiXray(server, l
 }
 {
   const rcon = await paper.rconFor(server, life);
-  try { await paper.applyWorldRules(server, rcon); } finally { rcon.close(); }
+  try { await paper.applyWorldRules(server, rcon, life); } finally { rcon.close(); }
 }
 console.log(`[setup] Server "${life.name}" is ready on ${server.host}:${life.port}. Check it with: npm run server:settings -- ${life.name}`);
 

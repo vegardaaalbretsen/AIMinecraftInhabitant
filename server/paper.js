@@ -159,9 +159,12 @@ export function launch(server, life, jar, { onLine } = {}) {
   return { child, ready };
 }
 
+/** The game rules of a world: those of every server, with the life's own on top. */
+export const rulesOf = (server, life) => ({ ...server.gamerules, ...life?.gamerules });
+
 /** Game rules, difficulty and border. Safe to apply on every start. */
-export async function applyWorldRules(server, rcon) {
-  for (const [rule, value] of Object.entries(server.gamerules)) {
+export async function applyWorldRules(server, rcon, life) {
+  for (const [rule, value] of Object.entries(rulesOf(server, life))) {
     const r = await rcon.command(`gamerule ${rule} ${value}`);
     if (!/set|now|already/i.test(r)) throw new Error(`gamerule ${rule}: ${r}`);
   }
@@ -187,9 +190,9 @@ export async function readBack(server, life) {
   row('server.properties server-port', life.port, props.get('server-port'));
   const rcon = await rconFor(server, life);
   try {
-    for (const rule of Object.keys(server.gamerules)) {
+    for (const [rule, value] of Object.entries(rulesOf(server, life))) {
       const r = await rcon.command(`gamerule ${rule}`);
-      row(`gamerule ${rule}`, server.gamerules[rule], r.match(/:\s*(\S+)\s*$/)?.[1] ?? r);
+      row(`gamerule ${rule}`, value, r.match(/:\s*(\S+)\s*$/)?.[1] ?? r);
     }
     const d = await rcon.command('difficulty');
     row('difficulty (live)', server.properties.difficulty, d.match(/is (\w+)/)?.[1]?.toLowerCase() ?? d);
