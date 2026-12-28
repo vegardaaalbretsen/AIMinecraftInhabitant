@@ -9,6 +9,8 @@ import Vec3 from 'vec3';
 import { near, isNight } from './helpers.js';
 import { entityMeta } from './things.js';
 
+import { ANY } from './names.js';
+
 export const WAYS = { north: [0, -1], north_east: [1, -1], east: [1, 0], south_east: [1, 1], south: [0, 1], south_west: [-1, 1], west: [-1, 0], north_west: [-1, -1] };
 const LEG = 24;       // blocks walked at a time
 const TURNS = [0, 45, -45, 90, -90];
@@ -19,10 +21,10 @@ const MINUTES = 4;
 export function inSight(bot, what) {
   const found = Object.values(bot.entities)
     .filter((e) => e !== bot.entity && e.position)
-    .filter((e) => (e.name === 'item' ? dropped(e) : e.name) === what)
+    .filter((e) => { const n = e.name === 'item' ? dropped(e) : e.name; return n === what || (ANY.test(what) && !!n?.endsWith(`_${what}`)); })
     .sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position));
   const e = found.find((x) => !young(bot, x)) ?? found[0];
-  const p = e ? e.position.floored() : (bot.registry.blocksByName[what] ? near(bot, what, 48)?.position : null);
+  const p = e ? e.position.floored() : (ANY.test(what) ? near(bot, `*_${what}`, 48)?.position : bot.registry.blocksByName[what] ? near(bot, what, 48)?.position : null);
   return p ? { x: p.x, y: p.y, z: p.z } : null;
 }
 const dropped = (e) => { try { return e.getDroppedItem()?.name; } catch { return null; } };
@@ -75,7 +77,7 @@ async function search(bot, a) {
     if (!ended && !moved) ended = 'there was no way on';
   }
   // a creature moves on: go up to it, so it is still in sight when the next choice is made
-  if (a._found && !bot.registry.blocksByName[a.what] && !bot.interrupt_code) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(a._found.x, a._found.y, a._found.z, 10)); } catch { /* as close as it got */ } a._found = inSight(bot, a.what) ?? a._found; }
+  if (a._found && !bot.registry.blocksByName[a.what] && !ANY.test(a.what) && !bot.interrupt_code) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(a._found.x, a._found.y, a._found.z, 10)); } catch { /* as close as it got */ } a._found = inSight(bot, a.what) ?? a._found; }
   const at = bot.entity.position.floored(); const walked = Math.round(bot.entity.position.xzDistanceTo(from));
   const told = a._found ? `saw ${a.what} at ${a._found.x} ${a._found.y} ${a._found.z}`
     : `${ended ?? 'cut off'}: did not find ${a.what} on ${walked} blocks ${a.direction}, from ${Math.floor(from.x)} ${Math.floor(from.z)} to ${at.x} ${at.z}${passed.size ? `; creatures it passed: ${[...passed].slice(0, 8).join(', ')}` : ''}`;
@@ -91,7 +93,7 @@ export const SEARCH_SKILLS = {
     needs: (bot, a) => {
       const miss = []; const r = bot.registry;
       if (!WAYS[a.direction]) miss.push(`direction to be one of ${Object.keys(WAYS).join(', ')}`);
-      if (!r.entitiesByName[a.what] && !r.blocksByName[a.what] && !r.itemsByName[a.what]) miss.push(`a creature, block or item called ${a.what}`);
+      if (!r.entitiesByName[a.what] && !r.blocksByName[a.what] && !r.itemsByName[a.what] && !ANY.test(a.what)) miss.push(`a creature, block or item called ${a.what}`);
       return miss;
     },
     run: search,

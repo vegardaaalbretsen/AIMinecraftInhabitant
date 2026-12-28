@@ -21,3 +21,9 @@ export const isNight = (bot) => { const t = bot.time?.timeOfDay ?? 0; return (t 
 export const item = (name) => mc.getItemId(name) != null;
 export const block = (name) => mc.getBlockId(name) != null;
 
+/** What a recipe takes and what of it is not carried, by the recipe that lacks the least. "Ingredients missing" alone was met five times over. */
+export function lacking(recipes, have, name) {
+  const short = (r) => Object.entries(r[0]).map(([k, n]) => [k, n - (have[k] ?? 0)]).filter(([, n]) => n > 0); const sum = (r) => short(r).reduce((s, [, n]) => s + n, 0);
+  const best = [...recipes].sort((a, b) => sum(a) - sum(b))[0]; const words = (l) => l.map(([k, n]) => `${n} ${k}`).join(', ');
+  return `${words(short(best))} more for ${name}: it takes ${words(Object.entries(best[0]))}${best[1]?.craftedCount > 1 ? ` and gives ${best[1].craftedCount}` : ''}`;
+}

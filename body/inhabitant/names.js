@@ -1,7 +1,7 @@
 // Names of items and blocks the game does not have, each with the names that come close. A test for a name that does
 // not exist could never be met. `wool` is no item, for every wool has a colour, but it is a good word for any of them:
 // the mind counts these words over all kinds (ANY in mind/finish.js, the same list).
-const ANY = /^(wool|bed|carpet|log|planks|door|slab|stairs|fence|fence_gate|boat|sapling|leaves|axe|shovel|sword|hoe)$/;
+export const ANY = /^(wool|bed|carpet|log|planks|door|slab|stairs|fence|fence_gate|boat|sapling|leaves|axe|shovel|sword|hoe)$/;
 
 /** @param {any} registry @param {{items?:string[], blocks?:string[]}} a @returns {{name:string, close:string[]}[]} */
 export function unknownNames(registry, { items = [], blocks = [] }) {

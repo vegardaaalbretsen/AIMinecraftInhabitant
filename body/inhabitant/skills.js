@@ -18,7 +18,7 @@ import Vec3 from 'vec3';
 import { placeBed } from './bed.js';
 import { GROWING } from './growing.js';
 import { NEEDS_ROOM, bedWays, overBed, roomWords } from './spots.js';
-import { inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
+import { lacking, inv, has, dist, near, hostilesSeen, hostilesNear, isNight, item, block, NIGHT_FROM, NIGHT_TO } from './helpers.js';
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
 import { SOCIAL } from './social.js';
@@ -135,7 +135,7 @@ export const SKILLS = {
       if (!item(a.item) || !mc.getItemCraftingRecipes(a.item)?.length) return [`a recipe for ${a.item}`];
       const id = mc.getItemId(a.item);
       if (bot.recipesFor(id, null, 1, null).length) return [];
-      if (!bot.recipesFor(id, null, 1, true).length) return [`ingredients for ${a.item}`];
+      if (!bot.recipesFor(id, null, 1, true).length) return [lacking(mc.getItemCraftingRecipes(a.item), inv(bot), a.item)];
       return has(bot, 'crafting_table') || near(bot, 'crafting_table', 16) ? [] : ['a crafting_table, carried or nearby'];
     },
     run: async (bot, a) => {

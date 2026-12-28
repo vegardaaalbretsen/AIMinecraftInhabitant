@@ -21,10 +21,12 @@ export function section(d, dy, width, height) {
   return out;
 }
 
+const SHUT = new Set(); // what it set itself to close a way behind it: it may open that again
+
 /** What stands in the way that is no ground: a trunk, a wall, a chest. Deep in the ground cobblestone is a hole it closed itself. */
 function inTheWay(bot, p) {
   const n = nameAt(bot, p); if (!n || !solid(bot, p) || GROUND.test(n) || /^(snow|\w*ice|obsidian|magma_block|\w*amethyst\w*|sculk\w*)$/.test(n)) return null;
-  return /^cobble/.test(n) && buried(bot, p) ? null : n;
+  return SHUT.has(`${p}`) || (/^cobble/.test(n) && buried(bot, p)) ? null : n;
 }
 
 async function way(bot, a) {
@@ -42,7 +44,7 @@ async function way(bot, a) {
     if ((ended = trouble())) break;
     const next = spot(bot).offset(d[0], dy, d[1]);
     const cells = section(d, dy, width, height).map(([x, y, z]) => next.offset(x, y, z));
-    const foreign = cells.map((p) => inTheWay(bot, p)).find(Boolean); if (foreign) { ended = `${foreign} stands in the way`; break; }
+    const foreign = cells.map((p) => inTheWay(bot, p)).find(Boolean); if (foreign) { const p = cells.find((c) => inTheWay(bot, c)); ended = `${foreign} stands in the way at ${p.x} ${p.y} ${p.z}, which is no ground; \`dig\` takes away a single block, if that one may go`; break; }
     const went = await step(bot, d, dy);
     if (went !== true) { if (!bot.interrupt_code) ended = went === 'open' ? 'the ground ends in open air or water here' : 'it could not get further this way'; break; }
     a._dug++; rememberDug(bot, spot(bot));
@@ -60,11 +62,11 @@ async function way(bot, a) {
   let closed;
   if (a.close_behind === 'yes' && a._dug && !bot.interrupt_code) { // the cut it came through, filled again
     const back = spot(bot).offset(-d[0], 0, -d[1]); closed = true;
-    for (const [x, y, z] of section(d, 1, width, height)) { const p = back.offset(x, y, z); if (solid(bot, p)) continue; const plug = PLUG.find((n) => inv(bot)[n]); if (plug) await skills.placeBlock(bot, plug, p.x, p.y, p.z, 'side', true); closed &&= solid(bot, p); }
+    for (const [x, y, z] of section(d, 1, width, height)) { const p = back.offset(x, y, z); if (solid(bot, p)) continue; const plug = PLUG.find((n) => inv(bot)[n]); if (plug) await skills.placeBlock(bot, plug, p.x, p.y, p.z, 'side', true); closed &&= solid(bot, p); if (solid(bot, p)) SHUT.add(`${p}`); }
   }
   await new Promise((r) => setTimeout(r, 600)); // the last drops
   const now = inv(bot); const at = (p) => ({ x: p.x, y: p.y, z: p.z });
-  a._whole = a._dug >= length;
+  a._whole = a._dug >= length; if (!a._whole && ended) skills.log(bot, `It ended after ${a._dug} blocks: ${ended}.`);
   return { from: at(from), to: at(spot(bot)), length: a._dug, got: Object.fromEntries(Object.keys(now).filter((n) => now[n] > (had[n] ?? 0)).map((n) => [n, now[n] - (had[n] ?? 0)])), ore_seen: seen, torches: trip.lit,
     ended: a._whole ? 'as long as it should be' : (ended ?? 'stopped'), ...(closed === undefined ? {} : { closed_behind: closed }) };
 }
