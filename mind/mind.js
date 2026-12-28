@@ -317,7 +317,7 @@ export class Mind {
             settled = { ...a, site, survey };
             if (site && measured !== JSON.stringify(site)) {
               measured = JSON.stringify(site);
-              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned)}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the same design and the plan for it; otherwise change the design, the place or the plan.`;
+              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings())}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the same design and the plan for it; otherwise change the design, the place or the plan.`;
             }
           }
         }
@@ -443,6 +443,12 @@ export class Mind {
   /** What stands round its bed as it last saw it, if that is still the bed it sleeps in. A bed is two blocks long, and it may have been told of either. */
   #homeState() { const h = this.homeSeen; const b = this.state.home; return h && b && Math.abs(h.x - b.x) + Math.abs(h.y - b.y) + Math.abs(h.z - b.z) <= 1 ? h : null; }
 
+  /** Its bed and what it last saw standing round it. */
+  #ownThings() {
+    const h = this.#homeState(); const b = this.state.home; if (!b || h?.gone) return [];
+    return [{ block: 'its bed', x: b.x, y: b.y, z: b.z }, ...(h?.inside ?? []), ...(h?.outside ?? [])];
+  }
+
   /** Takes in what stands round its bed when it is there, and writes it down when that has changed. */
   async #seeHome(p) {
     const b = this.state.home; const w = p.where;
@@ -544,7 +550,7 @@ export class Mind {
     return {
       meanwhile: describeMeanwhile(this.state.plan?.meanwhile, p, known),
       plan: describePlan(this.state.plan, this.state.project?.state === 'open' && this.state.project.plan_id === this.state.plan?.id ? this.state.project.part : -1, p, known),
-      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned)}` : null,
+      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings())}` : null,
       stores: describeStores([...this.possessions.chests.values()], p.where),
     };
   }

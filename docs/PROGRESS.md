@@ -206,3 +206,9 @@ The night work is asked for again when it is done, and running from a creeper go
 All built, unit tests and `tools/bed-test.js` pass. What it does to the lives still has to be seen: compare deaths, sleep, waiting and searches with 22:04 to 23:02 UTC (Halvor 2 deaths and 18 minutes waiting, Toto 3 deaths and 15 minutes waiting; no sleep).
 
 Live since 08:22 UTC, 28 Dec. Day 48: both went to bed at dusk by themselves (Halvor 12910, Toto 13319) and were asleep with nothing near them. The computer slept from about 23:16 to 08:21 UTC, so the lives stood still then; they reconnected by themselves. Fish and copper golems counted as enemies until 08:22 (salmon were the most common alarm for Toto): fixed. Still to see: that they wake at dawn with the bed as home, and deaths, waiting and searches over several days. Sleeping lasts the whole night (`players_sleeping_percentage` 101), but the lives believe it skips it.
+
+### 28 December 2026, after the first evening of talk
+
+- Seen in the game: at dusk they told each other how it stood, both went to bed and the night was skipped. Toto built his whole room (135 blocks) and made his own pickaxes when told he had none.
+- Not right: the room stands beside his bed, not round it, because he read the design's corner the wrong way. The measurement now says what is covered and what stands outside; not yet seen in the game with a new design.
+- Next: whether Toto puts his bed inside, why both die to skeletons so often (Toto fell from 16 to 2 health in one fight), and the rest of the phase 04 list.
