@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
-import { buried, dryGround, mustGoBack, onGround, ORE_HEIGHTS, ownDigging, PROSPECT_SKILLS, rememberDug } from './prospect.js';
+import { buried, clear, dryGround, mustGoBack, onGround, ORE_HEIGHTS, ownDigging, PROSPECT_SKILLS, rememberDug } from './prospect.js';
 
 /** A world given by a function from x, y, z to a block name. */
 const world = (at) => ({
@@ -56,4 +56,8 @@ test('it walks back out when in trouble, not because a tunnel ended', () => {
   assert.equal(mustGoBack('its pockets are full'), true);
   assert.equal(mustGoBack('the tunnel could not go on'), false);
   assert.equal(mustGoBack('it saw all of the cave it could reach'), false);
+});
+
+test('a tunnel does not take away what somebody has put there', async () => {
+  for (const name of ['chest', 'furnace', 'white_bed', 'oak_door', 'crafting_table']) assert.equal(await clear(world(() => name), P), false, name);
 });
