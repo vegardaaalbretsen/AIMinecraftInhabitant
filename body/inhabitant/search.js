@@ -50,9 +50,9 @@ export function landAt(bot, x, z, y) {
 async function search(bot, a) {
   const from = bot.entity.position.clone(); const until = Date.now() + MINUTES * 60_000; const dark = isNight(bot);
   const far = Math.min(300, Math.max(LEG, a.distance ?? FAR));
-  const passed = new Set(); let ended = null;
+  const passed = new Map(); let ended = null;
   const look = () => {
-    for (const e of Object.values(bot.entities)) if (e !== bot.entity && ['animal', 'water_creature', 'passive', 'mob', 'hostile', 'player'].includes(e.type)) passed.add(e.type === 'player' ? e.username : e.name);
+    for (const e of Object.values(bot.entities)) if (e !== bot.entity && ['animal', 'water_creature', 'passive', 'mob', 'hostile', 'player'].includes(e.type)) { const n = e.type === 'player' ? e.username : e.name; const p = e.position.floored(); if (!passed.has(n)) passed.set(n, { name: n, kind: e.type, x: p.x, y: p.y, z: p.z }); }
     a._found ??= inSight(bot, a.what);
     if (a._found) ended = 'it saw one';
     else if (!dark && isNight(bot)) ended = 'it got dark';
@@ -80,9 +80,9 @@ async function search(bot, a) {
   if (a._found && !bot.registry.blocksByName[a.what] && !ANY.test(a.what) && !bot.interrupt_code) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(a._found.x, a._found.y, a._found.z, 10)); } catch { /* as close as it got */ } a._found = inSight(bot, a.what) ?? a._found; }
   const at = bot.entity.position.floored(); const walked = Math.round(bot.entity.position.xzDistanceTo(from));
   const told = a._found ? `saw ${a.what} at ${a._found.x} ${a._found.y} ${a._found.z}`
-    : `${ended ?? 'cut off'}: did not find ${a.what} on ${walked} blocks ${a.direction}, from ${Math.floor(from.x)} ${Math.floor(from.z)} to ${at.x} ${at.z}${passed.size ? `; creatures it passed: ${[...passed].slice(0, 8).join(', ')}` : ''}`;
+    : `${ended ?? 'cut off'}: did not find ${a.what} on ${walked} blocks ${a.direction}, from ${Math.floor(from.x)} ${Math.floor(from.z)} to ${at.x} ${at.z}${passed.size ? `; creatures it passed: ${[...passed.values()].slice(0, 8).map((o) => (o.kind === 'player' ? o.name : `${o.name} (at ${o.x} ${o.y} ${o.z})`)).join(', ')}` : ''}`;
   skills.log(bot, told);
-  return { found: a._found ?? null, walked, ended, told };
+  return { found: a._found ?? null, walked, ended, told, passed: [...passed.values()].filter((o) => ['animal', 'water_creature', 'passive'].includes(o.kind)).slice(0, 12) };
 }
 
 export const SEARCH_SKILLS = {

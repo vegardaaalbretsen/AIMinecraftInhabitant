@@ -40,15 +40,17 @@ export class Sightings {
 
   /** A search that ended. */
   searched(r, day) {
+    // what it walked past while it looked for something else: one looked for a pig, passed sheep, and a day later said it had never seen any
+    if (r?.skill === 'search') for (const o of r.details?.passed ?? []) this.#keep({ name: o.name, look: null, x: o.x, y: o.y, z: o.z, day });
     if (r?.skill !== 'search' || r.ok || !r.details?.told || !(r.details.walked >= 16)) return;
     const m = /from (-?\d+) (-?\d+) to (-?\d+) (-?\d+)/.exec(r.details.told); if (!m) return;
-    this.looks = [...this.looks, { what: r.args.what, day, x: +m[1], z: +m[2], x2: +m[3], z2: +m[4] }].slice(-LOOKS);
+    this.looks = [...this.looks, { what: r.args.what, day, x: +m[1], z: +m[2], x2: +m[3], z2: +m[4], met: r.details.passed ? null : /creatures it passed: ([^;]+)$/.exec(r.details.told)?.[1] ?? null }].slice(-LOOKS);
   }
 
   describe(where) {
     const kinds = [...this.seen].sort((a, b) => (b[1][0].day ?? 0) - (a[1][0].day ?? 0)).slice(0, KINDS)
       .map(([k, all]) => `- ${k}: ${all.map((s) => `at ${s.x} ${s.y} ${s.z} on day ${s.day ?? '?'}${away(s, where)}`).join('; ')}`);
-    const looks = this.looks.map((l) => `- ${l.what}: none on the way from ${l.x} ${l.z} to ${l.x2} ${l.z2}, on day ${l.day ?? '?'}`);
+    const looks = this.looks.map((l) => `- ${l.what}: none on the way from ${l.x} ${l.z} to ${l.x2} ${l.z2}, on day ${l.day ?? '?'}${l.met ? `; on that way it passed ${l.met}` : ''}`);
     return [...kinds, ...(looks.length ? ['Looked for in vain (x and z):', ...looks] : [])].join('\n') || null;
   }
 }
