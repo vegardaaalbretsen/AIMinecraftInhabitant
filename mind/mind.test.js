@@ -467,6 +467,18 @@ test('after a death far away a new plan keeps the design and what stands of it',
   assert.match(queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content, /30 of its 40 blocks stand/);
 });
 
+test('a design drawn anew and then kept is the new one, with its wish, not the one from before', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; const at = { x: 1, y: 64, z: 2, facing: 'south' };
+  const survey = ({ design }) => ({ questions: design.kind === 'new' && design.odd ? ['Where?'] : [], loaded: true, total: 40, right: 0, parts: {}, needs: { aa: 10 }, clear: 0, built: false });
+  const body = new FakeBody({ survey, skills: { eat: () => ({ ok: true }) } }); const plan = planOf(['put it up', fin('built')]);
+  const answers = [() => goalAnswer({ design: { design_json: '{"kind":"old"}', ...at }, plan }), () => goalAnswer({ design: { design_json: '{"kind":"old"}', ...at }, plan }),
+    () => goalAnswer({ keep_goal: true, design: { wish: 'round and bright', design_json: '{"kind":"new","odd":1}', ...at }, plan }), () => goalAnswer({ keep_goal: true, design: { wish: 'round and bright', design_json: '{"kind":"new"}', ...at }, plan })];
+  const queue = fakeQueue({ director: () => (answers[n++] ?? (() => goalAnswer({ keep_goal: true, keep_design: true, design: null, plan })))(), planner: () => act('eat') });
+  const mind = start({ log, queue, body }); await until(() => log.recent(9, 'plan_set').length === 1);
+  body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_set').length === 2); await mind.stop();
+  assert.equal(mind.state.plan.design.design.kind, 'new'); assert.equal(mind.state.plan.wish, 'round and bright');
+});
+
 test('several goals: one is put aside with its plan and taken up again where it stopped, also after a restart', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; let first = null;
   const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });

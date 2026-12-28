@@ -313,7 +313,7 @@ export class Mind {
   async #makePlan({ input, goal, base, parent, wokeId, why, again }) {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
-    const messages = planMessages({ ...input, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null;
+    const messages = planMessages({ ...input, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
     let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
@@ -323,8 +323,11 @@ export class Mind {
       let problem = null; let told = null;
       try {
         const a = parseAnswer(res.text);
-        const site = this.#site(a, base);
-        problem = this.#checkPlan(a, site, base);
+        // once it has drawn a new design here, that is the one it keeps: one was sent back over a torch, kept, and the old one was built
+        const from = drawn ? { ...base, ...drawn } : base;
+        const site = this.#site(a, from); const wish = (a.keep_design ? from?.wish : a.design?.wish?.trim()) || null;
+        if (site && !a.keep_design) drawn = { design: site, wish };
+        problem = this.#checkPlan(a, site, a.keep_plan ? base : from);
         if (!problem && !a.keep_plan) {
           let survey = null;
           const wrong = await this.body.unknownNames({ items: a.plan.map((x) => cleanFinish(x.finish).item).filter(Boolean), blocks: a.plan.map((x) => cleanFinish(x.finish).block).filter(Boolean) });
@@ -348,10 +351,10 @@ export class Mind {
             problem = `the finish test of part ${empty.join(', ')} is already met now, before the work has begun, so it cannot show when that part is finished`;
           }
           if (!problem) {
-            settled = { ...a, site, survey };
+            settled = { ...a, site, survey, wish };
             if (site && measured !== JSON.stringify(site)) {
               measured = JSON.stringify(site);
-              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings(), tornDown(this.log, buildings(this.log), survey?.gone))}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the same design and the plan for it; otherwise change the design, the place or the plan.`;
+              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings(), tornDown(this.log, buildings(this.log), survey?.gone))}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the plan for it and keep_design true (design null), which now means this design and its wish, as just drawn; otherwise change the design, the place or the plan.`;
             }
           }
         }
@@ -394,8 +397,8 @@ export class Mind {
       if (this.state.project?.state !== 'open' || this.state.project.plan_id !== plan.id || redo.some((i) => i <= this.state.project.part) || at > this.state.project.part) await this.#nextPart(id);
     } else {
       const parts = cleanParts(answer.plan);
-      const id = this.#record('plan_set', { goal_id: goalId, parts, design: answer.site ?? null, wish: wishOf(answer, base), meanwhile }, parent);
-      this.state.plan = { id, goal_id: goalId, design: answer.site ?? null, wish: wishOf(answer, base), meanwhile, parts: parts.map((x) => ({ ...x, done: null })) };
+      const id = this.#record('plan_set', { goal_id: goalId, parts, design: answer.site ?? null, wish: answer.wish ?? null, meanwhile }, parent);
+      this.state.plan = { id, goal_id: goalId, design: answer.site ?? null, wish: answer.wish ?? null, meanwhile, parts: parts.map((x) => ({ ...x, done: null })) };
       this.survey = answer.survey ?? null;
       await this.#nextPart(id);
     }
@@ -1272,7 +1275,7 @@ export class Mind {
     try { s = await this.body.survey(plan.design); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (s?.loaded && this.state.plan === plan) this.survey = s;
     // drawn before it could draw freely, or before it had asked itself what it wants: said once, and only while little of it stands
-    if (s?.loaded && plan.design.design?.kind === 'building' && !plan.wish && s.right < s.total / 10 && !this.log.db.prepare("SELECT 1 FROM events WHERE kind = 'director_woke' AND json_extract(details, '$.trigger') LIKE '%can be drawn freely%' LIMIT 1").get()) this.#wake('a building can be drawn freely now: any outline, and by hand whatever else belongs to it, and hardly anything of the one in its plan stands yet. It has never asked itself how it would really like that to be. The design may stay as it is, or be drawn anew', null, false);
+    if (s?.loaded && plan.design.design?.kind === 'building' && !plan.wish && s.right < s.total / 4 && !this.log.db.prepare("SELECT 1 FROM events WHERE kind = 'director_woke' AND json_extract(details, '$.trigger') LIKE '%can be drawn freely: %' LIMIT 1").get()) this.#wake('a building can be drawn freely: any outline, and by hand whatever else belongs to it, and hardly anything of the one in its plan stands yet. It has never asked itself how it would really like that to be. The design may stay as it is, or be drawn anew', null, false);
     const site = `${plan.design.x},${plan.design.y},${plan.design.z}`;
     if (s?.loaded && s.lift && this.liftTold !== site && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the place of its building, ${site}`))) { this.liftTold = site; this.#wake(`something is wrong with the place of its building, ${site}: ${liftWords(s)}`, null, false); }
   }
@@ -1362,6 +1365,3 @@ function compact(r) {
   if (out.message && out.message.length > 600) out.message = `...${out.message.slice(-600)}`;
   return out;
 }
-
-/** How it wished its building to be, in its own words: new with a new drawing, kept with a kept one. */
-const wishOf = (a, base) => (!a.site ? null : a.keep_design ? base?.wish ?? null : a.design?.wish?.trim() || null);

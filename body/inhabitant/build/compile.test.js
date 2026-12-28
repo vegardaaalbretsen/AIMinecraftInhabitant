@@ -127,3 +127,7 @@ test('details drawn by hand: a wall with a gap in it, an open part outside on po
   assert.match(checkDesign({ ...cabin, details: [{ block: 'stone', from: [0, 0, 0], to: [30, 40, 30] }] })[0], /4000 is the most/); assert.match(checkDesign({ ...cabin, floors: 2, inner_access: { type: 'own' } })[0], /not drawn yet/);
   assert.deepEqual(compile({ ...cabin, details: [] }, at, info).blocks, compile(cabin, at, info).blocks);
 });
+test('what stands in a cut-off corner of a drawn room is told where the nearest spots are, not that the room is a rectangle', () => {
+  const rows = [' ##### ', '#######', '#######', '#######', '#######', '#######', ' ##### ']; const d = { ...cabin, footprint: { shape: 'drawn', rows }, symmetry: 'none', roof: { shape: 'flat', battlements: false }, roof_access: false, materials: { ...cabin.materials, roof: 'oak_planks' }, openings: [{ type: 'door', wall: 'front', at: 'center' }], contents: [{ block: 'chest', at: [1, 1] }] };
+  const [q] = compile(d, at, info).questions; assert.match(q, /outline can stay.*\[2, 1\]/); assert.doesNotMatch(q, /across/);
+});
