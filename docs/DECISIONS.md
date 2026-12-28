@@ -190,3 +190,14 @@ The plan had three layers. The human saw that the Director sits too close to the
 | It thinks out beforehand what may happen and what is best then. The Planner reads that | It is advice, not a script: the Planner still chooses |
 
 Tried on both real lives before it went live (about 21 s a call): it noticed by itself that Toto's bed stands outside his finished hut while the plan had him sleep there. Not measured yet: whether they stand still less, or get further.
+
+### Next moves ready in advance (28 December 2026)
+
+Measured since 11:00 UTC: a move that was thought out before began 0.4 s after the last one, one that had to be asked for 11 s or more. Half of the standing still came after actions that had worked.
+
+| Decision | Why |
+| --- | --- |
+| While an action runs and nothing is listed to follow it, the Planner already chooses what comes after, on the supposition that the action works out; again every 90 s | The hands are busy for minutes, and the mind did nothing meanwhile |
+| Each choice names one action for when it does not work out (`if_not`), or null | About 100 choices were refused, for 30 different small reasons. No rule catches those, but it can foresee them |
+| All of that is dropped at danger, hurt, a reflex, a stop word, a death, a new project, a promise that is due, nightfall or daybreak, an end nobody could foresee, and after a wait in the dark | It was thought out for a moment that has passed |
+| The Planner thinks with low effort | Six recorded situations: median 6.3 s against 11.4 s, with the same or an equally sensible choice. Six is few |

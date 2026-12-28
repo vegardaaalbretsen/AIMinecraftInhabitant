@@ -32,6 +32,8 @@ const EAT_BELOW = 14;
 const PLAN_ROUNDS = 6; // a design is described, completed, measured and settled in a few exchanges
 const REFLEX_WAIT_MS = 60_000;
 const RECENT_MS = 60_000; // what the body felt this lately is told to the Planner
+/** Ends of an action that nobody could have foreseen: what to do then is looked at afresh. */
+const UNFORESEEN = new Set(['interrupted', 'stopped', 'died', 'body_gone', 'error']);
 // Already an answer to danger: asking again in the middle would only cut it short.
 /** What can succeed for ever without anything coming of it. */
 const HOME_LOOK_MS = 30_000; const HOME_IN_SIGHT = 16; // how often it takes in what stands round its bed, and from how near
@@ -55,7 +57,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
 export class Mind {
   constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {}, botName = null, kin = [], nightSkips = false }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
-    this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, strategyMs: 240_000, ...timing };
+    this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, strategyMs: 240_000, prepareMs: 90_000, ...timing };
     this.norepeat = new NoRepeat(skills);
     this.possessions = new Possessions();
     this.deaths = new Deaths(); this.sightings = new Sightings();
@@ -76,6 +78,9 @@ export class Mind {
     this.lastAlertAt = 0;
     this.next = null; // what the Planner chose instead, while the old action was still running
     this.then = null; // {project, day, from, list}: what the Planner wants done after the action it chose, if that works out
+    this.prepared = null; // {after, project, day, answer}: what it has thought out for after the running action, while that runs
+    this.turned = 0; // counts the moments that upset what was thought out beforehand
+    this.acted = null; // the choice that was carried out last
     this.seen = null; // {at, p}: the look taken after the last action, good for a moment
     /** The reflex running now, and the last one that finished. A reflex is the body's, not a choice. */
     this.reflex = null;
@@ -159,7 +164,7 @@ export class Mind {
     if (kind === 'danger' || kind === 'damaged') this.#feel(kind, details);
     if (kind === 'death') {
       this.deaths.died(details, where); this.own = null;
-      this.alert = null; this.next = null; this.then = null; this.seen = null; this.felt = [];
+      this.alert = null; this.next = null; this.#drop(); this.seen = null; this.felt = [];
       this.#wake(`${this.character.name} died${details?.message ? `: ${details.message}` : ''}`, this.#lastId('death'), true);
     } else if (kind === 'slept') {
       this.sleptSinceProject = true;
@@ -168,7 +173,7 @@ export class Mind {
       const loss = this.possessions.container({ mc_day: where?.mc_day ?? null, ...details });
       if (loss) { this.#record('loss_noticed', loss, this.#lastId('container_seen')); this.wakeup?.(); }
     } else if (kind === 'reflex_started') {
-      this.reflex = { name: details?.reflex ?? null, since: Date.now() }; this.then = null; this.seen = null;
+      this.reflex = { name: details?.reflex ?? null, since: Date.now() }; this.#drop(); this.seen = null;
     } else if (kind === 'reflex_finished') {
       this.reflex = null;
       this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
@@ -693,7 +698,7 @@ export class Mind {
     }
 
     this.#nightWorkDone(p);
-    const c = this.#following(p, project) ?? await this.#choose(p, project);
+    const c = await this.#following(p, project) ?? await this.#choose(p, project);
     if (c && this.held) { this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `${this.held.by} told it to stop` }, c.id); return; }
     if (c && this.reflex) {
       // the body began to save itself while this was being chosen: the choice is about a moment that has passed
@@ -721,24 +726,50 @@ export class Mind {
     return b.why;
   }
 
-  /** The next action of those the Planner listed after its last choice, logged, or null when it has to be asked. */
-  #following(p, project) {
-    const t = this.then;
-    if (!t?.list.length || t.project !== project.id || t.day !== p.is_day || !this.state.last_result?.ok || this.wakeDirector?.urgent
-      || this.promisedNow || (p.is_day === false && this.state.last_result.skill === 'wait')) // a wait is over before the night is: it looks first (Halvor opened up half a minute too early)
-      { this.then = null; return null; }
-    const a = t.list.shift();
-    const block = this.norepeat.blocked(a.skill, a.args, p);
-    if (block) { this.then = null; return null; }
-    return { id: this.#record('action_chosen', { skill: a.skill, args: a.args, why: 'it was to follow the action before', follows: t.from }, this.state.step.id), ...a };
+  /** The moment has passed that anything was thought out for. */
+  #drop() { this.then = null; this.prepared = null; this.turned++; }
+
+  /**
+   * The next action when it is thought out already, logged, or null when the Planner has to be asked: what it listed to
+   * follow, what it meant to do if the last action did not work out, or what it chose while that action was running.
+   */
+  async #following(p, project) {
+    const t = this.then; const ready = this.prepared; const last = this.state.last_result; const { turned } = this; this.prepared = null;
+    const passed = (x) => !x || x.project !== project.id || x.day !== p.is_day || this.wakeDirector?.urgent || this.promisedNow
+      || (p.is_day === false && last?.skill === 'wait'); // a wait is over before the night is: it looks first (Halvor opened up half a minute too early)
+    const planned = !passed(t) && last && (last.ok ? t.list[0] : t.from === this.acted && !UNFORESEEN.has(last.reason) ? t.if_not : null);
+    if (planned && !this.norepeat.blocked(planned.skill, planned.args, p)) {
+      if (last.ok) t.list.shift(); else this.then = null;
+      const how = last.ok ? { why: 'it was to follow the action before', follows: t.from } : { why: `it had thought of this in case ${last.skill} did not work out`, instead_of: t.from };
+      return { id: this.#record('action_chosen', { skill: planned.skill, args: planned.args, ...how }, this.state.step.id), skill: planned.skill, args: planned.args };
+    }
+    this.then = null;
+    if (planned || !last?.ok || ready?.after !== this.acted || passed(ready)) return null;
+    const got = await ready.answer; // it may still be thinking, but it has a head start
+    if (!got || this.turned !== turned || !this.running || this.wakeDirector?.urgent || this.state.project !== project) return null;
+    return this.#settle(got.a, got.args, p, project, null, true);
+  }
+
+  /** Thinks out what comes after the running action while that runs, unless that is thought out already; again now and then when it takes long. */
+  #prepare(action, before) {
+    const every = this.timing.prepareMs; const project = this.state.project; this.prepared = null;
+    if (!every || project?.state !== 'open' || (action.skill === 'wait' && before?.is_day === false)) return;
+    if (this.then?.list.length || !this.running || this.queue.state === 'unavailable' || this.state.safe_since) return;
+    const { turned } = this;
+    const answer = (async () => {
+      const p = await this.#perceive();
+      return this.#ask(p, project, { ahead: { ...action, seconds: Math.round((Date.now() - Date.parse(action.started_at)) / 1000) } });
+    })().catch(() => null); // no answer: it is asked when the action has ended, as ever
+    this.prepared = { after: action.id, project: project.id, day: before?.is_day, answer };
+    const again = setTimeout(() => { if (this.state.action === action && this.turned === turned && this.state.project === project) this.#prepare(action, before); }, every); again.unref?.();
   }
 
   /** The actions of an answer's `then` that can be read; from the first that cannot, nothing follows. */
-  #listed(a) {
+  #listed(then) {
     const out = [];
-    for (const t of Array.isArray(a.then) ? a.then.slice(0, MAX_THEN) : []) {
-      let args; try { args = JSON.parse(t.args_json || '{}'); } catch { break; }
-      if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t.skill) || t.skill === 'wait') break; // it waits only when it has looked and found nothing better
+    for (const t of Array.isArray(then) ? then.slice(0, MAX_THEN) : []) {
+      let args; try { args = JSON.parse(t?.args_json || '{}'); } catch { break; }
+      if (!args || typeof args !== 'object' || Array.isArray(args) || !this.skills.some((s) => s.name === t?.skill) || t.skill === 'wait') break; // it waits only when it has looked and found nothing better
       for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
       if (t.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
       out.push({ skill: t.skill, args });
@@ -751,21 +782,42 @@ export class Mind {
    * carry on with it. Returns null when there is nothing new to do.
    */
   async #choose(p, project, during = null) {
+    const got = await this.#ask(p, project, { during });
+    if (!got) { if (!during) await this.#pause(this.timing.retryMs); return null; }
+    return this.#settle(got.a, got.args, p, project, during);
+  }
+
+  /** One question to the Planner. Returns its answer with the arguments read, or null when it cannot be used. Changes nothing. */
+  async #ask(p, project, { during = null, ahead = null } = {}) {
     const blocked = this.norepeat.list(p);
     const res = await this.queue.call('planner', {
       messages: plannerMessages({
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), road: this.#road(p, true), ifs: describeIfs(this.state.strategy), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), lessons: this.#taught(p), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), lessons: this.#taught(p), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during, ahead,
       }),
-      response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
-      max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
+      response_format: { type: 'json_schema', json_schema: { name: ahead ? 'ahead' : 'planner', strict: true, schema: PLANNER_SCHEMA } },
+      max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3, ...this.#effort('planner'),
     }, { event_id: this.state.step?.id ?? project.id });
 
     let a;
-    try { a = parseAnswer(res.text); } catch (e) { this.#record('model_answer_invalid', { role: 'planner', problem: `not JSON: ${e.message}` }, project.id); if (!during) await this.#pause(this.timing.retryMs); return null; }
+    try { a = parseAnswer(res.text); } catch (e) { this.#record('model_answer_invalid', { role: 'planner', problem: `not JSON: ${e.message}` }, project.id); return null; }
+    if (a.impossible) return ahead ? null : { a, args: null };
+    let args;
+    try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
+    if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
+    // The plan owns the design. The Planner only says that it is time to work on it.
+    if (a.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
+    if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
+      this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
+      return null;
+    }
+    return { a, args };
+  }
 
+  /** Makes an answer of the Planner its choice: logs it, and holds it against what just failed. Returns the action, or null when it is not to be begun. */
+  async #settle(a, args, p, project, during, ahead = false) {
     if (a.impossible) {
       if (during) return null; // not the moment to give up a project: it is asked again when the action ends
       const id = this.#record('project_failed', { project: project.project, why: String(a.impossible) }, project.id);
@@ -773,17 +825,6 @@ export class Mind {
       this.#wake(`the Planner found the project "${project.project}" cannot be done: ${a.impossible}`, id, true);
       return null;
     }
-    let args;
-    try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
-    if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
-    // The Director owns the design. The Planner only says that it is time to work on it.
-    if (a.skill === 'build' && this.state.plan?.design) args = { ...this.state.plan.design };
-    if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
-      this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
-      if (!during) await this.#pause(this.timing.retryMs);
-      return null;
-    }
-
     if (during && a.skill === during.skill && sameArgs(args, during.args)) {
       this.#record('action_kept', { skill: a.skill, args, why: String(a.why ?? '') }, during.id);
       return null;
@@ -794,7 +835,7 @@ export class Mind {
       const id = this.#record('step_set', { step: stepText }, project.id);
       this.state.step = { id, text: stepText };
     }
-    const chosenId = this.#record('action_chosen', { skill: a.skill, args, why: String(a.why ?? '') }, this.state.step.id);
+    const chosenId = this.#record('action_chosen', { skill: a.skill, args, why: String(a.why ?? ''), ...(ahead ? { thought_ahead: true } : {}) }, this.state.step.id);
     const block = this.norepeat.blocked(a.skill, args, p);
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
@@ -813,14 +854,14 @@ export class Mind {
       this.state.results.push({ skill: a.skill, args, ok: false, reason: 'work_waits', message: `Not begun: the work it chose for such times is not done (${idle}). Do a piece of it now. If nothing of it can be done, choose wait again.` });
       return null;
     }
-    this.then = { project: project.id, day: p.is_day, from: chosenId, list: this.#listed(a) };
+    this.then = { project: project.id, day: p.is_day, from: chosenId, list: this.#listed(a.then), if_not: this.#listed([a.if_not])[0] ?? null };
     return { id: chosenId, skill: a.skill, args };
   }
 
   // ---------------------------------------------------------------- danger while acting
 
   #feel(kind, details) {
-    this.then = null; // the moment it was chosen for has passed
+    this.#drop(); // the moment it was chosen for has passed
     const now = Date.now();
     this.felt.push({ at: now, text: feltText(kind, details) });
     if (this.felt.length > 12) this.felt.shift();
@@ -869,9 +910,9 @@ export class Mind {
 
   async #act(skill, args, chosenId, before) {
     const action = { id: chosenId, skill, args, started_at: new Date().toISOString() };
-    this.state.action = action;
+    this.state.action = action; this.acted = chosenId;
     this.alert = null;
-    this.#mode('acting');
+    this.#mode('acting'); this.#prepare(action, before);
     const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
     let result;
     const sent = skill === 'build' ? { ...args, _build_id: chosenId } : args;
@@ -918,7 +959,7 @@ export class Mind {
     const id = this.#lastId('heard'); const mine = this.names; const kin = this.kin;
     const told = kin.some((k) => k.name === h.from) ? null : command(h.text, mine, kin.flatMap((k) => [k.name, k.called]));
     if (told === 'stop') {
-      this.held = { by: h.from, until: Date.now() + HOLD_MS }; this.next = null; this.then = null;
+      this.held = { by: h.from, until: Date.now() + HOLD_MS }; this.next = null; this.#drop();
       this.#record('told_to_stop', { by: h.from, for_s: HOLD_MS / 1000 }, id);
       this.felt.push({ at: Date.now(), text: `${h.from} told it to stop, and it stood still` });
       Promise.resolve(this.body.stop()).catch(() => {}); // nothing was running, or the body is gone
@@ -988,7 +1029,7 @@ export class Mind {
     if (p && !bad) {
       const w = this.state.perception?.where; const { what, shows, minutes, ...at } = p;
       this.#record('promise_made', { by: 'self', to: r.from, what, shows: { kind: shows, ...at }, due: w?.mc_day == null ? null : w.mc_day * DAY + (w.mc_time ?? 0) + Math.round(minutes * 1200), request_id: r.id, ...(shows === 'goal_done' ? { goal_id: goalId } : {}) }, id);
-      this.promisedNow = true; this.then = null;
+      this.promisedNow = true; this.#drop();
       if (this.state.action && !this.reflex) { this.alert = { kind: 'promise', at: Date.now() }; this.alerted?.(); }
       this.wakeup?.();
     }

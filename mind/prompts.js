@@ -58,7 +58,7 @@ export const worldFacts = (name) => `A whole day is 20 minutes: 11 of light and 
 export const PLANNER_SCHEMA = {
   type: 'object', additionalProperties: false,
   // The reason comes first: models fill the fields in order, and a reason written after the choice came out empty.
-  required: ['options', 'why', 'step', 'skill', 'args_json', 'then', 'impossible'],
+  required: ['options', 'why', 'step', 'skill', 'args_json', 'then', 'if_not', 'impossible'],
   properties: {
     why: { type: 'string', minLength: 3 },
     options: { type: 'array', maxItems: 5, items: text },
@@ -66,6 +66,7 @@ export const PLANNER_SCHEMA = {
     skill: { type: ['string', 'null'] },
     args_json: { type: 'string' },
     then: { type: 'array', maxItems: MAX_THEN, items: closed({ skill: text, args_json: text }) },
+    if_not: { ...closed({ skill: text, args_json: text }), type: ['object', 'null'] },
     impossible: { type: ['string', 'null'] },
   },
 };
@@ -194,13 +195,15 @@ You hold one action at a time. The goal has a plan, and you work on one part of 
 
 In then, put up to ${MAX_THEN} actions that should follow at once when this one works out, in order, each with skill and args_json. You are asked again as soon as one does not finish, anything dangerous turns up, or the list is done. Only put there what does not depend on something still unknown, such as what a look or a search will find; otherwise leave it [].
 
+In if_not, put the one action to start at once when the chosen one is refused or does not work out, for the reason that is most likely to stop it here: another way to the same thing, or other work worth doing. null when what is best then depends on what went wrong.
+
 ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
 
 ${s.promised ? `${s.name} has given its word on something, told below. It said yes to that itself, so it comes before the project for as long as it is open: do it now, unless there is danger.\n\n` : ''}First write in options four or five different things ${s.name} could do right now with what it carries and where it stands, as unlike each other as they can be: look through its skills, what it could craft, the ore it has left, the rest of its plan and its other wants, not only more of the last action. Each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
-${s.during ? `${s.name} is in the middle of an action now, and something has just happened. The action goes on while you think. To carry on with it, give the same skill with exactly the same arguments. Anything else stops it and takes its place.\n\n` : ''}If the project cannot be done from here, set skill to null, args_json to "{}", and say why in impossible. Otherwise set impossible to null. Answer with JSON only.`;
+${s.ahead ? `${s.name} is busy with an action now, told below under Running now, and nothing is wrong. You think ahead: suppose that action works out as it is meant to, with what it brings or changes, and choose what comes after it. It is begun the moment the running action ends; if that one fails or anything happens, you are asked again. Do not choose the running action once more unless more of the same is really wanted. What ${s.name} perceives is from this moment, not from when the action has ended.\n\n` : ''}${s.during ? `${s.name} is in the middle of an action now, and something has just happened. The action goes on while you think. To carry on with it, give the same skill with exactly the same arguments. Anything else stops it and takes its place.\n\n` : ''}If the project cannot be done from here, set skill to null, args_json to "{}", and say why in impossible. Otherwise set impossible to null. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}
@@ -229,7 +232,7 @@ ${formatNeeds(s.needs)}
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
 
-${s.during ? `# Running now\n${s.during.skill} ${JSON.stringify(s.during.args)}, for ${s.during.seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
+${s.during ?? s.ahead ? `# Running now\n${(s.during ?? s.ahead).skill} ${JSON.stringify((s.during ?? s.ahead).args)}, for ${(s.during ?? s.ahead).seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
 ${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
 ${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.blows ? `\n# What blows cost ${s.name}, from its own life\n${s.blows}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
