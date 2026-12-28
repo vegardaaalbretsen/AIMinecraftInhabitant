@@ -11,6 +11,8 @@ test('it knows from its own life what a blow takes, how many are left and who ha
   add('death', { message: 'Testa was shot by Skeleton' }); add('death', { carried: {} }); add('action_result', { ok: false, skill: 'defend', message: 'Stopped fighting at 2 health, too hurt to go on.' }); add('action_result', { ok: true, skill: 'defend' });
   const w = describeBlows(blows(log), { health: 8.1, entities: [{ name: 'skeleton', hostile: true }, { name: 'zombie', hostile: true }, { name: 'witch', hostile: true }, { name: 'cow' }] });
   assert.match(w, /skeleton: a blow takes about 4, up to 4\. With the 8 health it has now, 3 would kill it\. One has killed it 1 time, last on day 5/);
-  assert.match(w, /zombie: a blow takes about 6.*2 would kill it\.\n/); assert.match(w, /witch: none has ever hurt it/); assert.match(w, /3 hostile creatures/); assert.match(w, /won 1 and broke off 1 badly hurt/);
+  assert.match(w, /zombie: a blow takes about 6.*2 would kill it\.\n/); assert.match(w, /witch: none has ever hurt it/); assert.match(w, /3 hostile creatures/); assert.match(w, /died in or right after 2/);
+  add('damaged', { amount: 2, health: 15, by: 'creeper' }); add('damaged', { amount: 18, health: 1, by: 'creeper' });
+  assert.match(describeBlows(blows(log), { health: 17, entities: [{ name: 'creeper', hostile: true }] }), /a blast takes about 18, up to 18\..*ONE more would kill it/);
   assert.match(describeBlows(blows(log), { health: 3, entities: [] }), /ONE more would kill it/);
 });
