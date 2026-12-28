@@ -1,7 +1,7 @@
 // What the character can perceive right now: only what a player standing in its place could see or feel.
 import { whereIs } from './interface.js';
 import Vec3 from 'vec3';
-import { canSeeEntity } from './known.js';
+import { canSeeEntity, noticesPlayer } from './known.js';
 import { scan } from './scan.js';
 import { darkSpots, glow, GLOWS } from './light.js';
 import { furnitureOf } from './spots.js';
@@ -39,7 +39,8 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
   for (const e of Object.values(bot.entities)) {
     if (e === me || !e.position) continue;
     const d = e.position.distanceTo(me.position);
-    if (d > SEE_ENTITIES || !canSeeEntity(bot, head, e)) continue;
+    if (d > SEE_ENTITIES) continue; const plain = canSeeEntity(bot, head, e);
+    if (!plain && !(e.type === 'player' && noticesPlayer(bot, head, e))) continue;
     const item = e.name === 'item' ? safe(() => e.getDroppedItem()?.name) : undefined;
     const seen = {
       id: e.id, kind: e.type, name: e.type === 'player' ? e.username : (item ? `item:${item}` : e.name),
@@ -47,6 +48,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
       distance: Math.round(d * 10) / 10,
       x: Math.round(e.position.x), y: Math.round(e.position.y), z: Math.round(e.position.z),
     };
+    if (!plain) seen.behind = true; // only the name shows, over or through what is between
     const called = e.type !== 'player' ? safe(() => customNameOf(bot, e)) : null;
     if (called) seen.called = called; // a name tag over it
     if (safe(() => entityMeta(bot, e, 'baby'))) seen.young = true;
@@ -104,6 +106,6 @@ function walledIn(bot) {
   return solid(0, 2, 0) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([x, z]) => solid(x, 0, z) && solid(x, 1, z));
 }
 
-export { canSeeEntity };
+export { canSeeEntity, noticesPlayer };
 
 function safe(fn) { try { return fn(); } catch { return undefined; } }

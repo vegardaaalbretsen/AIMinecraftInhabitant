@@ -3,7 +3,7 @@
 import * as skills from '../src/agent/library/skills.js';
 import Vec3 from 'vec3';
 import { inv, has, dist } from './helpers.js';
-import { canSeeEntity } from './perceive.js';
+import { canSeeEntity, noticesPlayer } from './perceive.js';
 
 const WAIT_AT = 6;      // blocks: further behind than this, the leader stops and waits
 const GIVE_UP_AT = 24;  // blocks: further than this ...
@@ -65,7 +65,7 @@ export function seenPlayer(bot, name) {
   const pe = bot.players[name]?.entity;
   if (!pe || pe === bot.entity) return null;
   const head = bot.entity.position.offset(0, bot.entity.eyeHeight ?? 1.62, 0);
-  return dist(bot, pe.position) <= 32 && canSeeEntity(bot, head, pe) ? pe : null;
+  return dist(bot, pe.position) <= 32 && noticesPlayer(bot, head, pe) ? pe : null;
 }
 
 /** Dropped items of a kind it can see, nearest first. */

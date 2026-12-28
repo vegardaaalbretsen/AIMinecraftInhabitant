@@ -71,6 +71,12 @@ export function canSeeEntity(bot, head, e) {
 }
 
 /**
+ * Whether a player near by is noticed. The game shows a player's name over the head, and shows it through leaves and
+ * walls too, unless that player sneaks: people asked each other where they were from five blocks away, for a tree between.
+ */
+export const noticesPlayer = (bot, head, e) => canSeeEntity(bot, head, e) || !(e.crouching || (Number(e.metadata?.[0]) & 0x02));
+
+/**
  * @param {any} bot
  * @param {{file?:string|null, eyes?:boolean}} [o] file: where notable blocks are kept over a restart; eyes: keep looking all the time
  */

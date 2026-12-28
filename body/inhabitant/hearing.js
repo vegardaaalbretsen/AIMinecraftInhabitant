@@ -51,16 +51,17 @@ export function installHearing(bot, emit, hears = {}) {
     emit('heard', { ...s, distance: far != null && seenPlayer(bot, s.from) ? far : null, ...(away && !s.private ? { far: true } : {}), ...(at ? { looking_at: at } : {}) });
   });
 
-  const here = new Map(); // name -> when last near
+  const here = new Map(); // name -> when last near, and where it was seen last
   const timer = setInterval(() => {
     if (!bot.entity) return;
     const now = Date.now();
     for (const name of Object.keys(bot.players)) {
       const e = bot.players[name]?.entity; if (!e || e === bot.entity) continue;
       const d = dist(bot, e.position);
-      if (here.has(name)) { if (d <= HEARS) here.set(name, now); } else if (d <= NEAR && seenPlayer(bot, name)) { here.set(name, now); emit('person_near', { name, distance: Math.round(d) }); }
+      const seen = seenPlayer(bot, name); const spot = () => ({ now, x: Math.round(e.position.x), y: Math.round(e.position.y), z: Math.round(e.position.z) });
+      if (here.has(name)) { if (seen) here.set(name, spot()); else if (d <= HEARS) here.get(name).now = now; } else if (d <= NEAR && seen) { here.set(name, spot()); emit('person_near', { name, distance: Math.round(d) }); }
     }
-    for (const [name, at] of here) if (now - at > GONE_MS) { here.delete(name); emit('person_left', { name }); }
+    for (const [name, { now: at, ...last }] of here) if (now - at > GONE_MS) { here.delete(name); emit('person_left', { name, ...last }); }
   }, 1000);
   bot.once('end', () => clearInterval(timer));
 }
