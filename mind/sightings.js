@@ -15,6 +15,7 @@ export class Sightings {
   restore(events) {
     for (const e of events) {
       if (e.kind === 'creature_seen') this.#keep({ ...e.details, day: e.mc_day });
+      else if (e.kind === 'choice_input') this.perceived({ where: { mc_day: e.mc_day }, entities: e.details?.perception?.entities }); // seen before sightings had an event of their own
       else this.searched(e.details, e.mc_day);
     }
   }
