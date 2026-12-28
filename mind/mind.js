@@ -307,7 +307,7 @@ export class Mind {
   async #makePlan({ input, goal, base, parent, wokeId, why, again }) {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
-    const messages = planMessages({ ...input, goal, ...words });
+    const messages = planMessages({ ...input, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null;
     let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
@@ -325,6 +325,7 @@ export class Mind {
           if (wrong.length) problem = wrong.map((w) => `there is nothing called "${w.name}" in the game${w.close.length ? `; there is ${w.close.join(', ')}` : ''}`).join('. ');
           if (site && !problem) {
             survey = await this.body.survey(site);
+            if (survey.questions?.length) undrawn = a;
             if (survey.questions?.length) problem = `the design leaves open: ${survey.questions.join(' ')}${survey.format ? `\nThis is how a design is written:\n${survey.format}` : ''}`;
             else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(base?.design)) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
@@ -359,8 +360,13 @@ export class Mind {
         problem = `it was not usable (${e.message})`;
       }
       if (problem) this.#record('model_answer_invalid', { role: 'strategist', problem: problem.slice(0, 1500) }, wokeId);
+      // the same fault twice: it copies its own bad answer from the talk so far, and has to begin afresh (Vegard's first plan, six times over)
+      if (problem && problem === before) { messages.length = first; before = null; continue; }
+      before = problem;
       if (!answer) messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: told ?? `Your last answer was not usable: ${problem}. Answer again.` });
     }
+    // only the drawing did not come right: the work before it can begin, and the drawing is asked for again when that is done
+    if (!settled && undrawn) { const plan = undrawn.plan.filter((x) => !['built', 'materials_ready'].includes(x.finish?.kind)); if (plan.length && !this.#checkPlan({ ...undrawn, plan, design: null }, null, base)) settled = { ...undrawn, plan, site: null, survey: null }; }
     answer ??= settled; // it was sound; only the second look at what it takes did not lead anywhere
     if (this.state.goal?.id !== goal.id) { this.state.goal = goal; this.state.plan = base; this.state.project = null; this.survey = null; }
     if (!answer) { await sleep(this.timing.retryMs); again(); return; }
@@ -604,12 +610,19 @@ export class Mind {
     return this.memory.recall({ text: this.about.text, embedding: this.about.embedding, where: p.where, n: 4 }).map((e) => ({ mc_day: e.mc_day, text: e.text }));
   }
 
+  /** How a design is written: the body knows, and says so when one is asked about that says nothing. */
+  async #designFormat(p) {
+    const w = p?.where; if (this.format !== undefined || w?.x == null) return this.format ?? null;
+    try { this.format = (await this.body.survey({ design: { kind: 'building' }, x: Math.floor(w.x), y: Math.floor(w.y), z: Math.floor(w.z), facing: 'south' }))?.format ?? null; } catch (e) { if (e instanceof BodyGoneError) throw e; }
+    return this.format ?? null;
+  }
+
   /** The Director's design with its place, ready for the body, or null. Throws when the design is not JSON. */
   #site(a, base) {
     if (a.keep_plan) return null;
     if (a.keep_design && base?.design) return base.design;
     if (!a.design) return null;
-    const design = JSON.parse(a.design.design_json || 'null');
+    let design; try { design = JSON.parse(a.design.design_json || 'null'); } catch { throw new SyntaxError('design_json has to hold the design itself, as JSON text that begins with {"kind": and nothing else; without a design, set design to null'); }
     if (!design || typeof design !== 'object') return null;
     return { design, x: Math.floor(a.design.x), y: Math.floor(a.design.y), z: Math.floor(a.design.z), facing: a.design.facing };
   }
