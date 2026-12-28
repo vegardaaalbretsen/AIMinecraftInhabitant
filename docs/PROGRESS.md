@@ -4,7 +4,8 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
-- The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. New sheets `A2`, `B2` and the lives `halvor` and `toto2` (one new world, port 25571) are in the settings.
+- The dream and three instincts (28 Dec, see `docs/DECISIONS.md`): live in both first lives since 14:31 UTC; both have a dream. The richer sheets `A` and `B` replaced the old ones; the lives `halvor` and `toto2` (one new world, port 25571) are in the settings.
+- Cleaned up (28 Dec): the one-off tests `quarry-test`, `wait-test`, `escape-test`, `vein-test`, `water-test` and `night-trial`, and the lives `test2` and `test3`, are gone from the project. Where they are named further down, look in Git.
 - Buildings that are used (28 Dec, see `docs/DECISIONS.md`): designs hold a bed, chest and furnace; tested with a test person (`tools/furnish-test.js`). **Not seen yet**: Halvor or Toto with a bed inside a building of their own, and goals that are larger than before. Watch both.
 - **04 (talking), branch `phase_04`, 28 Dec.** See "Talking" in `docs/DECISIONS.md`.
   - Works in the real game with two test players (`tools/hear-test.js`, all passed): hearing within 32 blocks, private messages from afar, speaking aloud and in private, never a command, noticing who comes and goes, following somebody.
@@ -29,7 +30,7 @@ Update this before you stop, so the next session can continue without asking.
   - Most deaths are still at night, without a weapon, after leaving a closed hole or while looking for something in the dark. Better escapes did not help in the side-by-side test; what it carries and when it goes out are its own choices.
 - 03a (memory and first impressions), in progress on branch `phase_03a`, in `.claude/worktrees/phase_03a`:
   - Built and unit-tested: first impressions, tastes, facts, episodes, recall, night shift (diary, insights, Self page, chapters), `npm run ask`. Wired into the mind, not yet run in the game.
-  - Being tried: the night shift with the real model on copies of both lives (`tools/night-trial.js`).
+  - Being tried: the night shift with the real model on copies of both lives.
   - The night shift wrote all 14 days of Halvor and 13 of Toto on copies, about half a minute a day, with two chapters for each. It is not yet read by the human.
   - 30 questions to a copy of Toto about days 1-7 of 13, 18 with answers from the log and 12 about things that never happened: 29 right, 1 "I do not remember", none wrong. The human's own 30 questions are still to come.
   - Weak spot: the check reads numbers in digits. A number in words ("a hundred and five"), or a wrong claim without number or creature, can pass.
@@ -44,7 +45,7 @@ Update this before you stop, so the next session can continue without asking.
   - 24 hours with all skills: **not run yet**. It starts when the human restarts Halvor and Toto on the board.
 - Built in 02c but only unit-tested, not seen in the game with a mind: danger that reaches the Planner in the middle of an action, who attacked, remembered death places and lost things, the hours until dark, ore heights in the Planner's prompt.
 - Known weak spots after 02c: ore at the bottom of deep water costs about 40 s before it is left; after a restart it can take its own old tunnel for a cave; the self_preservation reflex fired once in the water test at full health and air, cause unknown; stalagmites hurt it (3 to 5 health) in dripstone caves; `find` ran in peaceful, so it says nothing about monsters.
-- Tests in the `mining` world: `npm run test:mining -- hidden|find`, `node tools/water-test.js`, `node tools/vein-test.js`.
+- Tests in the `mining` world: `npm run test:mining -- hidden|find`.
 - Control board (27 Dec, asked for by the human, branch `board`): `npm run board`, http://127.0.0.1:8080. Start and stop buttons, terminals and the mind window for every server and person.
   - Checked in the real game on `test` with Probe, by clicking the page in a headless Chrome: start both (Probe in the world after 22 s), a server command, stop and start Probe, stop people and server (world saved, exit code 0). Server and Probe kept running when the board process was killed, and the new board found them.
   - Not tried in the game: a life with a mind (Halvor, Toto) started from the board, and the low-memory question (unit test only).
@@ -108,11 +109,9 @@ Update this before you stop, so the next session can continue without asking.
   - The human visited Probe in the game, dug it out and spawned a zombie. self_defense fought it off (health 2.7, food 17 afterwards).
   - Five-minute server stop: the server was down from 17:09:52 to about 17:16:45 UTC (about 7 min). Probe rejoined by itself, with `connected` at 17:16:49 and the same health and food (events #49–#56 in `data/test/life.db`).
 - Not done:
-  - Capacity with two and three lives: `worlds/test2/eula.txt` and `worlds/test3/eula.txt` wait for the human.
   - The 24-hour test, which now runs alongside later phases (see DECISIONS).
 - Fixed in phase 01: game time on `connected` and `spawned`, and damage and fights are logged.
 - Running in the background: the `test` server and life, in the human's own terminals, since 16:00 UTC on 26 Dec.
-- Capacity, when the human accepts the two EULAs: start `npm run server -- test2` and `npm run life -- test2` (and the same for test3), then `npm run capacity -- test test2` and `npm run capacity -- test test2 test3`.
 
 ## Phases
 

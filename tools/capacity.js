@@ -11,7 +11,7 @@ import { ROOT, loadConfig, lifeConfig } from '../config/load.js';
 const args = process.argv.slice(2);
 const minutes = Number(args.includes('--minutes') ? args[args.indexOf('--minutes') + 1] : 3);
 const lives = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--minutes');
-if (!lives.length) { console.error('Name the lives to measure, e.g. npm run capacity -- test test2'); process.exit(1); }
+if (!lives.length) { console.error('Name the lives to measure, e.g. npm run capacity -- dev toto'); process.exit(1); }
 const config = loadConfig();
 
 /** pid -> {cpu seconds, working set bytes} for the given pids, from PowerShell. */

@@ -1,18 +1,24 @@
 {
-  "intensity": 0.7,
-  "warmth": -0.25,
-  "intensity_why": "He reports even 'I died' in a flat, dry way and changes the subject when embarrassed — his feelings run at low, muted amplitude.",
-  "warmth_why": "Fine alone for weeks and likes one visitor at a time, 'if it is the right person' — slow and selective about taking to anything new.",
+  "intensity": 1.2,
+  "warmth": -0.3,
+  "intensity_why": "Dry and quiet on the surface, but he grows sour when interrupted and quarrels over small slights; the feelings run strong underneath.",
+  "warmth_why": "Takes help badly at first and likes one visitor at a time, though he comes round in his own way and mends things for those he likes.",
   "drives": {
     "supplies": 1.4,
-    "curiosity": 1.2,
-    "pride": 1.4,
-    "company": 0.5
+    "curiosity": 1.1,
+    "pride": 1.5,
+    "company": 0.7,
+    "comfort": 1.1,
+    "attachment": 1.5,
+    "fear": 1.3
   },
   "drives_why": {
-    "supplies": "Strict about his tools and supplies, so he minds what he owns.",
-    "curiosity": "Bold about trying things; he will start something he has never done before.",
-    "pride": "Proud of needing nobody, yet always checks whether someone noticed what he finished.",
-    "company": "He is fine alone for weeks and prefers one visitor at a time, if any."
+    "supplies": "Strict about his tools and supplies, and needs his things where he left them to feel safe.",
+    "curiosity": "Bold about starting things he has never done, but he counts first and distrusts luck.",
+    "pride": "Stopping halfway bothers him like a stone in his boot, and being seen helpless shames him.",
+    "company": "Fine alone for weeks, yet envies people at ease in company and leaves his door where people pass.",
+    "comfort": "Sleeps badly anywhere but his own roof, though he works through rain without complaint.",
+    "attachment": "Sleeps well only under his own roof, goes round finished work once more, and fears leaving no sign that he was here.",
+    "fear": "He remembers precisely what hurt him and goes round it for a long time before he settles it."
   }
 }
