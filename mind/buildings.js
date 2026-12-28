@@ -3,10 +3,13 @@
 const RIGHT = { north: [-1, 0], south: [1, 0], east: [0, -1], west: [0, 1] }; const BACK = { north: [0, 1], south: [0, -1], east: [-1, 0], west: [1, 0] };
 const USES = { store: 'put things away', take: 'taken things out', smelt: 'smelted', craft: 'crafted', cook: 'cooked' };
 
+/** How far a footprint reaches across and back. */
+const spread = (f) => (Array.isArray(f.rows) ? [Math.max(...f.rows.map((r) => String(r).trimEnd().length)), f.rows.length] : [f.width ?? f.diameter, f.depth ?? f.diameter]);
+
 /** The ground a design with rooms covers, or null. */
 export function groundOf({ design: d, x, y, z, facing }) {
   const f = d?.footprint; if (!['building', 'room_underground'].includes(d?.kind) || !f || !RIGHT[facing]) return null;
-  const w = (f.width ?? f.diameter) - 1; const l = (f.depth ?? f.diameter) - 1; if (!(w > 0 && l > 0)) return null;
+  const [fw, fl] = spread(f); const w = fw - 1; const l = fl - 1; if (!(w > 0 && l > 0)) return null;
   const [rx, rz] = RIGHT[facing]; const [bx, bz] = BACK[facing]; const xs = [x, x + rx * w + bx * l]; const zs = [z, z + rz * w + bz * l];
   const y0 = d.kind === 'building' ? y : y - d.depth; const high = d.kind === 'building' ? (d.floors ?? 1) * ((d.wall_height ?? 3) + 1) : d.height;
   return { x: [Math.min(...xs), Math.max(...xs)], y: [y0, y0 + high + 1], z: [Math.min(...zs), Math.max(...zs)] };
@@ -32,7 +35,7 @@ export function buildings(log) {
   return out;
 }
 
-const size = (d) => { const f = d.footprint; const w = f.width ?? f.diameter; const l = f.depth ?? f.diameter; return `${w} by ${l}, ${d.kind === 'building' ? `${d.floors ?? 1} floor(s), its walls included` : 'under ground'}`; };
+const size = (d) => { const [w, l] = spread(d.footprint); return `${w} by ${l}, ${d.kind === 'building' ? `${d.floors ?? 1} floor(s), its walls included` : 'under ground'}`; };
 /** @param {ReturnType<typeof buildings>} all */
 export function describeBuildings(all) {
   if (!all?.length) return null;

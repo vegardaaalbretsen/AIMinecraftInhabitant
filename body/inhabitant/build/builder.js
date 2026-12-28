@@ -77,7 +77,7 @@ export function missingMaterials(bot, plan) {
 }
 
 /** What the rest does not rest on: a gap for a door can stay open while the roof goes on. */
-const CAN_WAIT = new Set(['openings', 'decoration', 'contents']);
+const CAN_WAIT = new Set(['openings', 'details', 'decoration', 'contents']);
 
 /** The item it needs for the next block of the work, in the order `build` goes: foundation, then the design. Null when nothing is left to place. */
 export function nextItem(bot, plan) {
@@ -134,7 +134,7 @@ export function survey(bot, a, compared = false) {
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
   // where it lies: the corner and the front alone were read the wrong way round, and a bed was left outside its room
-  const body = plan.blocks.filter((b) => !['roof', 'decoration', 'contents'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
+  const body = plan.blocks.filter((b) => !['roof', 'details', 'decoration', 'contents'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
   const rooms = plan.air.some((s) => s.part?.startsWith('inside') || s.part === 'the room underground');
   let lift = null; const over = compared ? null : liftOf(bot, plan, a);
   if (over && (over.by >= 2 || over.by <= -3)) { const o = survey(bot, { ...a, y: over.level }, true); lift = { ...over, clear, at_level: o.loaded ? { fill: o.fill, clear: o.clear } : null, trees: flat.filter(([x, z]) => { for (let y = over.level + 1; y <= a.y + 6; y++) if (TREE.test(bot.blockAt(new Vec3(x, y, z))?.name ?? '')) return true; return false; }).length }; }

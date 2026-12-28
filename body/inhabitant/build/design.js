@@ -29,14 +29,16 @@
 
 /** The same in words for whoever fills one in. It names what can be described, and no material, size or purpose. */
 export const DESIGN_FORMAT = `building: {kind, purpose, footprint, floors, wall_height, roof, roof_access, materials, symmetry, openings, inner_access, decoration}
-  footprint: {shape: "rect", width, depth} | {shape: "L", width, depth, cut_width, cut_depth, cut_corner: front_left|front_right|back_left|back_right} | {shape: "circle", diameter}
+  footprint: {shape: "rect", width, depth} | {shape: "L", width, depth, cut_width, cut_depth, cut_corner: front_left|front_right|back_left|back_right} | {shape: "circle", diameter} | {shape: "drawn", rows: ["  ####  ", "########", ...]}: any outline at all, seen from above, one text for each row from the front to the back, # where the building is and a space where it is not; 3 to 31 each way, in one piece
   roof: {shape: flat|gable|hip|shed, overhang: 0-2 and ridge: side_to_side|front_to_back (for a slope), battlements: true|false (for flat)}
   materials: {walls, floor, foundation, corners?, roof, roof_ridge?, window?, door?, battlements?}, each an exact block name; a sloped roof is made of stairs with a ridge of slabs or full blocks, a flat one of full blocks or slabs
   symmetry: none|left_right. floors: 1-4. wall_height: 2-6. roof_access: true|false (flat roof only)
   openings: [{type: door|window, wall: front|back|left|right, at: number|"center", width, height, sill (window: blocks above the floor)}]
-  inner_access: {type: "ladder"}, needed with more than one floor or with roof_access
+  openings can also have at: [across, back], the very block of the wall where it begins; the way to do it where a wall has corners in it
+  inner_access: {type: "ladder"} or {type: "own"} (its own stairs, drawn in details), needed with more than one floor or with roof_access
   decoration: [{type: beside_door|under_windows|path_to_door|inside_corners, block, length?}] or []
   contents: [{block, at: [across, back], floor?: 1-4, head?: front|back|left|right}] or [], also for room_underground: what stands in its rooms, each on the floor. across and back count blocks from its front-left corner, which is [0, 0], seen from the front; the walls of a building stand on the outermost blocks, so in one of width w and depth d the room is 1 to w-2 across and 1 to d-2 back, and an underground room is 0 to w-1 and 0 to d-1. A bed takes the block at "at" and the next one towards head
+  details: [{block, from: [across, up, back], to?: [across, up, back], hollow?: true, facing?: front|back|left|right, half?: top|bottom, axis?: up|across|back, what?: "its name"}] or []: whatever the rest cannot say, drawn freely by hand, each a block, a line, a wall or a box from one corner to the other. up 0 is the height of the floor, across and back count as for contents and may be negative or go past the walls, up to 12 blocks outside and 40 up. They come after the rest, in order, and take the place of what was there; block "air" takes away, and makes openings, holes in a floor and rooms open to each other. hollow leaves the inside of a box empty. So anything can be added: rooms divided by walls, parts that rise higher or stand out, something to sit under by the door, stairs, beams, patterns in a wall
 path: {kind, points: [[x, z], ...], width, material}; wall: {kind, points, height, material}; points count from the start corner
 fence: {kind, points, material, gate, gates: [index along the line]}
 bridge: {kind, length, width, deck, railing?}
@@ -45,7 +47,8 @@ room_underground: {kind, footprint (rect), height: 2-5, depth: 2-30 (how far its
 
 export const KINDS = ['building', 'path', 'wall', 'fence', 'bridge', 'garden', 'room_underground'];
 const ROOFS = ['flat', 'gable', 'hip', 'shed', 'none'];
-const SHAPES = ['rect', 'L', 'circle'];
+const SHAPES = ['rect', 'L', 'circle', 'drawn'];
+const SIDES = ['front', 'back', 'left', 'right']; const MOST = 4000; // blocks in all its details
 const WALLS = ['front', 'back', 'left', 'right'];
 const DECORATIONS = ['beside_door', 'under_windows', 'path_to_door', 'inside_corners'];
 
@@ -136,7 +139,7 @@ export function checkDesign(d, known = () => true) {
     else for (const [i, o] of d.openings.entries()) {
       need(['door', 'window'].includes(o?.type), `Opening ${i + 1}: a door or a window (type: door | window)?`);
       need(WALLS.includes(o?.wall), `Opening ${i + 1}: on which wall (wall: ${WALLS.join(' | ')})?`);
-      need(o?.at === 'center' || isInt(o?.at, 0, 64), `Opening ${i + 1}: where along the wall (at: a number of blocks from its left end, or "center")?`);
+      need(o?.at === 'center' || isInt(o?.at, 0, 64) || (Array.isArray(o?.at) && o.at.length === 2 && o.at.every(Number.isInteger)), `Opening ${i + 1}: where along the wall (at: a number of blocks from its left end, or "center")?`);
       if (o?.type === 'window') {
         need(isInt(o.width, 1, 9), `Window ${i + 1}: how wide (width)?`);
         need(isInt(o.height, 1, 5), `Window ${i + 1}: how high (height)?`);
@@ -145,7 +148,8 @@ export function checkDesign(d, known = () => true) {
       if (o?.type === 'door') need(o.width == null || isInt(o.width, 1, 2), `Door ${i + 1}: one or two wide?`);
     }
     if (d.floors > 1 || (r?.shape === 'flat' && d.roof_access === true)) {
-      need(d.inner_access?.type === 'ladder', 'How does one get from floor to floor inside? (inner_access: {type: "ladder"}; only ladders for now)');
+      need(['ladder', 'own'].includes(d.inner_access?.type), 'How does one get from floor to floor inside? (inner_access: {type: "ladder"}, or {type: "own"} with stairs drawn in details)');
+      if (d.inner_access?.type === 'own') need(Array.isArray(d.details) && d.details.some((x) => /_stairs$|^ladder$/.test(x?.block ?? '')), 'Its own way up is not drawn yet: which stairs or ladder, from where to where (details)?');
     }
     if (r?.shape === 'flat') need(typeof d.roof_access === 'boolean', 'Can one climb up onto the flat roof (roof_access: true or false)?');
     const has = (type) => Array.isArray(d.openings) && d.openings.some((o) => o?.type === type);
@@ -158,7 +162,7 @@ export function checkDesign(d, known = () => true) {
       block(x?.block, `decoration ${i + 1}`);
       if (x?.type === 'path_to_door') need(isInt(x.length, 1, 16), `Decoration ${i + 1}: how long is the path?`);
     }
-    contents(d, q, block);
+    contents(d, q, block); details(d, q, block);
   } else if (['path', 'wall', 'fence'].includes(d.kind)) {
     need(Array.isArray(d.points) && d.points.length >= 2 && d.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isInteger)), 'Which points does it run through ([[x, z], ...], at least two)?');
     block(d.material, `the ${d.kind} (material)`);
@@ -207,6 +211,27 @@ function contents(d, q, block) {
   }
 }
 
+/** What is drawn by hand: any block anywhere on it and round it. Only what cannot be placed is asked about. */
+function details(d, q, block) {
+  if (d.details == null) return;
+  if (!Array.isArray(d.details)) { q.push('What is drawn by hand (details: a list of {block, from, to}), or nothing ([])?'); return; }
+  let all = 0; const spot = (p) => Array.isArray(p) && p.length === 3 && isInt(p[0], -12, 43) && isInt(p[1], 0, 40) && isInt(p[2], -12, 43);
+  for (const [i, x] of d.details.entries()) {
+    const n = `Detail ${i + 1} (${x?.what ?? x?.block})`;
+    if (x?.block !== 'air') block(x?.block, `detail ${i + 1}`);
+    if (/_door$|_bed$/.test(x?.block ?? '')) q.push(`${n}: a door belongs in openings and a bed in contents. Where there?`);
+    if (!spot(x?.from) || (x.to != null && !spot(x.to))) { q.push(`${n}: from where to where (from and to: [across, up, back]; up 0 to 40, at most 12 outside)?`); continue; }
+    if (x.facing != null && !SIDES.includes(x.facing)) q.push(`${n}: which way does it face (facing: ${SIDES.join(' | ')})?`);
+    if (x.half != null && !['top', 'bottom'].includes(x.half)) q.push(`${n}: the top or the bottom half (half)?`);
+    if (x.axis != null && !['up', 'across', 'back'].includes(x.axis)) q.push(`${n}: which way does it lie (axis: up | across | back)?`);
+    all += [0, 1, 2].reduce((v, k) => v * (Math.abs((x.to ?? x.from)[k] - x.from[k]) + 1), 1);
+  }
+  if (all > MOST) q.push(`The details hold ${all} blocks in all; ${MOST} is the most. What can be smaller, or be left to a design of its own?`);
+}
+
+/** An outline drawn in rows, as cells "x,z". */
+export const drawnCells = (rows) => rows.flatMap((r, z) => [...r].flatMap((c, x) => (c === '#' ? [`${x},${z}`] : [])));
+
 function footprint(f, q, shapes = SHAPES) {
   if (!f || !shapes.includes(f.shape)) { q.push(`Which footprint (footprint: {shape: ${shapes.join(' | ')}, ...})?`); return; }
   if (f.shape === 'rect' || f.shape === 'L') {
@@ -217,6 +242,13 @@ function footprint(f, q, shapes = SHAPES) {
     if (!['front_left', 'front_right', 'back_left', 'back_right'].includes(f.cut_corner)) q.push('Which corner is cut out of the L (front_left, front_right, back_left, back_right)?');
     if (!isInt(f.cut_width, 1, (f.width ?? 3) - 2)) q.push('How wide is the cut-out part of the L?');
     if (!isInt(f.cut_depth, 1, (f.depth ?? 3) - 2)) q.push('How deep is the cut-out part of the L?');
+  }
+  if (f.shape === 'drawn') {
+    const rows = f.rows; if (!Array.isArray(rows) || !rows.every((r) => typeof r === 'string') || !isInt(rows.length, 3, 31) || !isInt(Math.max(...rows.map((r) => r.trimEnd().length)), 3, 31)) { q.push('How is it drawn (footprint.rows: 3 to 31 texts of # and spaces, each at most 31 long)?'); return; }
+    const cells = new Set(drawnCells(rows)); const first = [...cells][0]; const seen = new Set([first]); const todo = [first]; const round = (k) => { const [x, z] = k.split(',').map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => `${x + a},${z + b}`); };
+    while (todo.length) for (const n of round(todo.pop())) if (cells.has(n) && !seen.has(n)) { seen.add(n); todo.push(n); }
+    if (!cells.size || seen.size < cells.size) q.push('The drawn footprint is not in one piece. How do its parts hang together?');
+    else if (![...cells].some((k) => { const [x, z] = k.split(',').map(Number); return [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => cells.has(`${x + a},${z + b}`))); })) q.push('The drawn footprint has no room inside: its walls take the outermost blocks. Where is it at least 3 by 3?');
   }
   if (f.shape === 'circle' && !isInt(f.diameter, 5, 31)) q.push('How wide is the round footprint (footprint.diameter: 5 to 31)?');
 }
