@@ -13,7 +13,7 @@ import { blows, describeBlows } from './blows.js';
 import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
-import { look, lookWords, lately } from './looking.js';
+import { look, lookWords, lately, mistaken } from './looking.js';
 import { placesByKind, describeKinds } from './kinds.js';
 import { describeKnown, isOwn, putItself, namesToKeep } from './places.js';
 import { ASK, askProblem } from './ask.js';
@@ -1090,9 +1090,10 @@ export class Mind {
 
   /** What the picture shows it, and how it strikes it. A picture nobody could read is no reason to stop. */
   async #sees(result, at, cause, b = null) {
-    const { file, from } = result.details; const plan = this.state.plan; b ??= buildings(this.log).findLast((o) => at.x >= o.ground.x[0] - 3 && at.x <= o.ground.x[1] + 3 && at.z >= o.ground.z[0] - 3 && at.z <= o.ground.z[1] + 3) ?? null;
+    const { file, from } = result.details; b ??= buildings(this.log).findLast((o) => at.x >= o.ground.x[0] - 3 && at.x <= o.ground.x[1] + 3 && at.z >= o.ground.z[0] - 3 && at.z <= o.ground.z[1] + 3) ?? null;
     try {
-      const l = await look(this.queue, { name: this.character.name, sheet: this.character.sheet, from, at, meant: b?.purpose ?? null, wish: b && plan?.design && plan.wish ? plan.wish : null, facts: b ? (b.done ? 'It has finished building it.' : 'It is still at work on it: what has not been built yet is not broken.') : null, there: this.#standsAt(at) }, file, { eventId: cause, maxTokens: this.#maxTokens('eyes', 6000) });
+      const l = await look(this.queue, { name: this.character.name, sheet: this.character.sheet, from, at, facts: b ? (b.done ? 'It has finished building it.' : 'It is still at work on it: what has not been built yet is not broken.') : null, there: this.#standsAt(at) }, file, { eventId: cause, maxTokens: this.#maxTokens('eyes', 6000) });
+      l.mistaken = mistaken(l, (this.lastFurniture ?? []).filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= 16).map((f) => f.name));
       this.#record('looked_at', { at: { x: at.x, y: at.y, z: at.z }, from, file: String(file).split(/[\\/]/).pop(), ...l }, cause); this.own = null;
       return { ...result, details: { ...result.details, told: lookWords(l) } };
     } catch (e) { this.#record('mind_error', { where: 'eyes', message: String(e?.message ?? e).slice(0, 300) }, cause); return { ...result, details: { ...result.details, told: 'it looked, and could not make out what it saw' } }; }
