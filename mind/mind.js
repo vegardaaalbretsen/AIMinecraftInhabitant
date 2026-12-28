@@ -626,7 +626,7 @@ export class Mind {
   /** What is left of the Director's work for such times, when sitting still is chosen in its place; asked once for each stretch of waiting. Null when there is none. */
   #workWaits(p) {
     const m = this.state.plan?.meanwhile; const t = p.where?.mc_time;
-    if (!m || !p.walled_in || p.is_day !== false || t == null || t > MORNING - 700) return null;
+    if (!m || !(p.walled_in || p.closed_space) || p.is_day !== false || t == null || t > MORNING - 700) return null;
     if (this.waitAsked && this.waitAsked.m === m && Date.now() - this.waitAsked.at < 180_000) return null;
     const now = evaluateFinish(m.finish, p, this.#known(null)); if (now.done) return null;
     this.waitAsked = { m, at: Date.now() };
