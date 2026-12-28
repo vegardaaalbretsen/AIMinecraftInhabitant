@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Vec3 from 'vec3';
+import { isHostile } from '../src/agent/library/mobs.js';
 import { isNight, near } from './helpers.js';
 import { goodSpot } from './shelter.js';
 import { legEnd, landAt, WAYS } from './search.js';
@@ -32,4 +33,8 @@ test('a bed of any colour is found by its ending', () => {
   const block = { name: 'black_bed', position: new Vec3(1, 2, 3) };
   const bot = { findBlocks: ({ matching }) => (matching(block) ? [block.position] : []), blockAt: () => block };
   assert.equal(near(bot, '*_bed', 32), block); assert.equal(near(bot, ['black_bed'], 32), block); assert.equal(near(bot, ['*_door', 'bed'], 32), null);
+});
+test('fish are no enemies, slimes and zombies are', () => {
+  const mob = (name, type = 'mob') => isHostile({ id: name, name, type, metadata: [] });
+  assert.deepEqual(['salmon', 'cod', 'copper_golem', 'slime', 'phantom'].map((n) => mob(n)), [false, false, false, true, true]); assert.equal(mob('zombie', 'hostile'), true);
 });

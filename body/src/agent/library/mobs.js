@@ -72,13 +72,15 @@ export function isBabyPiglin(mob) {
     return mob?.name === 'piglin' && mob.metadata?.[17] === true;
 }
 
+// The game's data calls these "mob", as it does a slime or a ghast, but they never attack. Salmon were most of Toto's alarms.
+const PEACEFUL = new Set(['allay', 'cod', 'copper_golem', 'iron_golem', 'pufferfish', 'salmon', 'snow_golem', 'tadpole', 'tropical_fish']);
 export function isHostile(mob) {
     if (!mob || !mob.name) return false;
     if (isBabyPiglin(mob)) return false; // it does no harm, whatever was done to it
     // whatever has hurt the bot is an enemy, a wolf or a llama too. not a golem: that fight is not won
     const provoked = (angry_until.get(mob.id) ?? 0) > Date.now();
     if (provoked && mob.type !== 'player' && mob.name !== 'iron_golem') return true;
-    if (!((mob.type === 'mob' || mob.type === 'hostile') && mob.name !== 'iron_golem' && mob.name !== 'snow_golem')) return false;
+    if (!((mob.type === 'mob' || mob.type === 'hostile') && !PEACEFUL.has(mob.name))) return false;
     // a neutral mob is one only once it has turned on the bot
     if (isNeutral(mob)) return isAngry(mob);
     return true;
