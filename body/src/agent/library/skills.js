@@ -4233,10 +4233,21 @@ export async function goToGoal(bot, goal) {
     let last_item_count = itemCount();
     let dig_block = null;
     let dig_start = 0;
-    const onDigCompleted = () => { last_progress = Date.now(); };
+    // to and fro is not getting anywhere either: a bot that swam against the current in its flooded tunnel was pushed back
+    // each time, which counted as moving, and it stood there for three walks of five minutes. Within a few blocks for
+    // this long, with next to nothing dug, it does not get there
+    const max_dither_ms = 75000, dither_blocks = 4;
+    let anchor = bot.entity.position.clone(), anchored_at = Date.now(), dug_here = 0;
+    const onDigCompleted = () => { last_progress = Date.now(); dug_here++; };
     bot.on('diggingCompleted', onDigCompleted);
     const stallInterval = setInterval(() => {
         const now = Date.now();
+        if (bot.entity.position.distanceTo(anchor) > dither_blocks || dug_here >= 4) { anchor = bot.entity.position.clone(); anchored_at = now; dug_here = 0; }
+        else if (now - anchored_at > max_dither_ms && !goal.isEnd(bot.entity.position.floored())) {
+            stuck_error = new Error(`Got no further from ${bot.entity.position.floored()} in ${Math.round(max_dither_ms / 1000)} seconds${bot.entity.isInWater ? ', in water that may flow against it: this way does not work, another way out or round it may' : ''}`);
+            anchored_at = now;
+            bot.pathfinder.setGoal(null);
+        }
         const digging = bot.targetDigBlock?.position.toString() ?? null;
         if (digging !== dig_block) {
             dig_block = digging;

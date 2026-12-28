@@ -15,3 +15,10 @@ test('it remembers where it saw animals, notes each place once a day, and forget
   const old = new Sightings(); old.restore([{ kind: 'choice_input', mc_day: 3, details: { perception: at(7) } }]); assert.match(old.describe({}), /aa: at 7 64 0 on day 3/);
   assert.equal(new Sightings().describe({}), null);
 });
+
+test('what it passed while looking for something else is remembered with its place, and an old search still tells whom it met', () => {
+  const s = new Sightings(); s.searched({ skill: 'search', ok: false, args: { what: 'pig' }, details: { walked: 80, told: 'did not find pig on 80 blocks west, from 0 0 to -80 0', passed: [{ name: 'sheep', kind: 'animal', x: -30, y: 64, z: 4 }] } }, 1);
+  assert.match(s.describe({ x: 0, z: 0 }), /- sheep: at -30 64 4 on day 1, 30 blocks from here/);
+  const old = new Sightings(); old.searched({ skill: 'search', ok: false, args: { what: 'pig' }, details: { walked: 80, told: 'did not find pig on 80 blocks west, from 0 0 to -80 0; creatures it passed: Ola, sheep' } }, 0);
+  assert.match(old.describe({ x: 0, z: 0 }), /pig: none on the way from 0 0 to -80 0, on day 0; on that way it passed Ola, sheep/);
+});
