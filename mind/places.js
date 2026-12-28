@@ -12,6 +12,28 @@ const away = (a, w) => (w?.x == null ? '' : `, ${Math.round(flat(a, w))} blocks 
 const at = (p) => `${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`;
 const AXES = ['x', 'y', 'z'];
 
+/** What it calls its places, in its own words, newest first. A place has one name and a name one place: the last that was given. */
+export function namedPlaces(log) {
+  const out = [];
+  for (const r of log.db.prepare("SELECT mc_day, details FROM events WHERE kind = 'place_named' ORDER BY id DESC").all()) {
+    const d = JSON.parse(r.details); if (out.some((o) => o.name.toLowerCase() === d.name.toLowerCase() || (flat(o, d) <= 3 && Math.abs(o.y - d.y) <= 3))) continue;
+    out.push({ ...d, day: r.mc_day });
+  }
+  return out;
+}
+
+const within = (h, p, by = 3) => AXES.every((k) => p[k] >= h[k][0] - by && p[k] <= h[k][1] + by);
+const near3 = (a, b, r) => flat(a, b) <= r && Math.abs(a.y - b.y) <= r;
+
+/** The names it may keep: of places that are there, by what it has dug, put up or slept in. Nothing is named that is only meant to be. */
+export function namesToKeep(log, given, { own = [], home = null } = {}) {
+  const holes = diggings(log); const known = namedPlaces(log);
+  return (given ?? []).filter((g) => g?.name?.trim() && ['x', 'y', 'z'].every((k) => Number.isFinite(g[k])))
+    .filter((g) => holes.some((h) => within(h, g, 6) || near3(h.to, g, 6) || (h.from && near3(h.from, g, 6))) || [...own, home].some((p) => p && near3(p, g, 16)))
+    .filter((g) => !known.some((k) => k.name === g.name.trim() && k.use === g.use && near3(k, g, 3))).slice(0, 6)
+    .map((g) => ({ name: g.name.trim().slice(0, 60), use: String(g.use ?? '').slice(0, 200), x: Math.round(g.x), y: Math.round(g.y), z: Math.round(g.z) }));
+}
+
 /** The part of a hole that an old action's words still show: before dug_out there was nothing else. */
 function fromWords(r, d) {
   const cells = [...String(d.message ?? '').matchAll(/Broke [a-z_]+ at x:(-?\d+)\S*, y:(-?\d+)\S*, z:(-?\d+)/g)].map((m) => ({ x: +m[1], y: +m[2], z: +m[3] }));
@@ -25,15 +47,15 @@ function fromWords(r, d) {
 export function diggings(log) {
   const first = log.db.prepare("SELECT MIN(id) i FROM events WHERE kind = 'dug_out'").get().i ?? Infinity; const out = [];
   const rows = log.db.prepare(`SELECT id, mc_day, x, y, z, dimension, kind, details FROM events WHERE kind = 'dug_out'
-    OR (kind = 'action_result' AND json_extract(details, '$.skill') IN ('quarry', 'prospect')) ORDER BY id`).all();
+    OR (kind = 'action_result' AND json_extract(details, '$.skill') IN ('quarry', 'prospect', 'dig_way')) ORDER BY id`).all();
   for (const r of rows) {
     const d = JSON.parse(r.details); const h = r.kind === 'dug_out' ? d : r.id < first ? fromWords(r, d) : null; if (!h) continue;
-    const it = { x: [...h.x], y: [...h.y], z: [...h.z], from: h.from, to: h.to, blocks: h.blocks, part: !!h.part, first: r.mc_day, last: r.mc_day, dimension: r.dimension };
+    const it = { x: [...h.x], y: [...h.y], z: [...h.z], from: h.from, to: h.to, blocks: h.blocks, under: h.under ?? h.blocks, part: !!h.part, first: r.mc_day, last: r.mc_day, dimension: r.dimension };
     // it may join two that were apart until now
     for (let o; (o = out.find((q) => q.dimension === it.dimension && AXES.every((k) => q[k][0] - JOINED <= it[k][1] && it[k][0] - JOINED <= q[k][1])));) {
       out.splice(out.indexOf(o), 1);
       for (const k of AXES) it[k] = [Math.min(o[k][0], it[k][0]), Math.max(o[k][1], it[k][1])];
-      it.from = o.from ?? it.from; it.blocks += o.blocks; it.part &&= o.part; it.first = Math.min(o.first ?? it.first, it.first);
+      it.from = o.from ?? it.from; it.blocks += o.blocks; it.under += o.under; it.part &&= o.part; it.first = Math.min(o.first ?? it.first, it.first);
     }
     out.push(it);
   }
@@ -67,7 +89,8 @@ export function isOwn(log, t) {
 const span = (r) => r[1] - r[0] + 1;
 /** All of it in words, one line a place. @param {any} log @param {any} where @param {(n:string)=>string} called @param {{name:string, called:string}[]} kin */
 export function describeKnown(log, where, called = (n) => n, kin = []) {
-  const holes = diggings(log).slice(0, 8).map((h) => `- a hole it dug itself, ${h.part ? `how large it did not note:` : `x ${h.x.join(' to ')}, y ${h.y[0]} to ${h.y[1]}, z ${h.z.join(' to ')}: ${span(h.x)} by ${span(h.z)} and ${span(h.y)} from bottom to top at its widest,`} about ${h.blocks} blocks dug out of it${h.from ? `, begun at ${at(h.from)}` : ''}, and it was last at work at ${at(h.to)}${away(h.to, where)}, on day ${h.last}`);
+  const names = namedPlaces(log); const told = new Set(); const calls = (h) => { const n = names.filter((x) => !told.has(x) && (within(h, x) || near3(h.to, x, 6) || (h.from && near3(h.from, x, 6)))); n.forEach((x) => told.add(x)); return n.map((x) => `what it calls "${x.name}"${x.use ? ` (${x.use})` : ''}, `).join(''); };
+  const holes = diggings(log).slice(0, 8).map((h) => `- ${calls(h)}${h.under * 2 >= h.blocks ? 'a hole it dug itself' : 'ground it dug away in the open'}, ${h.part ? `how large it did not note:` : `x ${h.x.join(' to ')}, y ${h.y[0]} to ${h.y[1]}, z ${h.z.join(' to ')}: ${span(h.x)} by ${span(h.z)} and ${span(h.y)} from bottom to top at its widest,`} about ${h.blocks} blocks dug out of it${h.from ? `, begun at ${at(h.from)}` : ''}, and it was last at work at ${at(h.to)}${away(h.to, where)}, on day ${h.last}`);
   const others = othersPlaces(log).slice(-8).map((p) => {
     const n = {}; for (const b of p.things.values()) n[b] = (n[b] ?? 0) + 1; const r = p.room;
     return `- a place of ${p.who.size ? `somebody else, where it saw ${[...p.who].map(called).join(' and ')}` : 'somebody else, it does not know whose'}, around ${at(p)}${away(p, where)}: ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}${r ? (r.closed ? `; the bed stands in a closed room with ${r.floor} blocks of floor` : '; the bed stands in no closed room') : ''}. Last seen on day ${p.day}`;
@@ -76,5 +99,7 @@ export function describeKnown(log, where, called = (n) => n, kin = []) {
     const e = log.db.prepare("SELECT mc_day, details FROM events WHERE kind IN ('person_met', 'person_left') AND json_extract(details, '$.x') IS NOT NULL AND json_extract(details, '$.name') = ? ORDER BY id DESC LIMIT 1").get(k.name); const told = toldPlace(log, k.name); if (!e && !told) return null;
     const d = e && JSON.parse(e.details); return `- ${k.called}: ${[d && `last seen on day ${e.mc_day} at ${at(d)}${away(d, where)}`, told].filter(Boolean).join('; ')}`;
   }).filter(Boolean);
-  return [...holes, ...others, ...met, ...describeAsks(log, called)];
+  if (holes.length) holes.push('  Each of these is as it left it, with its stairs, its light and what it cut free. dig_way goes on from any end of one when it is given that x y z, and needs no new way down there.');
+  const rest = names.filter((x) => !told.has(x)).slice(0, 8).map((x) => `- what it calls "${x.name}", at ${at(x)}${away(x, where)}${x.use ? `: ${x.use}` : ''}`);
+  return [...rest, ...holes, ...others, ...met, ...describeAsks(log, called)];
 }

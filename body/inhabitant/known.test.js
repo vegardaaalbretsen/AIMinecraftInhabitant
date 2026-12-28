@@ -76,7 +76,7 @@ test('the drops of a block it broke itself are noticed, other hidden things are 
   bot.entities[4] = { id: 4, name: 'item', type: 'other', height: 0.25, position: new Vec3(1.5, -1, 3.5) };
   assert.equal(Object.values(bot.entities).length, 1);
   bot.entities = { 5: { id: 5, name: 'item', type: 'other', height: 0.25, position: new Vec3(1.5, -1, 3.5) } };
-  bot.emit('diggingCompleted', { position: new Vec3(1, 0, 2) });
+  bot.emit('blockDug', { position: new Vec3(1, 0, 2) });
   assert.equal(Object.values(bot.entities).length, 1);
 });
 test('it can tell an empty spot from one it has not seen', () => {

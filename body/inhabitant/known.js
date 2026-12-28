@@ -136,7 +136,7 @@ export function installKnown(bot, { file = null, eyes = false } = {}) {
   // ---- creatures and things
   const looks = new Map(); // entity id -> {at: last look, seen: last time in sight}
   const broke = [];        // where it broke a block itself, and when
-  bot.on?.('diggingCompleted', (b) => { broke.push({ p: b.position, t: Date.now() }); if (broke.length > 50) broke.shift(); });
+  bot.on?.('blockDug', (b) => { broke.push({ p: b.position, t: Date.now() }); if (broke.length > 50) broke.shift(); });
   bot.on?.('entityGone', (e) => looks.delete(e?.id));
 
   /** Whether a player in its place notices this creature, player or thing. */

@@ -13,6 +13,7 @@ import { installLeashes } from './animals.js';
 import { installSocial } from './social.js';
 import { installHearing, speech } from './hearing.js';
 import { installDiggings } from './diggings.js';
+import { installDug } from './dug.js';
 import { installContainerWatch } from './containers.js';
 
 /**
@@ -44,7 +45,7 @@ export async function startBody({ hears = {}, host, port, name, version, emit, o
   onBot(bot);
   // Mineflayer adds bot.chat and bot.findBlocks when its plugins load on 'inject_allowed', one tick after createBot.
   // This listener is added after the plugin loader's, so it runs after they exist.
-  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot, { file: life ? path.join(ROOT, 'data', life, 'known.json') : null, eyes: true }); installLeashes(bot); installSocial(bot, emit); installHearing(bot, emit, hears); installContainerWatch(bot, emit); installDiggings(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit, lifeName: life ?? name }; });
+  bot.once('inject_allowed', () => { guardChat(bot, emit); installDug(bot); installKnown(bot, { file: life ? path.join(ROOT, 'data', life, 'known.json') : null, eyes: true }); installLeashes(bot); installSocial(bot, emit); installHearing(bot, emit, hears); installContainerWatch(bot, emit); installDiggings(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit, lifeName: life ?? name }; });
   // The names of the kinds of damage come once, while joining.
   bot._client.on('registry_data', (packet) => {
     if (String(packet.id).endsWith('damage_type') && packet.entries) bot.inhabitant = { ...(bot.inhabitant ?? {}), damageTypes: packet.entries.map((e) => String(e.key).replace('minecraft:', '')) };

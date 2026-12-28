@@ -13,7 +13,7 @@ import { blows, describeBlows } from './blows.js';
 import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
-import { describeKnown, isOwn, putItself } from './places.js';
+import { describeKnown, isOwn, putItself, namesToKeep } from './places.js';
 import { ASK, askProblem } from './ask.js';
 import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
@@ -396,6 +396,7 @@ export class Mind {
     const goalId = goal.id;
     this.state.director = { at: new Date().toISOString(), trigger: why };
     const meanwhile = answer.meanwhile?.what && answer.meanwhile.finish ? cleanParts([answer.meanwhile])[0] : null; // its own choice of work for when the part in hand has to wait
+    for (const n of namesToKeep(this.log, answer.places, { own: ownPlaces(this.log), home: this.state.home })) { this.#record('place_named', n, parent); this.own = null; }
     if (answer.keep_plan) {
       const plan = base;
       const redo = [...new Set(answer.do_again.map((n) => n - 1))].filter((i) => plan.parts[i]?.done);
