@@ -280,7 +280,7 @@ export class Mind {
     return {
       name: this.character.name, sheet: this.character.sheet, trigger: why, ...await this.#inside(p, why),
       goal: this.state.goal, goals: describeGoals(this.state.goals.slice(-12), this.state.goal, (id) => this.#planOf(id)),
-      ...this.#planInWords(p), road: this.#road(p), dream: describeDream(this.state.dream, p, this.#known(null)), in_reach: this.state.strategy?.in_reach ?? null, needs: this.state.needs, mood: this.state.mood, perception: p, home: this.state.home,
+      ...this.#planInWords(p, true), road: this.#road(p), dream: describeDream(this.state.dream, p, this.#known(null)), in_reach: this.state.strategy?.in_reach ?? null, needs: this.state.needs, mood: this.state.mood, perception: p, home: this.state.home,
       deaths: this.deaths.describe(p.where), ...this.#standing(p, true), promised: this.#promised(p.where, false), asked: this.#requestsInWords(),
       recent: this.log.recent(120).filter((e) => !NOT_TOLD.has(e.kind)).slice(-30).map(({ mc_day, mc_time, kind, details }) => ({ mc_day, mc_time, kind, details })),
     };
@@ -740,12 +740,12 @@ export class Mind {
   }
 
   /** The plan, its design and its stores as the Director and the Planner read them. */
-  #planInWords(p) {
+  #planInWords(p, look = false) {
     const known = this.#known();
     return {
       meanwhile: describeMeanwhile(this.state.plan?.meanwhile, p, known),
       plan: describePlan(this.state.plan, this.state.project?.state === 'open' && this.state.project.plan_id === this.state.plan?.id ? this.state.project.part : -1, p, known),
-      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings(), this.survey?.gone?.length ? tornDown(this.log, buildings(this.log), this.survey.gone) : null)}` : null,
+      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings(), this.survey?.gone?.length ? tornDown(this.log, buildings(this.log), this.survey.gone) : null)}${look && this.state.plan.wish ? `\nHow it wished it to be: ${this.state.plan.wish}` : ''}${look && this.looked?.picture && this.looked.key === JSON.stringify(this.state.plan.design) ? `\nHow the drawing looks:\n${this.looked.picture}` : ''}` : null,
       stores: describeStores([...this.possessions.chests.values()], p.where),
     };
   }
@@ -1311,10 +1311,22 @@ export class Mind {
     let s = null;
     try { s = await this.body.survey(plan.design); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (s?.loaded && this.state.plan === plan) this.survey = s;
-    // drawn before it could draw freely, or before it had asked itself what it wants: said once, and only while little of it stands
-    if (s?.loaded && plan.design.design?.kind === 'building' && !plan.wish && s.right < s.total / 4 && !this.log.db.prepare("SELECT 1 FROM events WHERE kind = 'director_woke' AND json_extract(details, '$.trigger') LIKE '%can be drawn freely: %' LIMIT 1").get()) this.#wake('a building can be drawn freely: any outline, and by hand whatever else belongs to it, and hardly anything of the one in its plan stands yet. It has never asked itself how it would really like that to be. The design may stay as it is, or be drawn anew', null, false);
+    await this.#lookAt(plan);
     const site = `${plan.design.x},${plan.design.y},${plan.design.z}`;
     if (s?.loaded && s.lift && this.liftTold !== site && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the place of its building, ${site}`))) { this.liftTold = site; this.#wake(`something is wrong with the place of its building, ${site}: ${liftWords(s)}`, null, false); }
+  }
+
+  /**
+   * How the building of its plan looks on paper, taken in once for each drawing. Whoever plans sees it from then on. One
+   * that nobody could get into was built towards for days, because nothing but numbers had ever been seen of it.
+   */
+  async #lookAt(plan) {
+    const key = JSON.stringify(plan.design); if (this.looked?.key === key) return;
+    let r = null; try { r = await this.body.survey({ ...plan.design, look: true }); } catch (e) { if (e instanceof BodyGoneError) throw e; }
+    if (this.state.plan !== plan) return;
+    this.looked = { key, picture: r?.picture ?? null };
+    const { x, y, z } = plan.design; const words = `nobody could get into the building of its plan, at ${x} ${y} ${z}, as it is drawn`;
+    if (r?.shut && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(words))) this.#wake(`${words}: something stands in its door or before it, or the door leads nowhere. The picture shows it. The drawing can be put on the table again and changed`, null, false);
   }
 
   #record(kind, details, cause = null) {
