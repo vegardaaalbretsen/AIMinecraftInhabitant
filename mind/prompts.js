@@ -46,6 +46,7 @@ export const PLAN_SCHEMA = closed({
   design: { ...closed({ wish: text, from_old: { type: 'boolean' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } }), type: ['object', 'null'] },
   plan: { type: 'array', items: closed({ what: text, finish: FINISH_SCHEMA }) },
   meanwhile: { ...closed({ what: text, finish: FINISH_SCHEMA }), type: ['object', 'null'] },
+  places: { type: 'array', items: closed({ name: text, use: text, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' } }) },
 });
 
 const SLEEP_FROM = 12542; // the time of day from which the game lets a player sleep
@@ -155,6 +156,10 @@ When the plan puts something up in the world, larger than a block or two, say in
 How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''} A building that is drawn does not have to wait until everything for it is there: build puts up what the pockets hold, from the ground up, what stands stays, and it goes on from there with the next load; its floor and first walls can stand long before its roof is cut. A plan can have parts for light and for dark.
 
 In meanwhile goes one more piece of work, with a finish test like the parts: what ${s.name} works on whenever the part in hand has to wait, for light or for anything else. At night that is best something that needs no daylight and no walk above ground. What it is, is ${s.name}'s own choice, from its nature, its tastes and its wants: for a later part, for another goal, or for nothing but its own pleasure. It begins with what ${s.name} has already, and its finish test must not hold now. One that still holds may be repeated. null when ${s.name} would rather have nothing set for such times, and take them as they come: company, talk, rest, a look round.
+
+What has been begun is there to be gone on with: a hole, a wall, a store. The world as ${s.name} knows it, below, says where each is, how large, and where the work stopped. Gone on with, one place grows and the way there is made already; begun anew, there are two small ones. Which it is to be, say in the part, with the place.
+
+In places goes what ${s.name} calls the places it goes back to, as anybody has a word for the spots of their life. name: its own word; use: what the place is to it and what goes on there; x y z: where it begins or stands. Only places that are there already. A name stays until another is given, so places is [] when there is nothing new to name.
 
 When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
 

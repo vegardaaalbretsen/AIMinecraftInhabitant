@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from './log.js';
 import { ownPlaces } from './own.js';
-import { diggings, othersPlaces, isOwn, putItself, describeKnown } from './places.js';
+import { diggings, othersPlaces, isOwn, putItself, describeKnown, namesToKeep, namedPlaces } from './places.js';
 
 const make = () => { let where = { mc_day: 0, x: 0, y: 64, z: 0, dimension: 'overworld' }; const log = new EventLog(':memory:', { lifeId: 't', where: () => where }); return { log, at: (w) => { where = { ...where, ...w }; }, add: (kind, details) => log.append({ source: 't', kind, details }) }; };
 const hole = (x, z, blocks = 50) => ({ from: { x: x[0], y: 64, z: z[0] }, to: { x: x[1], y: 50, z: z[1] }, x, y: [50, 64], z, blocks });
@@ -31,4 +31,12 @@ test('a table it put down to work at and left there is its own, whoever stands b
 test('a bed beside its own floor is not its own bed, unless it set it there', () => {
   const { log, add } = make(); add('block_placed', { x: 5, y: 67, z: 5, block: 'birch_planks' }); add('action_result', { skill: 'place', ok: true, args: { block: 'chest', x: 9, y: 66, z: 5 } }); add('action_result', { skill: 'place', ok: false, args: { block: 'white_bed', x: 5, y: 66, z: 5 } });
   assert.equal(putItself(log, { block: 'white_bed', x: 5, y: 66, z: 5 }), false); assert.equal(putItself(log, { block: 'chest', x: 9, y: 66, z: 5 }), true); log.close();
+});
+
+test('a place it goes back to carries its own name for it, and only what is there can be named', () => {
+  const { log, add } = make(); add('dug_out', { ...hole([0, 10], [0, 2]), under: 48 }); add('dug_out', { ...hole([90, 99], [0, 2]), y: [64, 66], from: { x: 90, y: 64, z: 0 }, to: { x: 99, y: 64, z: 2 }, under: 0 });
+  const kept = namesToKeep(log, [{ name: 'Long Dark', use: 'stone', x: 1, y: 63, z: 1 }, { name: 'Moon', use: 'none', x: 500, y: 64, z: 0 }]); assert.deepEqual(kept.map((k) => k.name), ['Long Dark']);
+  add('place_named', kept[0]); assert.deepEqual(namesToKeep(log, [{ name: 'Long Dark', use: 'stone', x: 1, y: 63, z: 1 }]), [], 'the same again is nothing new');
+  const w = describeKnown(log, { x: 0, y: 64, z: 0 }).join('\n'); assert.match(w, /what it calls "Long Dark" \(stone\), a hole it dug itself, x 0 to 10/); assert.match(w, /ground it dug away in the open, x 90/); assert.match(w, /dig_way goes on from any end/);
+  add('place_named', { name: 'Old Stair', use: '', x: 2, y: 63, z: 1 }); assert.deepEqual(namedPlaces(log).map((p) => p.name), ['Old Stair']); log.close();
 });

@@ -16,9 +16,9 @@ export function watchEffort(bot) {
     const s = sum[kind] ??= { n: 0, hand: 0, tool: 0 };
     s.n++; s.hand += b.digTime(held?.type ?? null, false, false, false, [], {}); s.tool += b.digTime(simple, false, false, false, [], {});
   };
-  bot.on?.('diggingCompleted', on);
+  bot.on?.('blockDug', on);
   return () => {
-    bot.removeListener?.('diggingCompleted', on);
+    bot.removeListener?.('blockDug', on);
     const told = Object.entries(sum).filter(([, s]) => s.hand - s.tool >= LEAST_MS)
       .map(([k, s]) => `It broke ${s.n} blocks of ${KINDS[k][0]} without ${KINDS[k][1]}: ${Math.round(s.hand / 1000)} seconds of hitting, which ${KINDS[k][1]} of stone makes ${Math.max(1, Math.round(s.tool / 1000))}.`);
     return told.length ? told.join(' ') : null;
