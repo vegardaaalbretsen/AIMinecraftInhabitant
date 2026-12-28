@@ -64,6 +64,12 @@ export class Talker {
     return !people && this.#kinLines(h.from) < KIN_LINES;
   }
 
+  /** It has chosen to ask somebody for something. Resolves to the event of the line it said, or null. */
+  ask(name, what, cause) {
+    return this.#next(() => this.#speak({ who: name, to: null, cause, must: true, decided: true, request: false,
+      occasion: `You have decided to ask ${this.called(name)} for this: ${what}\nAsk it now, in your own voice. Begin with their name, for everybody reads the chat. Say exactly what and how much, and where you are, in numbers, if they would have to come or bring something. They are free to say no. about is talk, event_ids is [] and request is null.` }));
+  }
+
   /** The answer to a request, from whoever decides, in its own words. */
   tell(r, decision, cause) {
     const said = { yes: 'You have decided to do it', no: 'You have decided not to do it', bargain: 'You will do it only on terms' }[decision.answer];
