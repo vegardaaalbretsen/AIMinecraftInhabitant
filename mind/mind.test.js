@@ -479,6 +479,16 @@ test('a design drawn anew and then kept is the new one, with its wish, not the o
   assert.equal(mind.state.plan.design.design.kind, 'new'); assert.equal(mind.state.plan.wish, 'round and bright');
 });
 
+test('a building drawn without a wish is kept only after it was asked once how it should be', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; const design = { design_json: '{"kind":"building"}', x: 1, y: 64, z: 2, facing: 'south' }; const plan = planOf(['put it up', fin('built')]);
+  const survey = () => ({ questions: [], loaded: true, total: 40, right: 2, parts: {}, needs: { aa: 10 }, clear: 0, built: false }); const body = new FakeBody({ survey, skills: { eat: () => ({ ok: true }) } });
+  const queue = fakeQueue({ director: () => (++n <= 2 ? goalAnswer({ design, plan }) : keepAnswer()), planner: () => act('eat') });
+  const mind = start({ log, queue, body }); await until(() => log.recent(9, 'plan_set').length === 1);
+  await until(() => mind.survey?.loaded); body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_kept').length === 1);
+  body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_kept').length === 2); await mind.stop();
+  assert.equal(log.recent(20, 'model_answer_invalid').filter((e) => /ever having said how it should be/.test(e.details.problem)).length, 1);
+});
+
 test('several goals: one is put aside with its plan and taken up again where it stopped, also after a restart', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0; let first = null;
   const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });

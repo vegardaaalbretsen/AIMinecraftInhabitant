@@ -327,7 +327,7 @@ export class Mind {
         const from = drawn ? { ...base, ...drawn } : base;
         const site = this.#site(a, from); const wish = (a.keep_design ? from?.wish : a.design?.wish?.trim()) || null;
         if (site && !a.keep_design) drawn = { design: site, wish };
-        problem = this.#checkPlan(a, site, a.keep_plan ? base : from);
+        problem = this.#checkPlan(a, site, a.keep_plan ? base : from) ?? this.#unwished(a, base, drawn);
         if (!problem && !a.keep_plan) {
           let survey = null;
           const wrong = await this.body.unknownNames({ items: a.plan.map((x) => cleanFinish(x.finish).item).filter(Boolean), blocks: a.plan.map((x) => cleanFinish(x.finish).block).filter(Boolean) });
@@ -661,6 +661,17 @@ export class Mind {
     const early = (a.other_goals ?? []).find((o) => o.now === 'finished' && !reached(o.goal_id));
     if (early) return `goal ${early.goal_id} is not finished: not every part of its plan is done`;
     return null;
+  }
+
+  /**
+   * Asked once for each plan: a building that was drawn without a wish, and is hardly begun, is kept only after it has
+   * said how it would like it to be. "Keep it" was the short answer, and nobody had asked themselves anything.
+   */
+  #unwished(a, base, drawn) {
+    const s = this.survey; const d = base?.design?.design;
+    if (drawn || !(a.keep_plan || a.keep_design) || d?.kind !== 'building' || base.wish || base !== this.state.plan || !s?.loaded || s.right >= s.total / 4 || this.wishAsked === base.id) return null;
+    this.wishAsked = base.id;
+    return `the building in this plan was drawn without ${this.character.name} ever having said how it should be, and hardly anything of it stands. Say that now: what does ${this.character.name} see before the inner eye, to look at and to live in? Then hold the old drawing up against it. If they are not the same, set keep_plan and keep_design to false and answer with a new design, its wish first, and the plan for it. If the old one is just what ${this.character.name} wants, answer as before`;
   }
 
   /** What is wrong with a plan, or null. `plan` is the one the goal has already, if any. */
