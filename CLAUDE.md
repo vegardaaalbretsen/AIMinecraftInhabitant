@@ -92,6 +92,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/fight-test.js [x] [z] [times]` | Fights a skeleton and a zombie, breaking off late and early, in `dev` (about 30 s a round) |
 | `node tools/room-test.js [x] [z]` | Closes rooms of several sizes, and tries beds in walls, under planks and in the open, in `dev` (about 1 min) |
 | `node tools/site-test.js [x] [z]` | Clears a messy plot and begins a building with one load, in `dev` (about 2 min) |
+| `node tools/tidy-test.js [x] [z]` | Takes down a pillar, picks up what lies about, goes in by the door, leaves its walls whole and mends a hole, in `dev` (about 1 min) |
 | `node tools/growing-test.js [x] [z]` | Sows, harvests, and leads cows into a pen with food in the hand, in `dev` (about 1 min) |
 | `node tools/bed-test.js [x] [z]` | Sleeps, puts everything away and fights back, in `dev`, at night (about 30 s) |
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |

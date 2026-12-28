@@ -54,7 +54,7 @@ export function installSocial(bot, emit) {
     }
   });
   bot.on('entityGone', (e) => { if (thrower.size > 500) thrower.clear(); else if (e.name !== 'item') thrower.delete(e.id); });
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), collectedBy: (name, since) => collected.filter((c) => c.by === name && c.at >= since) };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), threwBy: (id) => thrower.get(id) ?? null, collectedBy: (name, since) => collected.filter((c) => c.by === name && c.at >= since) };
 }
 
 /** Who can be seen, for a refusal: whoever is out of sight can still be asked over the chat where they are. */
@@ -79,16 +79,19 @@ function seenDrops(bot, name) {
 
 export const SOCIAL = {
   pick_up: {
-    description: 'Walk over to an item lying on the ground that it can see, and pick it up.',
-    args: { item: 'string' },
+    description: 'Pick up what lies on the ground in sight, one after the other: all of one item, or everything when item is left out.',
+    args: { item: 'string?' },
     timeout_s: 60, retry_when: ['inventory', 'creatures'],
-    needs: (bot, a) => (seenDrops(bot, a.item).length ? [] : [`a ${a.item} lying on the ground in sight`]),
+    needs: (bot, a) => { if (seenDrops(bot, a.item).length) return []; const o = [...new Set(seenDrops(bot).map((e) => e.getDroppedItem()?.name))].filter(Boolean); return [`${a.item ?? 'anything'} lying on the ground in sight${o.length ? ` (what lies there is ${o.join(', ')})` : ''}`]; },
     run: async (bot, a) => {
-      const e = seenDrops(bot, a.item)[0];
-      await skills.goToPosition(bot, Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z), 0);
-      for (let i = 0; i < 12 && !bot.interrupt_code && bot.entities[e.id]; i++) await wait(250);
+      const been = new Set(); const until = Date.now() + 45_000;
+      for (let e; !bot.interrupt_code && Date.now() < until && (e = seenDrops(bot, a.item).find((x) => !been.has(x.id)));) {
+        been.add(e.id);
+        await skills.goToPosition(bot, Math.floor(e.position.x), Math.floor(e.position.y), Math.floor(e.position.z), 0);
+        for (let i = 0; i < 6 && !bot.interrupt_code && bot.entities[e.id]; i++) await wait(250);
+      }
     },
-    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
+    done: (bot, a, before) => Object.entries(inv(bot)).some(([k, n]) => (!a.item || k === a.item) && n > (before[k] ?? 0)),
   },
 
   give: {

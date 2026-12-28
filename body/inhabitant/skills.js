@@ -29,6 +29,7 @@ import { SITE_SKILLS } from './build/site.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { WAY_SKILLS } from './way.js';
+import { LEFTOVER_SKILLS } from './leftovers.js';
 import { SEARCH_SKILLS } from './search.js';
 import { SHELTER_SKILLS } from './shelter.js';
 import { withStation } from './inside.js';
@@ -103,8 +104,8 @@ export const SKILLS = {
     },
   },
   dig: {
-    description: 'Break the one block at x y z, with the best tool it carries. For shaping: a stair, a room, a doorway.',
-    args: { x: 'number', y: 'number', z: 'number' },
+    description: 'Break the one block at x y z, with the best tool it carries. For shaping: a stair, a room, a doorway. A block of a building of its own is left alone, unless on_purpose is yes: to make a doorway or a window there, or to rebuild.',
+    args: { x: 'number', y: 'number', z: 'number', on_purpose: 'string?' },
     timeout_s: 60, retry_when: [],
     needs: (bot, a) => {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
@@ -113,6 +114,7 @@ export const SKILLS = {
       if (bot.inhabitant?.canSeeSpot && !bot.inhabitant.canSeeSpot(b.position)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
       if (['air', 'cave_air', 'void_air', 'water', 'lava'].includes(b.name)) return [`a block at ${a.x} ${a.y} ${a.z} (it is ${b.name})`];
       if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
+      if (a.on_purpose !== 'yes' && bot.inhabitant?.leftovers?.isOwn?.(b)) return [`on_purpose yes, for this is ${b.name} of its own building: broken, the building stands open there. go_to finds the way in and out by the door`];
       return [];
     },
     run: async (bot, a) => {
@@ -353,7 +355,7 @@ export const SKILLS = {
   ...BUILD_SKILLS, ...SITE_SKILLS,
   ...PHOTO_SKILLS,
   ...PROSPECT_SKILLS,
-  ...WAY_SKILLS,
+  ...WAY_SKILLS, ...LEFTOVER_SKILLS,
   ...SEARCH_SKILLS,
   ...SHELTER_SKILLS,
 };

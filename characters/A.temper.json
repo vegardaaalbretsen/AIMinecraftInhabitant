@@ -10,7 +10,7 @@
     "company": 0.7,
     "comfort": 1.1,
     "attachment": 1.5,
-    "fear": 1.3
+    "fear": 1.3, "beauty": 1.1
   },
   "drives_why": {
     "supplies": "Strict about his tools and supplies, and needs his things where he left them to feel safe.",
@@ -19,7 +19,8 @@
     "company": "Fine alone for weeks, yet envies people at ease in company and leaves his door where people pass.",
     "comfort": "Sleeps badly anywhere but his own roof, though he works through rain without complaint.",
     "attachment": "Sleeps well only under his own roof, goes round finished work once more, and fears leaving no sign that he was here.",
-    "fear": "He remembers precisely what hurt him and goes round it for a long time before he settles it."
+    "fear": "He remembers precisely what hurt him and goes round it for a long time before he settles it.",
+    "beauty": "Careless about how a place looks while he is still at it; when it is done he goes round once more and puts right what nobody else would see."
   },
   "bound_to": {
     "Frida": 1.6

@@ -54,12 +54,18 @@ async function shelter(bot, a) {
   return { ended, told: `${ended}, at ${p.x} ${p.y} ${p.z}` };
 }
 
+/** Indoors, in a building of its own, the building is the shelter: what is open in it is closed, and no cell is put up in the middle of the floor. */
+function athome(bot) {
+  const gone = bot.inhabitant.leftovers.gone().filter((g) => g.distance <= 24);
+  return `a place that is no building of its own: it is indoors already, and this building is its shelter${gone.length ? `. ${gone.length} blocks are gone from it (${gone.slice(0, 4).map((g) => `${g.block} at ${g.x} ${g.y} ${g.z}`).join('; ')}): mend puts them back` : ', whole as far as it built it, with the door shut'}. on_purpose yes closes a cell here all the same`;
+}
+
 export const SHELTER_SKILLS = {
   shelter: {
     description: 'Close off the place where it stands, so that nothing can reach it, in a size and shape of its own choosing. width (east to west, 1 to 7), length (north to south, 1 to 7) and height (2 to 4) are the room inside; down (0 to 4) is how many blocks it goes into the ground first; block is what the gaps are filled with (several names with commas between; anything plain it carries if left out); door is the side (north, south, east or west) on which a door it carries is set. Walls, rock and roof that stand there already are used, and only the gaps are filled: a stretch of cave, a hut without its roof and a spot on open ground can all be closed this way. 1 wide is room to stand; 3 by 3 is room to walk, sleep and work, and takes about 45 blocks on open ground and few in a cave. With nothing given it is the quickest of all, a cell just big enough to stand in, of 5 to 10 dirt, for when something is at its heels. Without a door one comes out with go_to any place, which digs a way.',
-    args: { width: 'number?', length: 'number?', height: 'number?', down: 'number?', block: 'string?', door: 'string?' },
+    args: { width: 'number?', length: 'number?', height: 'number?', down: 'number?', block: 'string?', door: 'string?', on_purpose: 'string?' },
     timeout_s: 300, retry_when: ['inventory', 'place'],
-    needs: (bot, a) => (bot.entity.isInWater ? ['dry ground to stand on'] : sized(a) ? lacks(bot, a) : []),
+    needs: (bot, a) => (a.on_purpose !== 'yes' && bot.inhabitant?.leftovers?.indoors?.() ? [athome(bot)] : bot.entity.isInWater ? ['dry ground to stand on'] : sized(a) ? lacks(bot, a) : []),
     run: shelter,
     done: (_bot, a) => a._closed === true,
   },

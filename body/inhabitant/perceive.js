@@ -6,6 +6,7 @@ import { scan } from './scan.js';
 import { darkSpots, glow, GLOWS } from './light.js';
 import { furnitureOf } from './spots.js';
 import { placesToDig } from './footing.js';
+import { leftoversTold } from './leftovers.js';
 import { closedSpace, makeable, oreLeft } from './possible.js';
 import { FRAMES, frameItem, customNameOf, isSign, signLines, entityMeta } from './things.js';
 
@@ -49,6 +50,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
       distance: Math.round(d * 10) / 10,
       x: Math.round(e.position.x), y: Math.round(e.position.y), z: Math.round(e.position.z),
     };
+    if (item) { seen.count = safe(() => e.getDroppedItem()?.count) ?? 1; const by = bot.inhabitant?.threwBy?.(e.id); if (by) seen.from = by; }
     if (!plain) seen.behind = true; // only the name shows, over or through what is between
     const called = e.type !== 'player' ? safe(() => customNameOf(bot, e)) : null;
     if (called) seen.called = called; // a name tag over it
@@ -79,6 +81,8 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
     roof: roofAbove(bot), walled_in: walledIn(bot),
     closed_space: scanBlocks ? safe(() => closedSpace((p) => bot.blockAt(p, false), me.position.offset(0, 0.01, 0).floored(), (p) => [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([x, y, z]) => bot.inhabitant?.recalls?.(p.offset(x, y, z)) != null) || !!bot.inhabitant?.canSeeSpot?.(p))) ?? null : null,
     can_make: scanBlocks ? safe(() => { const near = (n) => n in inventory || blocks[n]?.nearest?.distance <= 16; return makeable(bot, { table: near('crafting_table'), furnace: near('furnace') }); }) ?? null : null,
+    leftovers: scanBlocks ? safe(() => leftoversTold(bot, near)) ?? null : null,
+    own_building: scanBlocks ? safe(() => { const l = bot.inhabitant.leftovers; const g = l.gone(); return { indoors: l.indoors(), gone: g.length, some: g.slice(0, 8) }; }) ?? null : null,
     dig_from: scanBlocks ? safe(() => placesToDig(bot)) ?? [] : [],
     ore_left: scanBlocks ? safe(() => oreLeft(bot)) ?? {} : {},
     effects: Object.values(me.effects ?? {}).map((e) => bot.registry.effects?.[e.id]?.name).filter(Boolean), light: safe(() => bot.blockAt(me.position.floored())?.skyLight) ?? null,

@@ -272,7 +272,7 @@ export async function build(bot, a) {
     placing = true;
     try {
       await placeOriented(bot, b);
-      protect.add(key(b));
+      protect.add(key(b)); bot.inhabitant?.leftovers?.keep(b); // part of the design, not something to stand on
       stats.placed++;
       emit('block_placed', { x: b.x, y: b.y, z: b.z, block: b.block, part: reason, build_id: buildId, kind: a.design.kind, purpose: a.design.purpose ?? null });
       return true;
