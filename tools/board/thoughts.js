@@ -11,10 +11,10 @@ const HAPPENED = ['action_result', 'death', 'reflex_started', 'heard', 'project_
 const PAGE = 40;
 
 const LABELS = { why: 'Why', reason: 'Why', options: 'What it could do', considered: 'What it might want', gives_up: 'What it gives up', then: 'Next, if this works out', if_not: 'If it does not work out', plan: 'The plan', road: 'The road',
-  stands: 'How it stands', undoes: 'What keeps undoing its work', in_reach: 'Something larger within reach', if_so: 'Thought out beforehand', plan_problem: 'What is wrong with the plan', meanwhile: 'When the work has to wait',
+  stands: 'How it stands', undoes: 'What keeps undoing its work', in_reach: 'Something larger within reach', serves: 'What it does for the dream', grows_from: 'Where it comes from', other_life: 'How it would live then', shows: 'What will show it', what_changed: 'What changed', if_so: 'Thought out beforehand', plan_problem: 'What is wrong with the plan', meanwhile: 'When the work has to wait',
   wants: 'Wants for later', other_goals: 'Other goals', requests: 'Requests', willing_why: 'How willing it is', old_goal_why: 'About the old goal', intends: 'Means to', learned: 'Learned', impossible: 'Cannot go on', step: 'Step', terms: 'Terms', promise: 'Promise' };
 /** Fields the title says already, or that only the code needs. */
-const QUIET = { planner: ['skill', 'args_json'], ahead: ['skill', 'args_json'], favour: ['answer'], choice: ['goal', 'keep_goal', 'goal_id', 'lasts', 'old_goal', 'willing'], plan: ['keep_plan', 'keep_design', 'do_again'], strategy: ['keep_road', 'plan_fits'], talk: ['reply', 'event_ids', 'about'] };
+const QUIET = { dream: ['dream', 'keep_dream'], planner: ['skill', 'args_json'], ahead: ['skill', 'args_json'], favour: ['answer'], choice: ['goal', 'keep_goal', 'goal_id', 'lasts', 'old_goal', 'willing'], plan: ['keep_plan', 'keep_design', 'do_again'], strategy: ['keep_road', 'plan_fits'], talk: ['reply', 'event_ids', 'about'] };
 
 const plain = (s) => String(s).replaceAll('_', ' ');
 const list = (o) => Object.entries(o).filter(([, v]) => v !== null && v !== '').map(([k, v]) => (typeof v === 'object' ? `${plain(k)}: ${line(v)}` : `${plain(k)} ${v}`)).join(', ');
@@ -43,6 +43,7 @@ function title(kind, a) {
   if (kind === 'choice') return a.keep_goal ? 'Goes on with its goal' : `Wants: ${a.goal}`;
   if (kind === 'plan') return a.keep_plan ? 'Keeps the plan' : `Makes a plan of ${a.plan?.length ?? 0} parts`;
   if (kind === 'strategy') return `${a.keep_road ? 'Keeps to the road' : `Sees a road of ${a.road?.length ?? 0} stages`}${a.plan_fits === false ? ', but the plan does not hold' : ''}`;
+  if (kind === 'dream') return a.keep_dream ? 'Keeps its dream' : `Dreams of: ${a.dream}`;
   if (kind === 'favour') return `Answers a request: ${a.answer}`;
   if (kind === 'talk') return a.reply ? `Says: ${a.reply}` : 'Says nothing';
   if (kind === 'day') return 'Looks back on the day';
@@ -93,7 +94,7 @@ function choosing(db, m) {
   const s = m.strategy; const at = s?.road?.findIndex((r) => !r.done) ?? -1;
   return { doing: m.action ? actionWords(m.action.skill, m.action.args) : null, chosen, why, options, next, step: m.step?.text ?? null, mode: m.mode ?? null, safe_since: m.safe_since ?? null,
     last: m.last_result ? { what: actionWords(m.last_result.skill, m.last_result.args), ok: !!m.last_result.ok, reason: plain(m.last_result.reason ?? '') } : null,
-    goal: m.goal ? { text: m.goal.goal, why: m.goal.reason } : null, others: (m.goals ?? []).filter((g) => g.id !== m.goal?.id).map((g) => g.goal),
+    dream: m.dream ? { text: m.dream.dream, why: m.dream.grows_from, life: m.dream.other_life } : null, goal: m.goal ? { text: m.goal.goal, why: m.goal.reason } : null, others: (m.goals ?? []).filter((g) => g.id !== m.goal?.id).map((g) => g.goal),
     plan: (m.plan?.parts ?? []).map((p, i) => ({ text: p.what, done: !!p.done, now: !p.done && m.project?.state === 'open' && m.project.part === i })), meanwhile: m.plan?.meanwhile?.what ?? null,
     road: s ? { stands: s.stands, undoes: s.undoes, reach: s.in_reach, ifs: (s.if_so ?? []).map(line), stages: s.road.map((r, i) => ({ text: r.what, opens: r.opens, days: r.days, done: !!r.done, now: i === at })) } : null,
     mood: m.mood ? { word: m.mood.word, why: m.mood.why ?? [] } : null, needs: Object.entries(m.needs ?? {}).map(([name, n]) => ({ name: plain(name), level: n.level, why: n.why })), updated_at: m.updated_at ?? null };

@@ -48,11 +48,18 @@ export function describeBuildings(all) {
  * @param {number[][]} gone the blocks that would be cleared
  */
 export function tornDown(log, all, gone) {
-  if (!gone?.length || !all?.length) return null;
+  const lost = ownAmong(log, all, gone); if (!lost.length) return null;
+  return lost.map(({ b, n }) => `${n} of those are blocks of what it built there itself: ${size(b.design)}, at x ${b.ground.x[0]} to ${b.ground.x[1]} and z ${b.ground.z[0]} to ${b.ground.z[1]}${b.done ? `, finished on day ${b.done.day}` : ', not finished'}. This design TEARS THAT DOWN so far as it is in the way`).join('. ') + '. To go on with what stands, or to change it, keep its corner, its size and the way its front looks.';
+}
+
+/** Which of these spots hold blocks of its own buildings: how many of each. @param {number[][]} gone @returns {{b:any, n:number}[]} */
+export function ownAmong(log, all, gone) {
+  if (!gone?.length || !all?.length) return [];
   const spots = new Set(gone.map((g) => g.join())); const lost = new Map();
   for (const r of log.db.prepare("SELECT DISTINCT json_extract(details, '$.build_id') b, json_extract(details, '$.x') x, json_extract(details, '$.y') y, json_extract(details, '$.z') z FROM events WHERE kind = 'block_placed' AND json_extract(details, '$.build_id') IS NOT NULL").all()) {
     const k = `${r.x},${r.y},${r.z}`; if (!spots.has(k)) continue; spots.delete(k); const b = all.find((o) => o.ids.includes(r.b)); if (b) lost.set(b, (lost.get(b) ?? 0) + 1);
   }
-  if (!lost.size) return null;
-  return [...lost].map(([b, n]) => `${n} of those are blocks of what it built there itself: ${size(b.design)}, at x ${b.ground.x[0]} to ${b.ground.x[1]} and z ${b.ground.z[0]} to ${b.ground.z[1]}${b.done ? `, finished on day ${b.done.day}` : ', not finished'}. This design TEARS THAT DOWN so far as it is in the way`).join('. ') + '. To go on with what stands, or to change it, keep its corner, its size and the way its front looks.';
+  return [...lost].map(([b, n]) => ({ b, n }));
 }
+/** What it has just torn down of its own, for the log. */
+export const lostWords = (b, n) => `${n} blocks of ${b.done ? 'the finished' : 'the unfinished'} building of ${size(b.design)}, at x ${b.ground.x[0]} to ${b.ground.x[1]}, z ${b.ground.z[0]} to ${b.ground.z[1]}`;

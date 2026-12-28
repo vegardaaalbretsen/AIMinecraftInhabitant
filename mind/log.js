@@ -22,7 +22,7 @@ export const KINDS = new Set([
   'damaged', 'danger', 'reflex_started', 'reflex_finished', 'received', 'container_seen', 'loss_noticed', 'block_placed', 'critique',
   // the mind (phase 01): each points at the record that caused it
   'mind_restored', 'mind_error', 'model_answer_invalid',
-  'director_woke', 'strategy_set', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed', 'project_stalled',
+  'director_woke', 'strategy_set', 'dream_set', 'dream_kept', 'dream_reached', 'night_spent', 'own_work_lost', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed', 'project_stalled',
   'action_kept', 'death_place_visited', 'death_place_empty',
   'plan_set', 'plan_kept', 'plan_part_done',
   'creature_seen', // an animal, where it was: mind/sightings.js

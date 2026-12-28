@@ -3,11 +3,12 @@
 // model decides how it feels. They say how it is, never what to do about it (rule 1).
 import { needs, EDIBLE } from './needs.js';
 import { inWords } from './impressions.js';
+import { instincts } from './instincts.js';
 
 const DAY = 24000;
 const HALF_LIFE = 8000; // ticks after which half of a push on the mood is left: a third of a day
 export const SICK_OF_IT = 0.6;
-export const DRIVES = ['supplies', 'curiosity', 'pride', 'company'];
+export const DRIVES = ['supplies', 'curiosity', 'pride', 'company', 'comfort', 'attachment', 'fear'];
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 const two = (v) => Math.round(v * 100) / 100 || 0;
 
@@ -34,11 +35,15 @@ function push(e, felt, company) {
     promise_broken: () => (d.by === 'self' ? [-0.15, `it did not do what it had promised ${d.to}`] : [-0.3, `${d.by} broke a promise`]),
     promise_kept: () => (d.by === 'self' ? [0.15, `it kept its word to ${d.to}`] : [0.25, `${d.by} kept a promise`]),
     slept: () => [0.15, 'it slept'],
+    night_spent: () => (d.comfort <= 0.25 ? [0.25, 'it spent the night in its own room, in its own bed'] : d.comfort >= 0.6 ? [-0.25, `of how it had to spend the night: ${d.why}`] : null),
+    own_work_lost: () => [-Math.min(0.5, 0.1 + 0.005 * (d.blocks ?? 0)) * (d.bond ?? 1), `it tore down its own work: ${d.what}`],
+    dream_set: () => [0.4, 'it knows what it wants its life to be about'],
+    dream_reached: () => [1, 'what it dreamt of has come true'],
     first_impressions: () => { const s = [...(d.felt ?? [])].sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull))[0]; return s && Math.abs(s.pull) >= 0.3 ? [0.25 * s.pull, `it came across ${inWords(s.thing)} for the first time`] : null; },
   }[e.kind]?.();
   return v && [v[0] * felt, v[1]];
 }
-const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions', 'promise_broken', 'promise_kept'];
+const PUSHES = ['death', 'damaged', 'loss_noticed', 'project_failed', 'project_stalled', 'project_finished', 'goal_finished', 'received', 'person_met', 'slept', 'first_impressions', 'promise_broken', 'promise_kept', 'night_spent', 'own_work_lost', 'dream_set', 'dream_reached'];
 
 /** Whether walls are mostly what a hole in the ground has for walls. */
 const earth = (walls = {}) => { const n = Object.entries(walls); const soft = n.filter(([k]) => /dirt$|^grass_block$|^gravel$|sand$|^podzol$|^snow_block$/.test(k)); const sum = (l) => l.reduce((s, [, c]) => s + c, 0); return sum(soft) > sum(n) / 2; };
@@ -77,7 +82,7 @@ const word = (v) => (v <= -0.6 ? 'very low' : v <= -0.2 ? 'low' : v < 0.2 ? 'eve
  * The body's needs and the character's own drives, each from 0 (fine) to 1 (urgent).
  * @param {{log?:any, lastSleptDay?:number|null, drives?:object, stored?:object}} o stored: what lies in its chests
  */
-export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {}, home = null } = {}) {
+export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stored = {}, home = null, bed = null } = {}) {
   const out = needs(p, { lastSleptDay });
   if (!log || p?.where?.mc_day == null) return out;
   const now = p.where.mc_day * DAY + (p.where.mc_time ?? 0);
@@ -103,6 +108,6 @@ export function allNeeds(p, { log = null, lastSleptDay = null, drives = {}, stor
   const ago = (d) => (d < 1 ? 'less than a day' : `${Math.floor(d)} day(s)`);
   drive('curiosity', since(['first_impressions']), 2, 'came across anything new', 'it remembers nothing new yet');
   drive('pride', since(['project_finished', 'goal_finished']), 2, 'finished a piece of work', 'it remembers no finished work yet');
-  drive('company', since(['person_met', 'received', 'heard']), 3, 'saw or heard anyone', 'it does not remember seeing anyone'); 
-  return out;
+  drive('company', since(['person_met', 'received', 'heard']), 3, 'saw or heard anyone', 'it does not remember seeing anyone');
+  return { ...out, ...instincts(p, { log, home, bed, drives }) };
 }
