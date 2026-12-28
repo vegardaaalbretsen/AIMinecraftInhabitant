@@ -250,7 +250,8 @@ export async function build(bot, a) {
   const hoe = () => bot.inventory.items().find((i) => i.name.endsWith('_hoe')) ?? null;
   const onto = async (p, it) => { if (bot.entity.position.distanceTo(p.offset(0.5, 1, 0.5)) > 3.6) await skills.goToPosition(bot, p.x, p.y + 1, p.z, 2); await bot.equip(it, 'hand'); await bot.activateBlock(bot.blockAt(p), new Vec3(0, 1, 0)); await new Promise((r) => setTimeout(r, 250)); };
   const till = async (p) => { const up = p.offset(0, 1, 0); if (!isEmpty(bot.blockAt(up)) || !/^(air|cave_air)$/.test(bot.blockAt(up)?.name ?? '')) await clear(bot, up, protect, scaffold); if (bot.blockAt(p)?.name !== 'farmland') { if (!/^(grass_block|dirt|dirt_path)$/.test(bot.blockAt(p)?.name ?? '')) return false; await onto(p, hoe()); } return bot.blockAt(p)?.name === 'farmland'; };
-  const sow = async (p, seed, crop) => { const it = bot.inventory.items().find((i) => i.name === seed); if (!it || bot.blockAt(p)?.name !== 'farmland') return false; await onto(p, it); return bot.blockAt(p.offset(0, 1, 0))?.name === crop; };
+  // dry or trodden soil turns back to earth, and is tilled again
+  const sow = async (p, seed, crop) => { const it = bot.inventory.items().find((i) => i.name === seed); if (!it || (bot.blockAt(p)?.name !== 'farmland' && !(hoe() && await till(p)))) return false; await onto(p, it); return bot.blockAt(p.offset(0, 1, 0))?.name === crop; };
 
   const placeOne = async (b, reason = b.part) => {
     const pos = new Vec3(b.x, b.y, b.z);

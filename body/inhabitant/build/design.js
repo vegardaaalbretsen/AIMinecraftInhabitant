@@ -33,7 +33,7 @@ export const DESIGN_FORMAT = `building: {kind, purpose, footprint, floors, wall_
   roof: {shape: flat|gable|hip|shed, overhang: 0-2 and ridge: side_to_side|front_to_back (for a slope), battlements: true|false (for flat)}
   materials: {walls, floor, foundation, corners?, roof, roof_ridge?, window?, door?, battlements?}, each an exact block name; a sloped roof is made of stairs with a ridge of slabs or full blocks, a flat one of full blocks or slabs
   symmetry: none|left_right. floors: 1-4. wall_height: 2-6. roof_access: true|false (flat roof only)
-  openings: [{type: door|window, wall: front|back|left|right, at: number|"center", width, height, sill (window: blocks above the floor)}]
+  openings: [{type: door|window, wall: front|back|left|right, at: number|"center", width, height, sill (window: blocks above the floor it is on, 1 to 4), floor? (0 is the lowest, also when it is left out; 1 the one above it)}]
   openings can also have at: [across, back], the very block of the wall where it begins; the way to do it where a wall has corners in it
   inner_access: {type: "ladder"} or {type: "own"} (its own stairs, drawn in details), needed with more than one floor or with roof_access
   decoration: [{type: beside_door|under_windows|path_to_door|inside_corners, block, length?}] or []
@@ -84,6 +84,8 @@ export function tidyDesign(d) {
       const n = { ...o };
       if (n.type == null && ['door', 'window'].includes(o.kind)) n.type = o.kind;
       if (n.at == null && (o.position === 'center' || Number.isInteger(o.position))) n.at = o.position;
+      // counted from the ground: a window that begins above the lowest storey is on a higher one
+      const storey = (d.wall_height ?? 0) + 1; if (n.type === 'window' && n.floor == null && d.floors > 1 && Number.isInteger(n.sill) && n.sill > Math.max(4, d.wall_height ?? 4)) { n.floor = Math.min(d.floors - 1, Math.floor(n.sill / storey)); n.sill = Math.max(1, n.sill - n.floor * storey); }
       return n;
     });
   }
