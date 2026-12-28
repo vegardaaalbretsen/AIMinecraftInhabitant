@@ -416,7 +416,7 @@ function lineOrGarden(d, fr, out) {
         const isGate = x === gate[0] && z === gate[1];
         col(x, z, { mode: 'on_ground', block: isGate ? d.gate : d.border, height: 1, props: isGate ? { facing: fr.dir(0, 1) } : {}, part: isGate ? 'the garden gate' : 'the garden fence', line: 'border', gate: isGate, fill: d.border });
       } else {
-        col(x, z, { mode: 'replace_top', block: d.soil, part: 'the garden soil' });
+        col(x, z, { mode: 'replace_top', block: d.soil, part: 'the garden soil', ...(z % 2 === 0 ? { bare: true } : {}) });
         if (z % 2 === 1) col(x, z, { mode: 'on_ground', block: d.plants[(x - 1) % d.plants.length], height: 1, part: 'a plant in the garden', after: 'soil' });
       }
     }
