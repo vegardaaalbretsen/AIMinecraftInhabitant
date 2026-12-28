@@ -5,6 +5,7 @@ import { toldPlace } from './instincts.js';
 import { describeAsks } from './ask.js';
 import { leftStanding } from './own.js';
 
+const STRETCH = 20; // blocks: less is a scratch in the ground and no way to go on with
 const JOINED = 4;  // blocks: dug this close to another hole, it is the same one
 const ONE = 16;    // blocks: things of others this close together are one place
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -50,11 +51,12 @@ export function diggings(log) {
     OR (kind = 'action_result' AND json_extract(details, '$.skill') IN ('quarry', 'prospect', 'dig_way')) ORDER BY id`).all();
   for (const r of rows) {
     const d = JSON.parse(r.details); const h = r.kind === 'dug_out' ? d : r.id < first ? fromWords(r, d) : null; if (!h) continue;
-    const it = { x: [...h.x], y: [...h.y], z: [...h.z], from: h.from, to: h.to, blocks: h.blocks, under: h.under ?? h.blocks, part: !!h.part, first: r.mc_day, last: r.mc_day, dimension: r.dimension };
+    const it = { x: [...h.x], y: [...h.y], z: [...h.z], from: h.from, to: h.to, blocks: h.blocks, under: h.under ?? h.blocks, ends: h.blocks >= STRETCH ? [h.from, h.to].filter(Boolean) : [], deep: h.to, part: !!h.part, first: r.mc_day, last: r.mc_day, dimension: r.dimension };
     // it may join two that were apart until now
     for (let o; (o = out.find((q) => q.dimension === it.dimension && AXES.every((k) => q[k][0] - JOINED <= it[k][1] && it[k][0] - JOINED <= q[k][1])));) {
       out.splice(out.indexOf(o), 1);
       for (const k of AXES) it[k] = [Math.min(o[k][0], it[k][0]), Math.max(o[k][1], it[k][1])];
+      it.ends = [...o.ends, ...it.ends]; if (o.deep.y <= it.deep.y) it.deep = o.deep; // where it is deepest is where a way down goes on
       it.from = o.from ?? it.from; it.blocks += o.blocks; it.under += o.under; it.part &&= o.part; it.first = Math.min(o.first ?? it.first, it.first);
     }
     out.push(it);
@@ -82,15 +84,17 @@ export function putItself(log, t) {
 /** Whether something standing there is its own: it put it there, or sleeps in it. A bed and a door are two blocks. */
 export function isOwn(log, t) {
   if (leftStanding(log).some((l) => Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) <= 1)) return true;
-  return !!log.db.prepare(`SELECT 1 FROM events WHERE (kind IN ('block_placed', 'home_set') AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1)
-    OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND ABS(json_extract(details, '$.args.x') - $x) + ABS(json_extract(details, '$.args.y') - $y) + ABS(json_extract(details, '$.args.z') - $z) <= 1) LIMIT 1`).get({ $x: t.x, $y: t.y, $z: t.z });
+  // to have slept in a bed that somebody else put there does not make it its own
+  const seen = log.db.prepare("SELECT 1 FROM events WHERE kind = 'others_place_seen' AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1 LIMIT 1").get({ $x: t.x, $y: t.y, $z: t.z });
+  return !!log.db.prepare(`SELECT 1 FROM events WHERE (kind IN (${seen ? "'block_placed'" : "'block_placed', 'home_set'"}) AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1)
+    OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND json_extract(details, '$.ok') = 1 AND ABS(json_extract(details, '$.args.x') - $x) + ABS(json_extract(details, '$.args.y') - $y) + ABS(json_extract(details, '$.args.z') - $z) <= 1) LIMIT 1`).get({ $x: t.x, $y: t.y, $z: t.z });
 }
 
 const span = (r) => r[1] - r[0] + 1;
 /** All of it in words, one line a place. @param {any} log @param {any} where @param {(n:string)=>string} called @param {{name:string, called:string}[]} kin */
 export function describeKnown(log, where, called = (n) => n, kin = []) {
-  const names = namedPlaces(log); const told = new Set(); const calls = (h) => { const n = names.filter((x) => !told.has(x) && (within(h, x) || near3(h.to, x, 6) || (h.from && near3(h.from, x, 6)))); n.forEach((x) => told.add(x)); return n.map((x) => `what it calls "${x.name}"${x.use ? ` (${x.use})` : ''}, `).join(''); };
-  const holes = diggings(log).slice(0, 8).map((h) => `- ${calls(h)}${h.under * 2 >= h.blocks ? 'a hole it dug itself' : 'ground it dug away in the open'}, ${h.part ? `how large it did not note:` : `x ${h.x.join(' to ')}, y ${h.y[0]} to ${h.y[1]}, z ${h.z.join(' to ')}: ${span(h.x)} by ${span(h.z)} and ${span(h.y)} from bottom to top at its widest,`} about ${h.blocks} blocks dug out of it${h.from ? `, begun at ${at(h.from)}` : ''}, and it was last at work at ${at(h.to)}${away(h.to, where)}, on day ${h.last}`);
+  const names = namedPlaces(log); const told = new Set(); const calls = (h) => { const n = names.filter((x) => !told.has(x) && x.kind !== 'home' && (within(h, x) || near3(h.to, x, 6) || (h.from && near3(h.from, x, 6)))); n.forEach((x) => told.add(x)); return n.map((x) => `what it calls "${x.name}"${x.use ? ` (${x.use})` : ''}, `).join(''); };
+  const holes = diggings(log).slice(0, 8).map((h) => `- ${calls(h)}${h.under * 2 >= h.blocks ? 'a hole it dug itself' : 'ground it dug away in the open'}, ${h.part ? `how large it did not note:` : `x ${h.x.join(' to ')}, y ${h.y[0]} to ${h.y[1]}, z ${h.z.join(' to ')}: ${span(h.x)} by ${span(h.z)} and ${span(h.y)} from bottom to top at its widest,`} about ${h.blocks} blocks dug out of it${h.from ? `, begun at ${at(h.from)}` : ''}, and its deepest end is at ${at(h.deep)}${away(h.deep, where)}, last worked at on day ${h.last}`);
   const others = othersPlaces(log).slice(-8).map((p) => {
     const n = {}; for (const b of p.things.values()) n[b] = (n[b] ?? 0) + 1; const r = p.room;
     return `- a place of ${p.who.size ? `somebody else, where it saw ${[...p.who].map(called).join(' and ')}` : 'somebody else, it does not know whose'}, around ${at(p)}${away(p, where)}: ${Object.entries(n).map(([k, c]) => `${c} ${k}`).join(', ')}${r ? (r.closed ? `; the bed stands in a closed room with ${r.floor} blocks of floor` : '; the bed stands in no closed room') : ''}. Last seen on day ${p.day}`;

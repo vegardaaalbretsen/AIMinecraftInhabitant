@@ -355,7 +355,7 @@ function makeWords({ craft, at_table, table, smelt, furnace, fuel }) {
 /** What can be done in a closed cell without opening it (body/inhabitant/inside.js, way.js), with what it carries. */
 export function fromInside(inventory = {}) {
   const has = (re) => Object.keys(inventory).some((n) => re.test(n));
-  const can = [has(/_pickaxe$/) ? 'dig_way down from under its feet into the rock, and on from there in any shape and size, for stone or to get somewhere; prospect for ore from down there' : null, 'craft', has(/^furnace$/) ? 'smelt, in the furnace it carries' : null].filter(Boolean);
+  const can = [has(/_pickaxe$/) ? 'dig_way through the rock in any shape and size, on from the end of its own mine where it has one within reach (its places are told), for stone or to get somewhere; prospect for ore from down there' : null, 'craft', has(/^furnace$/) ? 'smelt, in the furnace it carries' : null].filter(Boolean);
   return `Without opening it, at any hour, it can: ${can.join('; ')}.${has(/_pickaxe$/) ? '' : ` It carries no tool that breaks rock.${canMakeOne(inventory) ? ' It does carry what a new one takes: craft it here.' : ''} dig breaks dirt, sand, gravel and snow with bare hands.`} go_to digs its way out.`;
 }
 

@@ -315,7 +315,7 @@ export const SKILLS = {
     description: 'Stand still and let time pass, for at most 60 seconds. It ends early when a hostile creature comes close or something hurts it.',
     args: { seconds: 'number' },
     timeout_s: 70, retry_when: ['creatures', 'body'],
-    needs: (bot) => (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length ? ['no hostile creature close by'] : []),
+    needs: (bot) => (!skills.isSafe(bot) && hostilesSeen(bot, 16).length ? ['no hostile creature close by'] : []),
     run: async (bot, a) => {
       waited = false;
       bot.modes.pause('unstuck'); // standing still is the point: it walked him out of his closed hole at night, to a zombie
@@ -323,7 +323,7 @@ export const SKILLS = {
       let ended = 'the time was up';
       while (Date.now() < until && !bot.interrupt_code) {
         if (bot.health < health) { ended = 'it was hurt'; break; }
-        if (!skills.isSheltered(bot) && hostilesSeen(bot, 16).length) { ended = 'a hostile creature came close'; break; }
+        if (!skills.isSafe(bot) && hostilesSeen(bot, 16).length) { ended = 'a hostile creature came close'; break; }
         // staring at an enderman's head angers it, and somebody standing still stares at whatever walks into view
         if (bot.entity.pitch > -0.5 && perceive(bot, () => false, { blocks: false }).entities.some((e) => e.name === 'enderman')) await bot.look(bot.entity.yaw, -0.6, true);
         await new Promise((r) => setTimeout(r, 250));

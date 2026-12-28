@@ -41,13 +41,13 @@ async function shelter(bot, a) {
     if (!r.closed) skills.log(bot, `Not closed in: ${r.why ?? 'stopped'}.`);
     return { ended: r.closed ? 'closed in' : 'not closed in', floor: r.floor, blocks_placed: r.placed, told: r.closed ? `closed in, in a room with ${r.floor} blocks of floor, at ${p.x} ${p.y} ${p.z}` : `not closed in: ${r.why ?? 'stopped'}` };
   }
-  a._closed = await skills.digIn(bot);
+  a._closed = await skills.digIn(bot, { cell_indoors: a.on_purpose === 'yes' });
   if (!a._closed && !bot.interrupt_code && soil(bot) < ENOUGH) {
     await skills.collectBlock(bot, 'dirt', ENOUGH - soil(bot));
-    if (!bot.interrupt_code) a._closed = await skills.digIn(bot);
+    if (!bot.interrupt_code) a._closed = await skills.digIn(bot, { cell_indoors: a.on_purpose === 'yes' });
   }
   const tried = [bot.entity.position.floored()];
-  while (!a._closed && !bot.interrupt_code && tried.length <= 3 && (await toGoodSpot(bot, tried))) a._closed = await skills.digIn(bot);
+  while (!a._closed && !bot.interrupt_code && tried.length <= 3 && (await toGoodSpot(bot, tried))) a._closed = await skills.digIn(bot, { cell_indoors: a.on_purpose === 'yes' });
   if (!a._closed) { skills.log(bot, `Not closed in: it carries ${soil(bot)} dirt, and this spot may be uneven, wet or too hard to dig.`); return { ended: 'not closed in' }; }
   const ended = 'closed in';
   const p = bot.entity.position.floored();

@@ -15,6 +15,7 @@ import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './b
 import { missing } from './instincts.js';
 import { look, lookWords, lately, mistaken, EYE } from './looking.js';
 import { placesByKind, describeKinds } from './kinds.js';
+import { secondThought } from './second.js';
 import { describeKnown, isOwn, putItself, namesToKeep } from './places.js';
 import { ASK, askProblem } from './ask.js';
 import { craftOf, teachers } from './craft.js';
@@ -50,6 +51,7 @@ const UNFORESEEN = new Set(['interrupted', 'stopped', 'died', 'body_gone', 'erro
 const HOME_LOOK_MS = 30_000; const HOME_IN_SIGHT = 16; // how often it takes in what stands round its bed, and from how near
 const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat', 'search']);
 /** Kept for a person or a replay; a decision is not made from it. */
+const THOUGHT_MS = 600_000;   // what it has thought about twice it does not think about again so soon
 const LOOKS_AFTER = 25;        // blocks added since it last looked at what it builds
 const LOOK_EVERY_MS = 240_000;
 const NOT_TOLD = new Set(['said', 'unsaid', 'person_near', 'person_left', 'creature_seen', 'dug_out', 'others_place_seen', 'home_seen', 'strategy_set', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
@@ -975,6 +977,12 @@ export class Mind {
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
       this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
+      return null;
+    }
+    const twice = secondThought(this.log, a.skill, args, { where: p.where, furniture: this.lastFurniture ?? [] }); this.thought ??= new Map();
+    if (twice && !(Date.now() - (this.thought.get(twice.key) ?? 0) < THOUGHT_MS)) {
+      this.thought.set(twice.key, Date.now()); this.#record('action_blocked', { skill: a.skill, args, failed_because: `it thought twice: ${twice.words}` }, chosenId);
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'think_twice', message: `Not begun: ${twice.words}.` });
       return null;
     }
     const bored = !during && a.skill === 'wait' && this.#sickOfWaiting(p);
