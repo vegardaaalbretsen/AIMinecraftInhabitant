@@ -205,7 +205,8 @@ export class Mind {
     // before dark, so that the work for the night is there when the night is.
     if (t != null && t < MORNING && this.nightTold !== day && t >= EVENING) {
       this.nightTold = day;
-      if (this.nightRule && t < DARK + 2400) for (const k of this.#kinHere()) this.#writeTo(k, `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`);
+      if (this.nightRule && t < DARK + 2400) for (const k of this.#kinHere()) this.#writeTo(k, this.#hasBed() ? `Evening comes, and beds can be slept in soon. ${this.nightRule} You may say a line about the night to ${k.called} in the chat, such as what you would like or a question, or leave reply empty.`
+        : `Evening comes. You have no bed, so you cannot sleep tonight, and will spend the night some other way. Whether ${k.called} has one you know only if you saw it or were told. You may say a line to ${k.called} in the chat about whatever is on your mind, or leave reply empty.`);
       if (t < MORNING - 2400) this.#wake(`${t >= DARK ? 'night has fallen' : 'evening has come'}: it is light again in ${Math.round((MORNING - t) / 1200)} minutes`, null, false);
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
@@ -1035,6 +1036,9 @@ export class Mind {
     return said({ ok: true, details: { said: this.log.get(id)?.details?.text ?? null } });
   }
 
+  /** Whether there is a bed it could lie down in: its own that stands, or one it carries. */
+  #hasBed() { return (!!this.state.home && !this.#homeState()?.gone) || Object.keys(this.state.perception?.inventory ?? {}).some((n) => /_bed$/.test(n)); }
+
   /** The bed it sleeps in is its bed. Either half of it may be named: the one it knows already is kept. */
   #bedIs(bed, cause) {
     const h = this.state.home; if (h && !this.#homeState()?.gone && Math.abs(h.x - bed.x) + Math.abs(h.y - bed.y) + Math.abs(h.z - bed.z) <= 1) return;
@@ -1186,7 +1190,7 @@ export class Mind {
       `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}. ${toolWords(p)}${Object.entries(p.wear ?? {}).filter(([k]) => /axe$|shovel$/.test(k)).map(([k, n]) => ` The ${k.replace(/_/g, ' ')} is good for ${n} more blocks.`).join('')}`,
       p.online ? `In this world at this moment, besides you: ${p.online.map((n) => this.talker.called(n)).join(', ') || 'nobody'}. Whoever is not named here is not in it now, and hears nothing you say.` : null,
       near ? `Near you: ${near}.` : null,
-      s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
+      s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : this.#hasBed() ? 'You carry a bed and have not slept in it yet.' : 'You have no bed. You cannot sleep until you have one.',
       places ? `The places you know: what you have put up, holes you have dug, places of others and where you last saw them:\n${places}` : null,
       this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
       `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,

@@ -6,7 +6,7 @@ import { Mind, missed } from './mind.js';
 import { Memory } from './memory.js';
 import { Talker } from './talker.js';
 import { FakeBody } from './fake_body.js';
-import { offVoice, untrue, oversteps, command } from './talk.js';
+import { sleepsSoon, offVoice, untrue, oversteps, command } from './talk.js';
 import { tallies } from './own.js';
 import { promises, outcome, trust, openRequests } from './promises.js';
 
@@ -182,4 +182,9 @@ test('told to stop, the body stops at once and stands still until it is told to 
 test('speaking of sleep as part of a goal is no announcement; going to bed now is', () => {
   for (const l of ['Finish the hut walls and roof, get the bed inside, and sleep safe. After that, a food chest so I stop running on fumes!', 'Right now it is getting that bed safely inside the hut. After that, I want a chest full of food.', 'I will get to the bed soon.', 'One day I will sleep under a roof of my own.']) assert.equal(oversteps(l, null, { doing: 'wait' }), null, l);
   for (const l of ['I am heading to bed.', 'Going to sleep now!', 'Off to my black bed.', "I'll sleep right here."]) assert.match(oversteps(l, null, { doing: 'quarry' }) ?? '', /not going to bed/, l);
+});
+
+test('whoever has no bed does not say it sleeps, but may say that it cannot, and may ask', () => {
+  for (const l of ['Toto, I am sleeping. The night is yours.', 'Smelting copper. Sleep when it is done.', "I'll sleep soon."]) assert.ok(sleepsSoon(l), l);
+  for (const l of ['No sleep yet.', 'I cannot sleep without a bed.', "I'm not sleeping tonight.", 'Are you sleeping or staying up?', 'I will sleep once I have a bed.', 'I need wool before I sleep.', 'I am closing in for the dark.']) assert.ok(!sleepsSoon(l), l);
 });

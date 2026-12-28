@@ -3,7 +3,7 @@
 import { gather } from './answer.js';
 import { eventLine } from './nightshift.js';
 import { parseAnswer } from './prompts.js';
-import { TALK_SCHEMA, talkMessages, offVoice, untrue, oversteps } from './talk.js';
+import { sleepsSoon, TALK_SCHEMA, talkMessages, offVoice, untrue, oversteps } from './talk.js';
 import { trust, promises, describePromise } from './promises.js';
 import { whyWords } from './why.js';
 
@@ -181,6 +181,7 @@ export class Talker {
     const missing = ids.find((id) => !shown.has(id)); if (missing !== undefined) return `event ${missing} is not among those you were shown`;
     if (a.about === 'past' && !ids.length && !decided) return 'it tells of the past, but names no event that shows it; name them, or say that you do not remember';
     if (around.split('\n').includes(`You: ${a.reply}`)) return 'you have said exactly that already';
+    if (around.includes('You have no bed.') && sleepsSoon(a.reply)) return 'you have no bed, so you cannot sleep, tonight or any other time, before you have one';
     return offVoice(a.reply, hidden) ?? (decided ? null : oversteps(a.reply, a.request, { intends: a.intends, doing: around.split('\n')[0] })) ?? untrue(a.reply, `${around}\n${ids.map((id) => eventLine(shown.get(id))).join('\n')}\n${ids.length || ''}`);
   }
 
