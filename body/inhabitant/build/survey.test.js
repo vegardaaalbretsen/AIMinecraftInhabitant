@@ -76,3 +76,10 @@ test('rock in the way is told apart, and without a pickaxe the build is not begu
   bot.inventory.items().push({ name: 'stone_pickaxe', count: 1, type: 7 }); assert.deepEqual(BUILD_SKILLS.build.needs(bot, site), []);
   assert.equal(tooHard(bot, { material: 'mineable/pickaxe', harvestTools: { 7: true } }), false); assert.equal(tooHard(bot, { material: 'mineable/shovel' }), false);
 });
+
+test('a survey says which ground the design covers, whichever way it faces', () => {
+  const lies = (facing) => { const { x, z } = survey(world(), { ...site, facing }).covers; return [x, z]; };
+  assert.deepEqual(lies('north'), [[-4, 0], [0, 4]]); assert.deepEqual(lies('south'), [[0, 4], [-4, 0]]);
+  assert.deepEqual(lies('east'), [[-4, 0], [-4, 0]]); assert.deepEqual(lies('west'), [[0, 4], [0, 4]]);
+  assert.equal(survey(world(), site).rooms, true);
+});

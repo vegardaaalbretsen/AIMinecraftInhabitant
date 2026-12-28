@@ -116,7 +116,10 @@ export function survey(bot, a) {
   // high work needs something to stand on, which `build` asks for: better known before the walk to the site
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
-  return { questions: [], loaded: true, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  // where it lies: the corner and the front alone were read the wrong way round, and a bed was left outside its room
+  const body = plan.blocks.filter((b) => !['roof', 'decoration'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
+  const rooms = plan.air.some((s) => s.part?.startsWith('inside') || s.part === 'the room underground');
+  return { questions: [], loaded: true, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 

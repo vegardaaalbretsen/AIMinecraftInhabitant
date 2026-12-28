@@ -65,24 +65,35 @@ export function describeMeanwhile(m, p, known) {
 const list = (o) => Object.entries(o ?? {}).map(([k, v]) => `${v} ${k}`).join(', ');
 
 const thing = (t) => `${t.block} at ${t.x} ${t.y} ${t.z}`;
-/** A design held against its site, in words, with what is owned beside what it takes. */
-export function describeSurvey(s, owned) {
+/** Which ground a design covers, and which of its own things close by it leaves outside. */
+function lieOf(s, things) {
+  const c = s.covers; if (!c) return '';
+  const off = (v, [a, b]) => (v < a ? v - a : v > b ? v - b : 0);
+  const out = !s.rooms ? [] : things.map((t) => ({ t, dx: off(t.x, c.x), dy: off(t.y, c.y), dz: off(t.z, c.z) })).filter(({ dx, dy, dz }) => (dx || dy || dz) && Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) <= 12);
+  const way = ({ dx, dy, dz }) => [dx && `${Math.abs(dx)} ${dx > 0 ? 'east' : 'west'}`, dz && `${Math.abs(dz)} ${dz > 0 ? 'south' : 'north'}`, dy && `${Math.abs(dy)} ${dy > 0 ? 'above' : 'below'}`].filter(Boolean).join(' and ');
+  return `It covers x ${c.x[0]} to ${c.x[1]} and z ${c.z[0]} to ${c.z[1]}, its outer walls included.${out.length ? ` OUTSIDE it stand: ${out.map((o) => `${thing(o.t)} (${way(o)} of it)`).join(', ')}.` : ''}`;
+}
+
+/** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
+export function describeSurvey(s, owned, things = []) {
   if (!s) return 'It has not been measured yet.';
   if (s.questions?.length) return `It leaves open: ${s.questions.join(' ')}`;
   if (!s.loaded) return 'The place is too far away to measure from here.';
-  if (s.built) return `All ${s.total} blocks of it stand. It is built.`;
+  const inside = s.inside?.length ? `Inside it stand already, and stay as they are: ${s.inside.map(thing).join(', ')}.` : '';
+  if (s.built) return [`All ${s.total} blocks of it stand. It is built.`, lieOf(s, things), inside].filter(Boolean).join(' ');
   const needs = Object.entries(s.needs).map(([k, n]) => {
     const o = owned(k);
     return `${n} ${k} (has ${o.carried + o.stored}${o.stored ? `, ${o.stored} of them in chests` : ''}${o.carried + o.stored < n ? `, ${n - o.carried - o.stored} short` : ''})`;
   });
   return [
+    lieOf(s, things),
     `${s.right} of its ${s.total} blocks stand${s.right ? ` (${Object.entries(s.parts).map(([k, v]) => `${k} ${v.done}/${v.of}`).join(', ')})` : ''}.`,
     `It still takes: ${needs.join(', ') || 'nothing more'}.`,
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
     Object.keys(s.rock ?? {}).length ? `Of those only a tool that breaks rock takes away: ${Object.entries(s.rock).map(([k, n]) => `${n} ${k}`).join(', ')}.` : '',
-    s.inside?.length ? `Inside it stand already, and stay as they are: ${s.inside.map(thing).join(', ')}.` : '',
+    inside,
     s.breaks?.length ? `Where its walls, floor or roof come stand ${s.breaks.map(thing).join(', ')}: ${s.breaks.length > 1 ? 'those' : 'that'} would be broken, with what is in it. With the corner or the size changed, so that they are inside, they stay.` : '',
     s.ground && s.floor_y != null && !s.right ? `The ground there is at y ${s.ground[0] === s.ground[1] ? s.ground[0] : `${s.ground[0]} to ${s.ground[1]}`}; its floor would be at y ${s.floor_y}.` : '',
     s.no_ground ? `Under ${s.no_ground} of its columns there is no ground close by.` : '',
