@@ -116,7 +116,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# The world as it knows it: its own places, holes it has dug, places of others, and people\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -183,7 +183,7 @@ ${formatNeeds(s.needs)}
 
 # What ${s.name} perceives now
 ${formatPerception(s.perception, s.home)}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.home_state ? `\n# What stands round its bed\n${s.home_state}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# The world as it knows it: its own places, holes it has dug, places of others, and people\n${s.own_places}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 
@@ -245,7 +245,7 @@ ${formatPerception(s.perception, s.home)}
 
 ${s.during ?? s.ahead ? `# Running now\n${(s.during ?? s.ahead).skill} ${JSON.stringify((s.during ?? s.ahead).args)}, for ${(s.during ?? s.ahead).seconds} s\n\n` : ''}# What ${s.name} felt in the last minute (oldest first)
 ${s.felt?.length ? s.felt.map((f) => `- ${f}`).join('\n') : 'Nothing out of the ordinary.'}
-${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# Places where it has put things that stay\n${s.own_places}\n` : ''}${s.blows ? `\n# What blows cost ${s.name}, from its own life\n${s.blows}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
+${s.sat ? `\n# How it spent its time\n${s.sat}\n` : ''}${s.buildings ? `\n# What it has built so far, and what came of it\n${s.buildings}\n` : ''}${s.own_places ? `\n# The world as it knows it: its own places, holes it has dug, places of others, and people\n${s.own_places}\n` : ''}${s.blows ? `\n# What blows cost ${s.name}, from its own life\n${s.blows}\n` : ''}${s.stakes ? `\n# What a death would cost\n${s.stakes}\n` : ''}${s.sightings ? `\n# Where it saw animals before\n${s.sightings}\n` : ''}
 # Where ${s.name} died before
 ${formatDeaths(s.deaths)}
 

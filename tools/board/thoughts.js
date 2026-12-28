@@ -94,6 +94,7 @@ function choosing(db, m) {
   const s = m.strategy; const at = s?.road?.findIndex((r) => !r.done) ?? -1;
   return { doing: m.action ? actionWords(m.action.skill, m.action.args) : null, chosen, why, options, next, step: m.step?.text ?? null, mode: m.mode ?? null, safe_since: m.safe_since ?? null,
     last: m.last_result ? { what: actionWords(m.last_result.skill, m.last_result.args), ok: !!m.last_result.ok, reason: plain(m.last_result.reason ?? '') } : null,
+    places: (m.places ?? '').split('\n').map((l) => l.replace(/^- /, '')).filter(Boolean),
     dream: m.dream ? { text: m.dream.dream, why: m.dream.grows_from, life: m.dream.other_life } : null, goal: m.goal ? { text: m.goal.goal, why: m.goal.reason } : null, others: (m.goals ?? []).filter((g) => g.id !== m.goal?.id).map((g) => g.goal),
     plan: (m.plan?.parts ?? []).map((p, i) => ({ text: p.what, done: !!p.done, now: !p.done && m.project?.state === 'open' && m.project.part === i })), meanwhile: m.plan?.meanwhile?.what ?? null,
     road: s ? { stands: s.stands, undoes: s.undoes, reach: s.in_reach, ifs: (s.if_so ?? []).map(line), stages: s.road.map((r, i) => ({ text: r.what, opens: r.opens, days: r.days, done: !!r.done, now: i === at })) } : null,

@@ -11,6 +11,7 @@ import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { blows, describeBlows } from './blows.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
+import { describeKnown, isOwn } from './places.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
@@ -42,7 +43,8 @@ const UNFORESEEN = new Set(['interrupted', 'stopped', 'died', 'body_gone', 'erro
 const HOME_LOOK_MS = 30_000; const HOME_IN_SIGHT = 16; // how often it takes in what stands round its bed, and from how near
 const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat', 'search']);
 /** Kept for a person or a replay; a decision is not made from it. */
-const NOT_TOLD = new Set(['said', 'unsaid', 'person_near', 'person_left', 'creature_seen', 'home_seen', 'strategy_set', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const NOT_TOLD = new Set(['said', 'unsaid', 'person_near', 'person_left', 'creature_seen', 'dug_out', 'others_place_seen', 'home_seen', 'strategy_set', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const THEIRS = /(_bed|chest|barrel|_door|furnace|smoker|crafting_table|_sign|campfire)$/; const PASSING = /^(crafting_table|furnace)$/; // PASSING: put down for a moment to work at, by itself too
 const HOLD_MS = 120_000;      // told to stop, it stands still this long, unless it is told to go on
 const AWAY_MS = 600_000;      // somebody who was gone this long comes back, rather than round a corner
 const DAY = 24000;
@@ -561,9 +563,9 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log), built: describeBuildings(buildings(this.log)) };
-    const { places, lost, woke, sat, built } = this.own;
-    return { night_rule: this.nightRule, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log), known: describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin), built: describeBuildings(buildings(this.log)) };
+    const { places, lost, woke, sat, built, known } = this.own;
+    return { night_rule: this.nightRule, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
   }
 
@@ -588,6 +590,19 @@ export class Mind {
     if (before && same(before) === same(r)) return;
     this.homeSeen = { ...r, ...b, mc_day: w.mc_day };
     this.#record('home_seen', this.homeSeen, this.state.last_result?.id ?? null);
+  }
+
+  /** Furniture in sight that is not its own belongs to somebody: where, what, and who was there. Each thing is noted once a day. */
+  async #seeOthers(p) {
+    const day = p.where?.mc_day; const people = (p.entities ?? []).filter((e) => e.kind === 'player'); this.judged ??= new Map();
+    for (const [block, b] of Object.entries(p.blocks ?? {})) {
+      const n = b.nearest; if (!THEIRS.test(block) || n?.x == null) continue;
+      const by = people.filter((e) => Math.hypot(e.x - n.x, e.y - n.y, e.z - n.z) <= 12).map((e) => e.name); if (PASSING.test(block) && !by.length) continue;
+      const k = `${n.x},${n.y},${n.z}|${by.join()}`; if (this.judged.get(k) === day) continue; this.judged.set(k, day);
+      if (isOwn(this.log, n)) continue;
+      let room = null; if (/_bed$/.test(block) && n.distance <= HOME_IN_SIGHT) { try { const r = await this.body.room({ x: n.x, y: n.y, z: n.z }); if (r?.loaded && !r.gone) room = { closed: !!r.closed, floor: r.floor ?? null }; } catch (e) { if (e instanceof BodyGoneError) throw e; } }
+      this.#record('others_place_seen', { block, x: n.x, y: n.y, z: n.z, with: by, ...(room ? { room } : {}) });
+    }
   }
 
   /** Sitting still has become more than it can stand: the Director is told once, and may turn to something else. */
@@ -1161,7 +1176,7 @@ export class Mind {
       p.online ? `In this world at this moment, besides you: ${p.online.map((n) => this.talker.called(n)).join(', ') || 'nobody'}. Whoever is not named here is not in it now, and hears nothing you say.` : null,
       near ? `Near you: ${near}.` : null,
       s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
-      places ? `Where you have put things that stay:\n${places}` : null,
+      places ? `The places you know: what you have put up, holes you have dug, places of others and where you last saw them:\n${places}` : null,
       this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
       `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,
       this.nightRule,
@@ -1205,7 +1220,7 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, online: p.online ?? null, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
-    this.#remember(p); await this.#seeHome(p); this.#keepWord(p.where); this.#reachOut(p);
+    this.#remember(p); await this.#seeHome(p); await this.#seeOthers(p); this.#keepWord(p.where); this.#reachOut(p);
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState(), bed: this.state.home, bound: this.bound });
     this.#bored(); this.#passing(p);
