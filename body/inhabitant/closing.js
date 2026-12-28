@@ -97,7 +97,7 @@ export async function closeRoom(bot, a) {
   for (let pass = 0, stuck = 0; pass < 400 && stuck < 3 && !bot.interrupt_code; pass++) {
     const gaps = left().gaps; if (!gaps.length) break;
     const { usable } = stock(inv(bot), a.block); if (!usable.length) { why = `it has no more ${a.block ?? 'blocks'} to fill gaps with`; break; }
-    const held = (p) => SIDES.some(([x, y, z]) => { const b = at(p.offset(x, y, z)); return stands(b) && !FURNITURE.test(b.name) && !/_door$/.test(b.name); }); const me = spot(bot);
+    const held = (p) => SIDES.some(([x, y, z]) => { const b = at(p.offset(x, y, z)); return stands(b) && !/_door$/.test(b.name); }); const me = spot(bot);
     const near = gaps.filter(held).sort((p, q) => p.y - q.y || p.distanceTo(me) - q.distanceTo(me)); let did = false;
     for (const p of near.slice(0, 6)) { if (bot.interrupt_code) break; if (await put(p, usable[0])) { did = true; break; } }
     if (!did && !bot.interrupt_code) { // a roof over open walls hangs on nothing: one block on top of the wall holds the first of it

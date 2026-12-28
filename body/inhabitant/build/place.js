@@ -32,6 +32,9 @@ export function matches(block, want) {
   return true;
 }
 
+/** Blocks that open or are used when they are clicked: something is set against them only while crouching. */
+export const OPENS = /(^|_)(chest|barrel|furnace|smoker|crafting_table|bed|campfire|anvil|smithing_table|cartography_table|enchanting_table|shulker_box|composter|loom|lectern|stonecutter|grindstone|bookshelf|brewing_stand|door|trapdoor|fence_gate)$/;
+
 /** Which faces could place this block with the states it wants, and how to click and look. */
 function ways(bot, target, want) {
   const p = want.props ?? {};
@@ -52,7 +55,7 @@ function ways(bot, target, want) {
     // the spot clicked on the face, relative to the reference block
     const delta = new Vec3(0.5 + face.x * 0.5, 0.5 + face.y * 0.5, 0.5 + face.z * 0.5);
     if (face.y === 0) delta.y = half === 'top' ? 0.8 : half === 'bottom' ? 0.2 : 0.5;
-    out.push({ ref, face, delta, score: face.y > 0 ? 0 : face.y === 0 ? 1 : 2 });
+    out.push({ ref, face, delta, score: (face.y > 0 ? 0 : face.y === 0 ? 1 : 2) + (OPENS.test(ref.name) ? 5 : 0) });
   }
   return out.sort((a, b) => a.score - b.score);
 }
@@ -104,8 +107,12 @@ async function placeOnce(bot, want) {
   }
   // Mineflayer sends a new look on its next physics tick; the click must come after the server has it, or the
   // block takes the way the bot looked before
-  await bot.waitForTicks(3);
-  await bot._placeBlockWithOptions(way.ref, way.face, { forceLook: 'ignore', delta: way.delta, swingArm: 'right' });
+  const crouch = OPENS.test(way.ref.name); if (crouch) bot.setControlState('sneak', true);
+  try {
+    await bot.waitForTicks(3);
+    if (!bot.heldItem) await bot.equip(item, 'hand'); // taken out of the hand in between
+    await bot._placeBlockWithOptions(way.ref, way.face, { forceLook: 'ignore', delta: way.delta, swingArm: 'right' });
+  } finally { if (crouch) bot.setControlState('sneak', false); }
   const now = bot.blockAt(target);
   if (!matches(now, want)) throw new Error(`Placed ${now?.name} ${JSON.stringify(now?.getProperties?.() ?? {})} at ${target}, wanted ${want.block} ${JSON.stringify(want.props ?? {})}.`);
   // the head of a bed is told a moment after its foot; looked for at once it seemed wrong, and the bed was broken again

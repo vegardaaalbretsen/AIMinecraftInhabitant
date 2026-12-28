@@ -834,6 +834,7 @@ export class Mind {
 
   /** What is left of the Director's work for such times, when sitting still is chosen in its place; asked once for each stretch of waiting. Null when there is none. */
   #workWaits(p) {
+    if ((p.health ?? 20) < 15 || (p.entities ?? []).some((e) => e.hostile && e.distance <= 16)) return null; // hurt or hunted, sitting still behind a wall is sense: refused once, it dug its way to a zombie
     const m = this.state.plan?.meanwhile; const t = p.where?.mc_time;
     if (!m || !(p.walled_in || p.closed_space) || p.is_day !== false || t == null || t > MORNING - 700) return null;
     if (this.waitAsked && this.waitAsked.m === m && Date.now() - this.waitAsked.at < 180_000) return null;
@@ -975,7 +976,7 @@ export class Mind {
     const idle = !during && a.skill === 'wait' && this.#workWaits(p);
     if (idle) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: 'the work chosen for such times is not done' }, chosenId);
-      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'work_waits', message: `Not begun: the work it chose for such times is not done (${idle}). Do a piece of it now. If nothing of it can be done, choose wait again.` });
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'work_waits', message: `Not begun: the work it chose for such times is not done (${idle}). A piece of it could be done now. If sitting still is what it wants all the same, or nothing of it can be done, choose wait again.` });
       return null;
     }
     this.then = { project: project.id, day: p.is_day, from: chosenId, list: this.#listed(a.then), if_not: this.#listed([a.if_not])[0] ?? null };
