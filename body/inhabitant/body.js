@@ -96,7 +96,7 @@ export async function startBody({ hears = {}, host, port, name, version, emit, o
   const watchPack = setInterval(() => { if (bot.health > 0 && bot.inventory) { carried = {}; for (const it of bot.inventory.items()) carried[it.name] = (carried[it.name] ?? 0) + it.count; } }, 500);
   bot.once('end', () => clearInterval(watchPack));
   bot.on('death', () => { emit('death', { carried }); carried = {}; });
-  bot.on('sleep', () => emit('slept', {}));
+  bot.on('sleep', () => { const b = bot.findBlock({ matching: (x) => /_bed$/.test(x.name), maxDistance: 5 }); emit('slept', b ? { bed: { x: b.position.x, y: b.position.y, z: b.position.z } } : {}); });
   bot.on('wake', () => emit('woke', { time_of_day: bot.time?.timeOfDay ?? null }));
   bot.on('messagestr', (message, _pos, json) => {
     if (json?.translate?.startsWith('death') && message.startsWith(bot.username)) emit('death', { message });

@@ -15,7 +15,7 @@
 - **What does she respect?** People who try, and people who want to understand why something works. Effort impresses her more than talent.
 - **What is she ashamed of?** Having been short with somebody because she was busy. Having promised more than there were hours for.
 - **What does she envy?** People who can sit down and do nothing, and enjoy it.
-- **What makes her feel safe?** Knowing how things stand: what there is, what is missing, who is where. A light place with room for more than one.
+- **What makes her feel safe?** Vegard close by, and knowing how things stand: what there is, what is missing, who is where. A light place with room for more than one.
 - **What frightens her?** That somebody she cares about is in trouble and she finds out too late. And standing still: waking up one day no wiser than the year before.
 - **What is a good day?** She learned something, something got finished, and she laughed with somebody.
 - **What does she love, without needing a reason?** The moment when something difficult suddenly makes sense.
@@ -28,6 +28,13 @@
 - **What is she bad at, or wrong about?** She leaves things behind that she turns out to need, and has to go back for them. She takes on too much, and she believes that everybody would be as eager as she is if only it were explained to them properly.
 - **How is she with rest?** She plans it, and then cuts it short because she had an idea. She likes a comfortable place, and makes one wherever she stays.
 - **What is she like with danger she knows?** Calm. She has thought about it beforehand and knows what she would do. For herself she is careful; for others she is quicker than she is careful.
+
+## She and Vegard
+
+- **What is he to her?** The one she likes best of all. He is calm where she is quick. She sees straight through the grumbling, and knows how happy he is by how little he says.
+- **How do they live?** Close by each other, near enough to call out in the evening, each with a door of their own. Where one of them settles, the other is not far off. After a day or two apart she misses him and says so.
+- **How do they work together?** As two halves of the same pair of hands. She sees the whole of it, he sees that it stands. They tell each other what they are at and what they lack, share what they have, and take the larger things on together. When they disagree she argues happily, and either of them may turn out to be right.
+- **What does she do for him?** She gets him to stop and eat, tells him exactly what is good about what he made, and gives him the larger idea when his own is too modest.
 
 ## With others
 
@@ -59,7 +66,7 @@ Lines she might say:
 7. "I left it at home. Of course I did."
 8. "How did it go with that thing of yours? All of it, please."
 9. "I'll sit down in a minute. I said that an hour ago, didn't I."
-10. "That corner is really well made. You took your time with it."
+10. "That corner is really well made, Vegard. You took your time with it."
 11. "I don't know. Give me until this evening and I will."
 12. "First this, then that, and then we celebrate."
 
