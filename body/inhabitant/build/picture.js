@@ -32,13 +32,13 @@ export function picture(design, info) {
   const inside = new Set(p.air.filter((a) => /^inside|loft|underground/.test(a.part ?? '')).map((a) => key(-a.x, a.y, a.z)));
   const rows = (list) => list.map((r) => `|${r.join('')}|`).join('\n');
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-  const out = [`Signs: ${[...signs].map(([n, s]) => `${s} ${n} (${kinds[n]})`).join(', ')}. "." is open room inside, a space is nothing. Across counts from the left, ${x0} to ${x1}; back counts from the front, ${z0} to ${z1}; up counts from the floor, 0, to ${y1}.`];
+  const out = [`Signs: ${[...signs].map(([n, s]) => `${s} ${n} (${kinds[n]})`).join(', ')}. "." is open room inside, a space is nothing. Across counts from the left, ${x0} to ${x1}; back counts from the front, ${z0} to ${z1}; up counts from the blocks of the floor itself, 0, to ${y1}: whoever stands on that floor has the feet at up 1, and its doors stand at up 1 and 2.`];
   if (x1 - x0 < WIDEST && z1 - z0 < WIDEST) {
     const base = design.kind === 'room_underground' ? [-design.depth] : range(0, (design.floors ?? 1) - 1).map((n) => n * ((design.wall_height ?? 3) + 1));
     // higher up, where only details make rooms, a floor is where many can stand
     const floors = [...base]; const top = floors.at(-1) + (design.wall_height ?? 3) + 1;
     for (let y = top; y < y1; y++) if (y - floors.at(-1) >= 3 && [...at.keys()].filter((k) => { const [x, yy, z] = parse(k); return yy === y && !at.has(key(x, y + 1, z)) && !at.has(key(x, y + 2, z)) && at.get(k).group === 'details'; }).length >= 9) floors.push(y);
-    for (const f of floors) out.push(`From above, what stands on the floor at up ${f} (front at the bottom, so the first line is back ${z1}):\n${rows(range(z0, z1).reverse().map((z) => range(x0, x1).map((x) => (at.has(key(x, f + 1, z)) ? sign(at.get(key(x, f + 1, z))) : inside.has(key(x, f + 1, z)) ? '.' : ' '))))}`);
+    for (const f of floors) out.push(`From above, what stands at up ${f + 1}, on the floor, whose own blocks are up ${f} (front at the bottom, so the first line is back ${z1}):\n${rows(range(z0, z1).reverse().map((z) => range(x0, x1).map((x) => (at.has(key(x, f + 1, z)) ? sign(at.get(key(x, f + 1, z))) : inside.has(key(x, f + 1, z)) ? '.' : ' '))))}`);
     const first = (cells) => cells.map((k) => at.get(k)).find(Boolean);
     const ys = range(y0, y1).reverse();
     out.push(`The front, as one sees it walking up to it (the top line is up ${y1}):\n${rows(ys.map((y) => range(x0, x1).map((x) => sign(first(range(z0, z1).map((z) => key(x, y, z)))))))}`);
