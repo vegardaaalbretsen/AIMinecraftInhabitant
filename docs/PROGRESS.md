@@ -4,6 +4,8 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- 28 Dec 23:30 UTC: five causes found in the logs of the three lives and mended: the reflex that built an earth cell indoors, the wrong end of the mine, the taken bed, the hole called home, and torches hung on a wall that never counted as built (Toto's house stood at 435 of 443 for that). Seen in `dev`: `node tools/house-test.js` (closes the hut under fire, 8 s) and `tidy-test.js`. Not seen in a life yet. The land in `highland` is full of old stairs and pillars, and the human asks whether to begin afresh.
+
 - 28 Dec 23:15 UTC: the first look in a real life (Toto, 22:11 UTC) was wrong through our fault: the camera's block models are of 1.21.4 and drew 107 newer blocks as white boxes with question marks, so he took dead leaves for loose chests and planned to tidy them. Chests, beds and signs were not drawn at all. Fixed in `body/inhabitant/build/drawable.js`, seen in a real picture in `dev`. Looks from before are told as not to be trusted (`EYE` in `mind/looking.js`). Not drawn still: banners, heads, hanging signs.
 
 - 28 Dec 22:20 UTC: they see what they build (`looked_at`, role `eyes`). `node tools/look-test.js` in `dev`: a real picture and one real call found the hole, the missing door and the forgotten pillar. Known: the eye is sometimes wrong. One camera at a time on this computer (`data/_camera.lock`), about 350 MB while it is open. To watch: whether a look leads to a repair. Toto (`toto4`) died at 22:00 UTC at night, shot after fleeing his home, whose doorway had no door.

@@ -5526,8 +5526,13 @@ function canDigBunker(bot) {
  * when unarmed with no blocks on 2-deep soft ground (using the dug dirt to cap overhead).
  * @returns {Promise<boolean>} true when the bot is closed in.
  */
-export async function digIn(bot) {
+/** Nothing can get at it: a cell round it, or its own house with every way in shut (body/inhabitant/house.js). */
+export const isSafe = (bot) => isSheltered(bot) || !!bot.inhabitant?.house?.shut?.();
+
+export async function digIn(bot, { cell_indoors = false } = {}) {
     if (isSheltered(bot)) return true;
+    // in its own house the house is the shelter: doors shut and holes stopped, and a cell on the floor only when it is about to die
+    if (!cell_indoors && bot.inhabitant?.house?.indoors?.()) { if (await bot.inhabitant.house.closeUp()) return true; if (bot.interrupt_code || bot.health > 6) return false; }
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
     const count = () => shelterItems(bot).reduce((sum, i) => sum + i.count, 0);
     const hostiles = hostilesNear(bot, 32);
@@ -5635,7 +5640,7 @@ function inCrossfire(bot) {
  */
 async function doorFight(bot) {
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-    if (!(await digIn(bot))) return 'left';
+    if (!(await digIn(bot)) || !isSheltered(bot)) return 'left';
     bot.modes.pause('unstuck');
     const cell = bot.entity.position.offset(0, 0.01, 0).floored();
     const near = (filter, range) => Object.values(bot.entities)
@@ -5909,7 +5914,7 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
             if (max_seconds > 0 && now - start > max_seconds * 1000) {
                 stop();
                 lowerShield();
-                if (isSheltered(bot)) { log(bot, `Walled in, safe from the ${enemy.name}.`); return true; }
+                if (isSafe(bot)) { log(bot, `Walled in, safe from the ${enemy.name}.`); return true; }
                 log(bot, `Could not get ${distance} away from the ${enemy.name} in ${max_seconds} seconds.`);
                 return false;
             }
@@ -5918,7 +5923,7 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
             // (from m5c) walled in, nothing reaches the bot: it stays there, eats, and waits for them to go. a creeper
             // lights its fuse only at what it can see, so a closed cell is safe from one. a cell that a blast has
             // opened is no longer a shelter, and the bot runs from it like from anywhere else
-            if (isSheltered(bot)) {
+            if (isSafe(bot)) {
                 lowerShield();
                 if (!sheltered) { sheltered = true; stop(); bot.modes.pause('unstuck'); log(bot, `Walled myself in against the ${enemy.name}.`); }
                 if (now - last_eat > 2000 && bot.food < 20 && (bot.food <= 17 || bot.health < 20) && foodItem(bot)) {
@@ -5930,7 +5935,7 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
                 continue;
             }
             sheltered = false;
-            if (now - shelter_tried > 4000 && shouldDigIn(bot, hostilesNear(bot, 32))) {
+            if (now - shelter_tried > 4000 && (bot.inhabitant?.house?.indoors?.() || shouldDigIn(bot, hostilesNear(bot, 32)))) {
                 stop();
                 lowerShield();
                 await digIn(bot);

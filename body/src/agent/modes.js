@@ -141,7 +141,12 @@ const modes_list = [
                     });
                 }
             }
-            else if (Date.now() - bot.lastDamageTime < 3000 && (bot.health < 5 || bot.lastDamageTaken >= bot.health) && !bot.in_duel && !bot.shielding_creeper && !skills.isSheltered(bot) && !bot.towering && !(bot.no_break && skills.archerInSight(bot, 8))
+            else if (!bot.in_duel && bot.inhabitant?.house?.underFire?.()) {
+                // at home: the door and the holes first. Running, it ran out of its own house into the arrows
+                say(agent, 'Shutting the house!');
+                execute(this, agent, async () => { await bot.inhabitant.house.closeUp(); });
+            }
+            else if (Date.now() - bot.lastDamageTime < 3000 && (bot.health < 5 || bot.lastDamageTaken >= bot.health) && !bot.in_duel && !bot.shielding_creeper && !skills.isSafe(bot) && !bot.towering && !(bot.no_break && skills.archerInSight(bot, 8))
                 && !(TRAVEL.includes(agent.actions.currentActionLabel) && skills.nowhereToHide(bot))) { // (y2a) nor off a pillar it is building to get out of reach: a bot hit on its last jump up walked off the top into the pack. Nor out of a rush at an archer that attackEntity has chosen to see through. Nor off its way somewhere when it is shot at and there is nowhere to hide: it stood on its bridge and burned
                 // (from m5c) not out of a fight with archers behind a shield, mid-creeper-block, or already walled in
                 say(agent, 'I\'m dying!');

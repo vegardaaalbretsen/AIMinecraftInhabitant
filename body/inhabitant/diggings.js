@@ -14,7 +14,8 @@ export function installDiggings(bot, emit, now = () => Date.now()) {
     if (d && ['x', 'y', 'z'].some((k) => p[k] < d[k][0] - 4 || p[k] > d[k][1] + 4)) tell(); // somewhere else now
     d ??= { from: at, x: [p.x, p.x], y: [p.y, p.y], z: [p.z, p.z], blocks: 0, under: 0, since: now() };
     for (const k of ['x', 'y', 'z']) d[k] = [Math.min(d[k][0], p[k]), Math.max(d[k][1], p[k])];
-    d.to = at; d.blocks++; if (bot.blockAt && underRock(bot, p)) d.under++; // under the ground, or earth taken off in the open d.last = now();
+    d.to = at; d.blocks++; if (bot.blockAt && underRock(bot, p)) d.under++; // under the ground, or earth taken off in the open
+    d.last = now();
   });
   const timer = setInterval(() => { if (d && (now() - d.since > EVERY_MS || now() - d.last > 10_000) && d.blocks >= LEAST) tell(); else if (d && now() - d.last > 120_000) d = null; }, 5000);
   timer.unref?.(); bot.once('end', () => { clearInterval(timer); tell(); });
