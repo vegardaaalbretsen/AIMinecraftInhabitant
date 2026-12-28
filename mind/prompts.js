@@ -399,6 +399,7 @@ export function formatResult(r) {
 }
 
 export function formatBlocked(b) {
+  if (b.reason === 'same_chest') return `- ${b.skill} ${JSON.stringify(b.args)}: looked ${Math.max(1, Math.round((b.ago_s ?? 60) / 60))} minutes ago, and nobody has been seen at that chest since: the same things lie in it. Good to know before planning another look`;
   if (b.reason === 'nothing_new') return `- ${b.skill}: it has looked from here already; what has come into sight since is in what it perceives. Other places show other things`;
   if (b.by) return `- ${b.skill} ${JSON.stringify(b.args)}: cut off by the ${b.by} reflex; the danger is still near, so not again for a while, wherever it stands`;
   return `- ${b.skill} ${JSON.stringify(b.args)}: ${b.reason}${b.missing ? ` (${b.missing.join(', ')})` : ''}`;

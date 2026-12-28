@@ -74,11 +74,21 @@
     "vegard": { "world": "valley", "bot_name": "Vegard", "character": "A", "mind": true, "person": false, "window_port": 8092 },
     "toto2": { "world": "valley", "bot_name": "Toto", "character": "B", "mind": true, "person": false, "window_port": 8093 },
     "frida": { "world": "valley", "bot_name": "Frida", "character": "C", "mind": true, "person": false, "window_port": 8094 },
+    "meadow": {
+      "port": 25573,
+      "rcon_port": 25583,
+      "bot_name": "Nobody",
+      "person": false,
+      "gamerules": { "players_sleeping_percentage": "100" }
+    },
+    "vegard3": { "world": "meadow", "bot_name": "Vegard", "character": "A", "mind": true, "window_port": 8099 },
+    "frida3": { "world": "meadow", "bot_name": "Frida", "character": "C", "mind": true, "window_port": 8100 },
+    "toto5": { "world": "meadow", "bot_name": "Toto", "character": "D", "mind": true, "window_port": 8101 },
     "highland": { "port": 25572, "rcon_port": 25582, "bot_name": "Nobody", "person": false, "gamerules": { "players_sleeping_percentage": "100" } },
-    "vegard2": { "world": "highland", "bot_name": "Vegard", "character": "A", "mind": true, "window_port": 8095 },
+    "vegard2": { "world": "highland", "bot_name": "Vegard", "character": "A", "mind": true, "person": false, "window_port": 8095 },
     "toto3": { "world": "highland", "bot_name": "Toto", "character": "B", "mind": true, "person": false, "window_port": 8096 },
-    "toto4": { "world": "highland", "bot_name": "Toto", "character": "D", "mind": true, "window_port": 8098 },
-    "frida2": { "world": "highland", "bot_name": "Frida", "character": "C", "mind": true, "window_port": 8097 }
+    "toto4": { "world": "highland", "bot_name": "Toto", "character": "D", "mind": true, "person": false, "window_port": 8098 },
+    "frida2": { "world": "highland", "bot_name": "Frida", "character": "C", "mind": true, "person": false, "window_port": 8097 }
   },
   "board": { "port": 8080 },
   "supervisor": {

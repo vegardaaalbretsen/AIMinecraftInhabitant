@@ -312,6 +312,14 @@ test('a second look from the same place is blocked, whatever flickers in and out
   await mind.stop();
 });
 
+test('one look in a chest holds good until somebody has been at it, a word was said, or time has passed', async () => {
+  const { NoRepeat, CHEST_MS } = await import('./norepeat.js'); let t = 0; const r = new NoRepeat([], () => t); const at = { x: 5, y: 64, z: 5 }; const p = { where: { x: 4, y: 64, z: 4, mc_day: 1 }, inventory: {}, entities: [] };
+  const look = () => r.record('look_in', at, { ok: true }, p); look(); assert.equal(r.blocked('look_in', at, { ...p, inventory: { coal: 2 } }).reason, 'same_chest'); assert.equal(r.blocked('look_in', { ...at, x: 9 }, p), null);
+  assert.equal(r.blocked('look_in', at, { ...p, entities: [{ kind: 'player', name: 'Ola', x: 7, y: 64, z: 5 }] }), null); assert.equal(r.blocked('look_in', at, p), null);
+  look(); r.chestsChanged(); assert.equal(r.blocked('look_in', at, p), null); look(); t = CHEST_MS + 1; assert.equal(r.blocked('look_in', at, p), null);
+  const wool = { item: 'black_wool', count: 2 }; r.record('take', wool, { ok: false, reason: 'not_found' }, p); assert.equal(r.blocked('take', wool, { ...p, inventory: { coal: 9 } }).reason, 'same_chest'); assert.equal(r.blocked('take', { item: 'coal' }, p), null);
+});
+
 test('when nothing comes of a project the Director is told, with the facts, and decides', async () => {
   const log = new EventLog(':memory:', { lifeId: 't' }); let directed = 0; let n = 0;
   const body = new FakeBody({ skills: { eat: () => ({ ok: true }) } });
