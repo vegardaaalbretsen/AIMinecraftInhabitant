@@ -6,7 +6,7 @@ import { Mind, missed } from './mind.js';
 import { Memory } from './memory.js';
 import { Talker } from './talker.js';
 import { FakeBody } from './fake_body.js';
-import { sleepsSoon, offVoice, untrue, oversteps, command } from './talk.js';
+import { sleepsSoon, addressed, offVoice, untrue, oversteps, command } from './talk.js';
 import { tallies } from './own.js';
 import { promises, outcome, trust, openRequests } from './promises.js';
 
@@ -187,4 +187,16 @@ test('speaking of sleep as part of a goal is no announcement; going to bed now i
 test('whoever has no bed does not say it sleeps, but may say that it cannot, and may ask', () => {
   for (const l of ['Toto, I am sleeping. The night is yours.', 'Smelting copper. Sleep when it is done.', "I'll sleep soon."]) assert.ok(sleepsSoon(l), l);
   for (const l of ['No sleep yet.', 'I cannot sleep without a bed.', "I'm not sleeping tonight.", 'Are you sleeping or staying up?', 'I will sleep once I have a bed.', 'I need wool before I sleep.', 'I am closing in for the dark.']) assert.ok(!sleepsSoon(l), l);
+});
+
+test('a line is for whom it calls by name, not for whom it speaks about', () => {
+  const n = ['Vegard', 'Frida', 'Toto', 'VegardAaAlb']; const is = (l, ...who) => assert.deepEqual(addressed(l, n).sort(), who.sort(), l);
+  is('Toto, come here', 'Toto'); is('hi Toto!', 'Toto'); is('whats going on, frida?', 'Frida'); is('vegard what are you doing', 'Vegard'); is('frida, will you get enough wool for vegard aswell, or just yourself?', 'Frida'); is('Vegard and Frida, look at this', 'Vegard', 'Frida'); is('vegard can you come', 'Vegard');
+  is('Frida is hunting sheep. I am not.'); is("Frida's house is small"); is('what do you think of Toto?'); is('You are close. I am working.'); is('VegardAaAlb, fine.', 'VegardAaAlb'); is('it is not standing there,vegard', 'Vegard');
+});
+test('with others in the world it names whom it speaks to, and leaves alone what is said to somebody else or to nobody by name', async () => {
+  const s = talker([line({ reply: 'Fine, I am moving.' })], { kin: [{ name: 'Toto', called: 'Toto' }, { name: 'Ola', called: 'Ola' }] }); s.t.online = () => ['Toto', 'Ola', 'Ann'];
+  await s.hear('You are close. I am working.', { from: 'Toto' }); await s.hear('Ola, stand still.', { from: 'Toto' }); await s.hear('Toto, are you there?', { from: 'Ann' }); assert.equal(s.said.length, 0);
+  await s.hear('Testa, are you there?', { from: 'Toto' }); assert.equal(s.log.recent(1, 'said')[0].details.text, 'Toto, Fine, I am moving.');
+  assert.match(s.t.lines('Toto').join('\n'), /Toto \(to nobody by name\): You are close[\s\S]*Toto \(to Ola, not to you\): Ola, stand still[\s\S]*Toto: Testa, are you there/);
 });

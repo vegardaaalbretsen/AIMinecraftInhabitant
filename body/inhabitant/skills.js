@@ -123,7 +123,7 @@ export const SKILLS = {
     },
   },
   craft: {
-    description: 'Craft an item from what it carries, at a crafting table if the recipe needs one.',
+    description: 'Craft an item from what it carries, at a crafting table if the recipe needs one. count is how many pieces it wants (1 if left out); a recipe that gives several at once may leave a few more.',
     args: { item: 'string', count: 'number?' },
     timeout_s: 120, retry_when: ['inventory'],
     needs: (bot, a) => {
@@ -135,7 +135,7 @@ export const SKILLS = {
     },
     run: async (bot, a) => {
       wornBefore.set(a, worn(bot));
-      const work = () => skills.craftRecipe(bot, a.item, a.count ?? 1);
+      const work = () => skills.craftRecipe(bot, a.item, batches(a.count, bot.recipesFor(mc.getItemId(a.item), null, 1, true)[0]?.result?.count));
       await (bot.recipesFor(mc.getItemId(a.item), null, 1, null).length ? work() : withStation(bot, 'crafting_table', work));
       // on its way from the table to the body it is in neither place for a moment
       if (ARMOUR.test(a.item)) for (let i = 0; i < 20 && !(worn(bot).includes(a.item) && !wornBefore.get(a).includes(a.item)) && !(i > 8 && inv(bot)[a.item]); i++) await new Promise((r) => setTimeout(r, 100));
@@ -219,6 +219,21 @@ export const SKILLS = {
       return { bed: a._bed };
     },
     done: (bot, a) => a._slept && !bot.isSleeping,
+  },
+  drop: {
+    description: 'Throw away items it carries, to have room or because they are worth nothing to it. count is how many, all of them if left out. They lie on the ground a few steps off, where anybody can pick them up, and are gone for good after five minutes.',
+    args: { item: 'string', count: 'number?' },
+    timeout_s: 30, retry_when: ['inventory', 'place'],
+    needs: (bot, a) => (has(bot, a.item) ? [] : [`${a.item} in its inventory`]),
+    run: async (bot, a) => {
+      // thrown where there is room for it to fly, or it would walk into it again
+      const me = bot.entity.position.offset(0, 0.01, 0).floored(); const open = (x, z) => [0, 1].every((y) => bot.blockAt(me.offset(x, y, z))?.boundingBox === 'empty');
+      const room = ([x, z]) => [1, 2, 3].findIndex((i) => !open(x * i, z * i)) + 4 * [1, 2, 3].every((i) => open(x * i, z * i));
+      const [x, z] = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((p, q) => room(q) - room(p))[0];
+      await bot.lookAt(bot.entity.position.offset(x * 4, 1.6, z * 4), true);
+      await skills.discard(bot, a.item, a.count ?? -1); await new Promise((r) => setTimeout(r, 2600)); // by then what lies too near is back in its pockets
+    },
+    done: (bot, a, before) => (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0),
   },
   store: {
     description: 'Put items it carries into a chest it has seen. count -1 means all of that item. With item "all" it puts away everything it carries at once, except the items named in keep, separated by commas.',
@@ -333,3 +348,6 @@ export function describeSkills() {
 }
 
 export { inv, isHostile };
+
+/** How often a recipe is made for so many pieces. Mindcraft counts recipes: 120 slabs became 384, and 20 planks 80. */
+export const batches = (pieces, each) => Math.max(1, Math.ceil((pieces ?? 1) / Math.max(1, each ?? 1)));
