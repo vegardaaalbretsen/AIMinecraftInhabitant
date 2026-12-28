@@ -18,6 +18,9 @@ export function askProblem(log, { player, what }, online, own = [], now = Date.n
   if (typeof what !== 'string' || !what.trim()) return 'what, that which it asks for';
   if (own.includes(player)) return 'somebody else than itself to ask';
   if (online && !online.includes(player)) return `${player} in this world just now (in it are: ${online.join(', ') || 'nobody else'})`;
+  // names that begin alike: the words were for one of them, and went to the other
+  const meant = /^\s*([\w]+)[,!:]/.exec(what)?.[1]?.toLowerCase(); const other = meant && meant !== player.toLowerCase() && online?.find((n) => n.toLowerCase() === meant);
+  if (other) return `the right player: the words are to ${other}, and player is ${player}, who is somebody else`;
   const last = asks(log).findLast((a) => a.to === player);
   if (last && now - Date.parse(last.real_time) < GAP_MS && !answerTo(log, last)) return `an answer from ${player} to what it asked a moment ago`;
   return null;
