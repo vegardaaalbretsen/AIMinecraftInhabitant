@@ -34,7 +34,7 @@ export const nextOpen = (plan) => plan?.parts.findIndex((p) => !p.done) ?? -1;
  */
 export function planFrom(set, later = []) {
   const d = set.details;
-  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, meanwhile: d.meanwhile ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
+  const plan = { id: set.id, goal_id: d.goal_id, design: d.design ?? null, wish: d.wish ?? null, meanwhile: d.meanwhile ?? null, parts: d.parts.map((p) => ({ ...p, done: null })) };
   for (const e of later) {
     if (e.details?.plan_id !== plan.id) continue;
     if (e.kind === 'project_finished' || e.kind === 'plan_part_done') { if (plan.parts[e.details.part]) plan.parts[e.details.part].done = { evidence: e.details.evidence }; }

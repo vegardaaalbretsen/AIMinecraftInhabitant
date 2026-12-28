@@ -14,6 +14,7 @@ export const TALK_SCHEMA = closed({
   request: maybe(closed({ what: text, size: { type: 'string', enum: ['small', 'large'] } })),
   offer: maybe(closed({ what: text, item: { type: ['string', 'null'] }, count: num, minutes: num })),
   learned: { type: ['string', 'null'] },
+  how_to: { type: ['string', 'null'] },
   intends: { type: ['string', 'null'] },
   reply: text,
 });
@@ -47,10 +48,11 @@ Answer with JSON only, in this order:
 - request: only when ${s.who} has just asked you to do something or to come, wait, give, build, show, stop doing or change something, or has just agreed to terms you named. A suggestion or an invitation ("let's ...", "maybe you should ...", "... probably?") asks it of you too. So does pointing out that something of yours is wrong or not done ("the bed is not inside", "you missed a block"): what is then to look at it and put it right, and size is large. what, exactly and completely, with item and count or place if they were said, and size: small for a favour of a few minutes such as following, coming, leading somewhere, waiting, handing something over, going to sleep or seeing to a creature, large for anything that takes more work or changes what you are after. A question is not a request. Otherwise null. You do not decide on it here: for a large one you only say in reply that you heard it and will think about it, never yes, no or when; for a small one reply is "", and the answer follows at once. Do not repeat a request that has been answered below.
 - offer: only when ${s.who} has just promised to give or do something for you: what, and item (the exact Minecraft name), count and minutes from now if they said so. Otherwise null.
 - learned: something ${s.who} has just told you about the world, themselves or somebody else that is worth remembering, in one sentence that names who said it. Otherwise null.
+- how_to: how something is done, when ${s.who} has just explained that to you and it is new to you: the whole of it, so that you could do it by yourself from these words alone, in one to three sentences. Otherwise null.
 - intends: what your line says you are about to do or have agreed to, if it is not what you are doing now as told above. It should be null: what you do next is not settled while you talk, so do not announce it.
 - reply: your line. Leave it empty ("") when the line was not meant for you, or when you would rather say nothing.${s.last ? `\n\nYou two have talked for a while now. Say a last word and go on with what you were doing, or leave reply empty.` : ''}`;
   const user = `# Who you are\n${s.sheet.trim()}
-${s.knows ? `\n# What you know of how things are done, and can tell others in your own words\n${s.knows}\n` : ''}
+${s.knows ? `\n# What you know of how things are done\nNot everybody knows this. You can explain it in your own words to whoever asks, or who is plainly making it hard for themselves: one thing at a time, exactly enough that they could do it themselves.\n${s.knows}\n` : ''}${s.teachers ? `\n# Who knows more\n${s.teachers}\n` : ''}
 # How things are with you now\n${s.now}
 
 # ${s.who}\n${s.person}

@@ -9,6 +9,7 @@ import Vec3 from 'vec3';
 import * as skills from '../../src/agent/library/skills.js';
 import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
+import { picture } from './picture.js';
 import { blockInfo } from './info.js';
 import { placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
@@ -106,6 +107,7 @@ export function survey(bot, a, compared = false) {
   if (![a.x, a.y, a.z].every(Number.isInteger)) return { questions: ['Where is its front-left corner (x, y, z, whole numbers)?'] };
   const plan = planFor(bot, a);
   if (plan.questions.length) return { questions: plan.questions, format: DESIGN_FORMAT };
+  if (a.look) return picture(a.design, info(bot)); // on paper only: the place need not be in sight
   const spots = [...plan.blocks, ...plan.columns.map((c) => ({ x: c.x, y: c.near_y, z: c.z }))];
   if (spots.some((s) => !bot.blockAt(new Vec3(s.x, s.y, s.z)))) return { questions: [], loaded: false };
   const at = (s) => bot.blockAt(new Vec3(s.x, s.y, s.z));

@@ -123,7 +123,7 @@ test('details drawn by hand: a wall with a gap in it, an open part outside on po
   const p = compile({ ...cabin, details }, at, info); assert.deepEqual(p.questions, []); const fr = frame(at); const w = (x, y, z) => Object.values(fr.world(x, y, z)); const on = (...c) => at3(p, ...w(...c));
   assert.equal(on(3, 1, 1).part, 'the wall between'); assert.equal(on(3, 1, 2), undefined); const [ax, ay, az] = w(3, 1, 2); assert.ok(p.air.some((s) => s.x === ax && s.y === ay && s.z === az)); assert.equal(on(-3, 2, 0).block, 'oak_log'); assert.equal(on(1, 1, 1).props.facing, fr.dir(0, 1));
   const [fx, , fz] = w(-3, 0, 0); assert.ok(p.foundation.some((f) => f.x === fx && f.z === fz && f.top === 64), 'ground under the post');
-  assert.match(compile({ ...cabin, details: [{ block: 'stone', from: [-6, 9, 0] }] }, at, info).questions[0], /touch nothing/); assert.match(compile({ ...cabin, details, contents: [{ block: 'chest', at: [3, 1] }] }, at, info).questions[0], /stone_bricks stands that is drawn there/);
+  assert.match(compile({ ...cabin, details: [{ block: 'stone', from: [-6, 9, 0] }] }, at, info).questions[0], /touch nothing/); assert.match(compile({ ...cabin, details, contents: [{ block: 'chest', at: [3, 1] }] }, at, info).questions[0], /stone_bricks of "the wall between" stands that is drawn there/);
   assert.match(checkDesign({ ...cabin, details: [{ block: 'stone', from: [0, 0, 0], to: [30, 40, 30] }] })[0], /4000 is the most/); assert.match(checkDesign({ ...cabin, floors: 2, inner_access: { type: 'own' } })[0], /not drawn yet/);
   assert.deepEqual(compile({ ...cabin, details: [] }, at, info).blocks, compile(cabin, at, info).blocks);
 });

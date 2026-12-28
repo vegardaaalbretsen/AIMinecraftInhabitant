@@ -227,3 +227,9 @@ The control board has a Thoughts tab for each person: the choice of this moment 
 - Works: buildings of any outline with details by hand (`drawn`, `details`), a wish said before the drawing and kept with the plan, bare hands told in seconds, know-how beside a character's nature (`characters/C.knows.md`). Sloped roofs are closed on every outline tried.
 - Seen in the game: Frida wished for and drew a cottage of cobblestone with birch inside, 7 by 5. Toto wished for a lighthouse and drew it with cut corners; that drawing was lost to a fault of ours (fixed), and Toto's plan is still the plain 9 by 9.
 - To see: a drawn outline and details actually built, an axe or a shovel made because of what hands cost, and whether Frida uses what she knows.
+
+### The drawing table, 28 December, later
+
+- Works: drawing in several looks with a picture, know-how that is taught, the truth about light. Tried with the real model on a wish for a lighthouse: a round tower of four floors with a hall wider than the tower on top, after seven sheets, two of its own faults found by itself.
+- To see in the game: a drawing made in a life, one of them built, somebody taught by Frida, fewer nights out by a torch.
+- Not touched: `shelter` still makes one kind of cell, just big enough to stand in.

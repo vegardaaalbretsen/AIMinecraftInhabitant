@@ -1,5 +1,6 @@
 // The Talker: hears, answers and now and then speaks first. It cannot act. A request it hears is written down and
 // passed on; the answer comes from the Planner or the Director, and the Talker only puts it into words.
+import { craftOf, teachers } from './craft.js';
 import { gather } from './answer.js';
 import { eventLine } from './nightshift.js';
 import { parseAnswer } from './prompts.js';
@@ -165,7 +166,7 @@ export class Talker {
       looked = `${l.block} at ${l.x} ${l.y} ${l.z}. ${w ? `You put it there yourself: ${w.text} [${w.ids.map((i) => `#${i}`).join(' ')}]` : 'You did not put it there, as far as you know.'}`;
       for (const id of w?.ids ?? []) shown.set(id, this.log.get(id));
     }
-    const s = { name: this.character.name, sheet: this.character.sheet, knows: this.character.knows, who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_CALLED - 1 };
+    const s = { name: this.character.name, sheet: this.character.sheet, knows: craftOf(this.log, this.character, (n) => this.called(n)), teachers: teachers(this.kin), who: this.called(who), now: await this.now(), person: this.person(who) + (heard ? this.#spokenOf(heard.text, who) : ''), memories: told, looked, lines, occasion, last: this.isKin(who) && this.#kinLines(who) >= KIN_CALLED - 1 };
     const messages = talkMessages(s); const hidden = `${messages[0].content} ${this.character.sheet.replace(/^\s+\d+\..*$/gm, '')}`;
     const around = [s.now, s.person, looked, lines.join('\n'), occasion].join('\n'); const from = heard?.id ?? cause;
     let a = null; let problem = null;
@@ -205,6 +206,7 @@ export class Talker {
   #note(a, heard) {
     const who = heard.from; const w = this.where();
     if (a.learned?.trim() && this.memory) this.memory.learn({ about: 'person', subject: who, key: `told it (event ${heard.id})`, value: a.learned.trim(), how: 'told', event_id: heard.id });
+    if (a.how_to?.trim()) this.log.append({ source: 'talker', kind: 'taught', details: { from: who, how: a.how_to.trim().slice(0, 600) }, cause_id: heard.id });
     if (a.offer?.what?.trim()) {
       const minutes = a.offer.minutes > 0 ? a.offer.minutes : 60; const due = w?.mc_day == null ? null : w.mc_day * 24000 + (w.mc_time ?? 0) + minutes * 1200;
       // what the game cannot show is remembered as told, not as a promise that could be kept or broken

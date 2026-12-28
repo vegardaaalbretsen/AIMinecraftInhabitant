@@ -83,7 +83,7 @@ export function compile(given, at, info = null) {
   };
   const air = (lx, ly, lz, part) => out.air.push({ ...fr.world(lx, ly, lz), part, _l: `${lx},${ly},${lz}` });
 
-  if (design.kind === 'building') building(design, fr, put, air, out, { states, cut: (lx, ly, lz) => { const k = `${lx},${ly},${lz}`; const i = taken.get(k); if (i !== undefined) { out.blocks[i] = { block: '', cut: true }; taken.delete(k); } }, held: (lx, ly, lz) => { const i = taken.get(`${lx},${ly},${lz}`); return i === undefined ? null : out.blocks[i].block; } });
+  if (design.kind === 'building') building(design, fr, put, air, out, { states, cut: (lx, ly, lz) => { const k = `${lx},${ly},${lz}`; const i = taken.get(k); if (i !== undefined) { out.blocks[i] = { block: '', cut: true }; taken.delete(k); } }, held: (lx, ly, lz) => { const i = taken.get(`${lx},${ly},${lz}`); return i === undefined ? null : out.blocks[i].group === 'details' ? `${out.blocks[i].block} of "${out.blocks[i].part}"` : out.blocks[i].block; } });
   else if (design.kind === 'bridge') bridge(design, fr, put);
   else if (design.kind === 'room_underground') underground(design, fr, put, air, out);
   else lineOrGarden(design, fr, out);
@@ -353,10 +353,11 @@ function furnish(d, fr, put, out, { room, levels, W, D, inner, keep, held = () =
   const why = (x, fy, z) => { const w = fr.world(x, fy + 1, z); return !room.has(k2(x, z)) ? 'is not inside the room' : used.has(at(x, fy, z)) ? `is taken by the ${used.get(at(x, fy, z))}` : d.details?.length && held(x, fy + 1, z) && !ladder.has(`${w.x},${w.y},${w.z}`) ? `is where the ${held(x, fy + 1, z)} stands that is drawn there` : ladder.has(`${w.x},${w.y},${w.z}`) ? 'is where the ladder goes up' : keep.get(at(x, fy, z)) ? `is ${keep.get(at(x, fy, z))}` : null; };
   // a room with corners cut off or parts standing out is not told as a full rectangle: that was answered with a plain one
   const plain = room.size === (W - 2 * inner) * (D - 2 * inner);
-  const roomWords = (x, z) => { if (plain) return `the room is ${spots}`; const near = [...room].map(parse).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)).slice(0, 4); return `the outline can stay as it is, only this has to move; the nearest spots inside its walls are ${near.map((n) => `[${n[0]}, ${n[1]}]`).join(' ')}`; };
+  const roomWords = (x, z, fy) => { const free = [...room].map(parse).filter((c) => !why(c[0], fy, c[1])); if (!free.length) return 'no spot on that floor is free: what is drawn there fills all of it (a box with hollow true, or without its middle, leaves the room open)';
+    if (plain && free.length > room.size / 2) return `the room is ${spots}`; const near = free.sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)).slice(0, 4); return `the outline can stay as it is, only this has to move; the nearest free spots inside its walls are ${near.map((n) => `[${n[0]}, ${n[1]}]`).join(' ')}`; };
   for (const c of d.contents ?? []) {
     const [x, z] = c.at; const fy = levels[(c.floor ?? 1) - 1]; const bad = why(x, fy, z);
-    if (bad) { out.questions.push(`The ${c.block} at [${x}, ${z}] ${bad}; ${roomWords(x, z)}. Where should it stand?`); continue; }
+    if (bad) { out.questions.push(`The ${c.block} at [${x}, ${z}] ${bad}; ${roomWords(x, z, fy)}. Where should it stand?`); continue; }
     if (!/_bed$/.test(c.block)) { used.set(at(x, fy, z), c.block); put(x, fy + 1, z, c.block, `the ${c.block} in the room`, 'contents'); continue; }
     const head = (c.head ? [c.head] : ['back', 'left', 'right', 'front']).find((h) => !why(x + LOCAL[h][0], fy, z + LOCAL[h][1]));
     if (!head) { out.questions.push(`The ${c.block} at [${x}, ${z}] is two blocks long, and there is no room for its head${c.head ? ` towards the ${c.head}` : ''}. Where should it stand, and which way (head)?`); continue; }
