@@ -12,7 +12,7 @@ export class FakeBody {
     this.unknown = []; // names the game does not have
     this.perception = { ...defaultPerception(), ...perception };
     this.skills = skills;
-    this.requests = [];
+    this.requests = []; this.said = [];
     this.link = new BodyLink();
     this.link.attach((m) => setImmediate(() => this.#handle(m)));
   }
@@ -25,6 +25,7 @@ export class FakeBody {
       if (m.name === 'unknown_names') return reply(true, this.unknown.filter((u) => [...m.args.items, ...m.args.blocks].includes(u.name)));
       if (m.name === 'survey') return reply(true, this.survey(m.args));
       if (m.name === 'room') return reply(true, this.room(m.args));
+      if (m.name === 'say') { this.said.push(m.args); return reply(true, m.args.text); }
       if (m.name === 'stop') return reply(true, null);
       if (m.name === 'quit') return reply(true, null);
       if (m.name === 'do_skill') {

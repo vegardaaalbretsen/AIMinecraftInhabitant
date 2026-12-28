@@ -3,17 +3,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { loadConfig, lifeConfig } from '../config/load.js';
+import { why } from '../mind/why.js';
 
-/** @returns {null | {block:any, chain:any[]}} */
-export function why(db, x, y, z) {
-  const placed = db.prepare(`SELECT * FROM events WHERE kind = 'block_placed' AND json_extract(details, '$.x') = ? AND json_extract(details, '$.y') = ? AND json_extract(details, '$.z') = ? ORDER BY id DESC LIMIT 1`).get(x, y, z);
-  if (!placed) return null;
-  const chain = [];
-  let id = placed.cause_id;
-  const get = db.prepare('SELECT * FROM events WHERE id = ?');
-  for (let i = 0; i < 12 && id != null; i++) { const e = get.get(id); if (!e) break; chain.push(e); id = e.cause_id; }
-  return { block: placed, chain };
-}
+export { why };
 
 if (process.argv[1] && path.basename(process.argv[1]) === 'why.js') {
   const [lifeName, ...xyz] = process.argv.slice(2);

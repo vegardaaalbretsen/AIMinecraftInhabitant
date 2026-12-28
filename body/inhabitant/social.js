@@ -93,6 +93,21 @@ export const SOCIAL = {
     },
   },
 
+  follow: {
+    description: 'Walk along with a player it can see, wherever they go, for a number of seconds (at most 300). Also the way to come to somebody: a few seconds are enough for that.',
+    args: { player: 'string', seconds: 'number' },
+    timeout_s: 320, retry_when: ['creatures'],
+    needs: (bot, a) => (seenPlayer(bot, a.player) ? [] : [`${a.player} in sight`]),
+    run: async (bot, a) => {
+      const them = () => bot.players[a.player]?.entity ?? null; const t0 = Date.now();
+      // it takes as long as it takes to reach them; from then on the time counts
+      while (!bot.interrupt_code && them() && dist(bot, them().position) > 4 && Date.now() - t0 < 60_000) await skills.followPlayer(bot, a.player, 3, 2);
+      if (!bot.interrupt_code) await skills.followPlayer(bot, a.player, 3, Math.min(300, Math.max(1, a.seconds)));
+      return { seconds: Math.round((Date.now() - t0) / 1000) };
+    },
+    done: (bot, a) => { const t = bot.players[a.player]?.entity; return !!t && dist(bot, t.position) <= 8; },
+  },
+
   lead: {
     description: 'Lead a player it can see to x y z: walk ahead, stop and look back when they fall behind, give up if they wander off.',
     args: { player: 'string', x: 'number', y: 'number', z: 'number' },

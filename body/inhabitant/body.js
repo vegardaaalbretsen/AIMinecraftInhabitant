@@ -11,6 +11,7 @@ import { installKnown } from './known.js';
 import { installDatapackRecipes } from './recipes.js';
 import { installLeashes } from './animals.js';
 import { installSocial } from './social.js';
+import { installHearing, speech } from './hearing.js';
 import { installContainerWatch } from './containers.js';
 
 /**
@@ -42,7 +43,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   onBot(bot);
   // Mineflayer adds bot.chat and bot.findBlocks when its plugins load on 'inject_allowed', one tick after createBot.
   // This listener is added after the plugin loader's, so it runs after they exist.
-  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot, { file: life ? path.join(ROOT, 'data', life, 'known.json') : null, eyes: true }); installLeashes(bot); installSocial(bot, emit); installContainerWatch(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit, lifeName: life ?? name }; });
+  bot.once('inject_allowed', () => { guardChat(bot, emit); installKnown(bot, { file: life ? path.join(ROOT, 'data', life, 'known.json') : null, eyes: true }); installLeashes(bot); installSocial(bot, emit); installHearing(bot, emit); installContainerWatch(bot, emit); bot.inhabitant = { ...(bot.inhabitant ?? {}), emit, lifeName: life ?? name }; });
   // The names of the kinds of damage come once, while joining.
   bot._client.on('registry_data', (packet) => {
     if (String(packet.id).endsWith('damage_type') && packet.entries) bot.inhabitant = { ...(bot.inhabitant ?? {}), damageTypes: packet.entries.map((e) => String(e.key).replace('minecraft:', '')) };
@@ -140,7 +141,7 @@ export async function startBody({ host, port, name, version, emit, onBot = () =>
   bot.emit('idle');
 
   const runner = createRunner({ bot, actions: shim.actions });
-  return { bot, runner, perceive: () => perceive(bot, isHostile), survey: (a) => survey(bot, a), room: (a) => room(bot, a), unknownNames: (a) => unknownNames(bot.registry, a), skills: describeSkills, quit: () => { running = false; bot.quit(); } };
+  return { bot, runner, perceive: () => perceive(bot, isHostile), survey: (a) => survey(bot, a), room: (a) => room(bot, a), say: (a) => bot.say(a?.text, a?.to ?? null), unknownNames: (a) => unknownNames(bot.registry, a), skills: describeSkills, quit: () => { running = false; bot.quit(); } };
 }
 
 /**
@@ -218,7 +219,8 @@ function guardChat(bot, emit) {
     emit('blocked_command', { text: String(text).slice(0, 200), reason: String(text).startsWith('/') ? 'commands are not allowed' : 'only the mind may speak' });
   };
   bot.whisper = (user, text) => bot.chat(`/tell ${user} ${text}`);
-  bot.say = (text) => { if (String(text).startsWith('/')) return bot.chat(text); chat(text); };
+  // speech() leaves no way to type a command; /tell is how the game itself speaks to one player alone
+  bot.say = (text, to = null) => { const line = speech(text, to); if (line) chat(line); return line; };
 }
 
 const flat = (r) => (typeof r === 'string' ? r : JSON.stringify(r)).slice(0, 500);

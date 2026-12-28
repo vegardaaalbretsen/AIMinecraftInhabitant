@@ -5,13 +5,13 @@
 // Rule 1: the prompts here say nothing about what to like, want or do.
 import { readFileSync } from 'node:fs';
 import { parseAnswer } from './prompts.js';
-import { LIVED, mentions } from './memory.js';
+import { LIVED, TALK, mentions } from './memory.js';
 import { inWords } from './impressions.js';
 
 export const DUSK = 12000;
 const CHAPTER_DAYS = 7;
 const CREATURES = JSON.parse(readFileSync(new URL('./things.json', import.meta.url), 'utf8')).creature;
-const SHOWN = new Set([...LIVED, 'goal_set', 'project_set', 'project_failed', 'taste_changed', 'person_met']);
+const SHOWN = new Set([...LIVED, ...TALK, 'goal_set', 'project_set', 'project_failed', 'taste_changed', 'person_met']);
 
 /** What the program did to an action, not what happened in its life: a lost connection, a restart. */
 const NOT_LIVED = new Set(['body_gone', 'stopped', 'replaced', 'error']);
@@ -35,7 +35,7 @@ const outcome = (d) => (d?.args?.count != null && Object.keys(d.gained ?? {}).le
 export function eventLine(e) {
   const d = { ...outcome(e.details) };
   if (typeof d.message === 'string') d.message = d.message.replace(/\s+/g, ' ').slice(-160);
-  for (const k of ['ms', 'near', 'felt', 'details', 'finish', 'goal_id', 'missing']) delete d[k];
+  for (const k of ['ms', 'near', 'felt', 'details', 'finish', 'goal_id', 'missing', 'event_ids', 'to_whom', 'withheld', 'private', 'about', 'first', 'due']) delete d[k];
   for (const k of ['gained', 'lost']) if (d[k] && !Object.keys(d[k]).length) delete d[k];
   const s = JSON.stringify(d);
   const kind = /^(goal|project)_set$/.test(e.kind) ? `${e.kind} (A PLAN, NOT DONE)` : e.kind;

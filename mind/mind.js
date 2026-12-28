@@ -6,7 +6,7 @@
 import { writeFileSync, renameSync } from 'node:fs';
 import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
-import { ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
+import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -18,8 +18,12 @@ import { Memory } from './memory.js';
 import { Sightings } from './sightings.js';
 import { birthSeed, inWords, metIn } from './impressions.js';
 import { catchUp, metBefore } from './remember.js';
-import { NightShift } from './nightshift.js';
-import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, MAX_THEN, choiceMessages, planMessages, plannerMessages, parseAnswer } from './prompts.js';
+import { NightShift, eventLine } from './nightshift.js';
+import { Talker } from './talker.js';
+import { DECIDE_SCHEMA, decideMessages, command } from './talk.js';
+import { promises, outcome, openRequests, describePromise, promiseProblem } from './promises.js';
+import { workNear } from './why.js';
+import { CHOICE_SCHEMA, PLAN_SCHEMA, PLANNER_SCHEMA, MAX_THEN, choiceMessages, planMessages, plannerMessages, parseAnswer, hour } from './prompts.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EAT_BELOW = 14;
@@ -31,7 +35,10 @@ const RECENT_MS = 60_000; // what the body felt this lately is told to the Plann
 const HOME_LOOK_MS = 30_000; const HOME_IN_SIGHT = 16; // how often it takes in what stands round its bed, and from how near
 const CHANGES_NOTHING = new Set(['look_around', 'wait', 'go_to', 'dig', 'flee', 'defend', 'look_in', 'eat', 'search']);
 /** Kept for a person or a replay; a decision is not made from it. */
-const NOT_TOLD = new Set(['creature_seen', 'home_seen', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const NOT_TOLD = new Set(['said', 'unsaid', 'person_near', 'person_left', 'creature_seen', 'home_seen', 'heartbeat', 'block_placed', 'choice_input', 'first_impressions', 'diary_written', 'diary_line_rejected', 'chapter_written', 'self_written', 'taste_change_rejected']);
+const HOLD_MS = 120_000;      // told to stop, it stands still this long, unless it is told to go on
+const AWAY_MS = 600_000;      // somebody who was gone this long comes back, rather than round a corner
+const DAY = 24000;
 const STRONG = 0.5; // a first impression this strong is a discovery
 const DISCOVERY_GAP_MS = 300_000;
 const RESTING = new Set(['shelter', 'wait']);
@@ -44,7 +51,7 @@ const ANSWERS_DANGER = new Set(['defend', 'flee']);
  *          timing?:{plannerGapMs?:number, directorGapMs?:number, safeTickMs?:number, retryMs?:number}}} o
  */
 export class Mind {
-  constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {} }) {
+  constructor({ log, queue, body, character, skills = [], stateFile = null, timing = {}, botName = null, kin = [] }) {
     Object.assign(this, { log, queue, body, character, skills, stateFile });
     this.timing = { plannerGapMs: 200, directorGapMs: 60_000, safeTickMs: 10_000, retryMs: 5000, alertGapMs: 8000, stallMs: 300_000, ...timing };
     this.norepeat = new NoRepeat(skills);
@@ -53,6 +60,11 @@ export class Mind {
     // A character without a birth seed is a test's; it has no first impressions to feel.
     this.memory = /Birth seed/.test(character?.sheet ?? '') ? new Memory({ log, seed: birthSeed(character.sheet), temper: character.temper }) : null;
     this.night = this.memory && new NightShift({ memory: this.memory, queue, character });
+    this.talker = new Talker({ log, memory: this.memory, queue, character, botName, kin, say: (text, to) => this.body.say(text, to),
+      now: () => this.#telling(), where: () => this.state.perception?.where ?? null, onRequest: (r) => this.#asked(r) });
+    this.names = [character?.name, botName].filter(Boolean); this.kin = kin;
+    this.near = new Map(); // who is near now -> since when this visit lasts
+    this.held = null; // {by, until}: told to stop
     this.peopleMet = new Map(); // name -> the Minecraft day it was last noted
     /** What the body felt lately: {at, kind, text}. */
     this.felt = [];
@@ -157,7 +169,11 @@ export class Mind {
       this.reflex = null;
       this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
       this.wakeup?.();
+    } else if (kind === 'heard') { this.#heard(details);
+    } else if (kind === 'person_near') { this.#came(details.name);
+    } else if (kind === 'person_left') { this.near.delete(details.name);
     } else if (kind === 'danger' || kind === 'damaged' || kind === 'received') {
+      if (kind === 'danger') this.#remark(`A ${details.creature} has just come into sight, ${details.distance} blocks from you.`, this.#lastId('danger'));
       this.wakeup?.(); // the Planner may want to react sooner than its next turn
     }
   }
@@ -165,6 +181,7 @@ export class Mind {
   onHeartbeat(h) {
     const day = h?.where?.mc_day;
     if (day == null) return;
+    if (this.lastDay != null && day > this.lastDay) this.#write(day);
     if (this.lastDay != null && day > this.lastDay) this.#wake(`a new Minecraft day began (day ${day})`, null, false);
     this.lastDay = day;
     const t = h.where.mc_time; // What it works on may need daylight, and only the Director can turn to something else: asked once a night, shortly
@@ -184,6 +201,7 @@ export class Mind {
       try {
         if (!this.body.attached) { this.#mode('waiting_for_body'); await this.#waitFor('attached', 30_000); continue; }
         if (!this.skills?.length) { this.skills = await this.body.skills(); this.norepeat.setSkills(this.skills); continue; }
+        if (this.held) { if (Date.now() < this.held.until) { this.#mode('told_to_stop'); await this.#pause(Math.min(5000, this.held.until - Date.now())); continue; } this.held = null; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
         this.#startDirector();
@@ -245,7 +263,7 @@ export class Mind {
       name: this.character.name, sheet: this.character.sheet, trigger: trigger.why, ...await this.#inside(p, trigger.why),
       goal: this.state.goal, goals: describeGoals(this.state.goals.slice(-12), this.state.goal, (id) => this.#planOf(id)),
       ...this.#planInWords(p), needs: this.state.needs, mood: this.state.mood, perception: p, home: this.state.home,
-      deaths: this.deaths.describe(p.where), ...this.#standing(p, true),
+      deaths: this.deaths.describe(p.where), ...this.#standing(p, true), promised: this.#promised(p.where, false), asked: this.#requestsInWords(),
       recent: this.log.recent(120).filter((e) => !NOT_TOLD.has(e.kind)).slice(-30).map(({ mc_day, mc_time, kind, details }) => ({ mc_day, mc_time, kind, details })),
     };
     this.#record('choice_input', input, wokeId);
@@ -260,6 +278,7 @@ export class Mind {
     }
     const base = this.#target(choice);
     const { goal, parent } = this.#settleGoals(choice, wokeId);
+    for (const r of choice.requests ?? []) this.#answered(r.request_id, r, wokeId, goal.id);
     this.#save();
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, goal, ...words });
@@ -351,7 +370,7 @@ export class Mind {
         max_tokens: this.#maxTokens('director', 16000), temperature: 0.9, ...this.#effort('director'),
       }, { event_id: wokeId });
       let problem;
-      try { const a = parseAnswer(res.text); problem = this.#checkChoice(a); if (!problem) return a; } catch (e) { problem = `it was not usable (${e.message})`; }
+      try { const a = parseAnswer(res.text); problem = this.#checkChoice(a) ?? (i === 0 ? this.#unanswered(a) : null); if (!problem) return a; } catch (e) { problem = `it was not usable (${e.message})`; }
       this.#record('model_answer_invalid', { role: 'director', problem }, wokeId);
       messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` });
     }
@@ -368,6 +387,7 @@ export class Mind {
     const close = (goal, now, why) => {
       this.#record(now === 'finished' ? 'goal_finished' : 'goal_dropped', { goal_id: goal.id, goal: goal.goal, why: String(why ?? '').trim() }, wokeId);
       this.state.goals = this.state.goals.filter((g) => g.id !== goal.id);
+      if (now === 'finished') this.#remark(`You have just reached what you were after: ${goal.goal}`, wokeId);
     };
     const open = (g, more = {}) => {
       const d = { goal: g.goal.trim(), reason: g.reason.trim(), gives_up: String(g.gives_up ?? '').trim(), lasts: g.lasts ?? 'days', ...more };
@@ -592,6 +612,7 @@ export class Mind {
 
     this.#nightWorkDone(p);
     const c = this.#following(p, project) ?? await this.#choose(p, project);
+    if (c && this.held) { this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `${this.held.by} told it to stop` }, c.id); return; }
     if (c && this.reflex) {
       // the body began to save itself while this was being chosen: the choice is about a moment that has passed
       this.#record('action_blocked', { skill: c.skill, args: c.args, failed_because: `the ${this.reflex.name} reflex has the body` }, c.id);
@@ -622,7 +643,7 @@ export class Mind {
   #following(p, project) {
     const t = this.then;
     if (!t?.list.length || t.project !== project.id || t.day !== p.is_day || !this.state.last_result?.ok || this.wakeDirector?.urgent
-      || (p.is_day === false && this.state.last_result.skill === 'wait')) // a wait is over before the night is: it looks first (Halvor opened up half a minute too early)
+      || this.promisedNow || (p.is_day === false && this.state.last_result.skill === 'wait')) // a wait is over before the night is: it looks first (Halvor opened up half a minute too early)
       { this.then = null; return null; }
     const a = t.list.shift();
     const block = this.norepeat.blocked(a.skill, a.args, p);
@@ -654,7 +675,7 @@ export class Mind {
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), promised: this.#promised(p.where), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
@@ -798,6 +819,7 @@ export class Mind {
       this.state.home = result.details.bed;
       this.#record('home_set', { ...result.details.bed, why: 'it slept in this bed' }, resultId);
     }
+    if (result.ok && skill === 'lead') this.#arrived(args, resultId);
     let after = before;
     try { after = await this.#perceive(); this.seen = { at: Date.now(), p: after }; } catch { /* the body may be gone */ }
     this.norepeat.record(skill, args, result, before, after);
@@ -805,6 +827,134 @@ export class Mind {
     this.#save();
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
+  }
+
+  // ---------------------------------------------------------------- others (phase 04)
+
+  /** Somebody spoke. The stop word is obeyed at once, by code; everything else is talk, for the Talker. */
+  #heard(h) {
+    const id = this.#lastId('heard'); const mine = this.names; const kin = this.kin;
+    const told = kin.some((k) => k.name === h.from) ? null : command(h.text, mine, kin.flatMap((k) => [k.name, k.called]));
+    if (told === 'stop') {
+      this.held = { by: h.from, until: Date.now() + HOLD_MS }; this.next = null; this.then = null;
+      this.#record('told_to_stop', { by: h.from, for_s: HOLD_MS / 1000 }, id);
+      this.felt.push({ at: Date.now(), text: `${h.from} told it to stop, and it stood still` });
+      Promise.resolve(this.body.stop()).catch(() => {}); // nothing was running, or the body is gone
+      this.wakeup?.();
+    } else if (told === 'go_on' && this.held) { this.held = null; this.#record('told_to_go_on', { by: h.from }, id); this.wakeup?.(); }
+    if (this.running && this.queue.state !== 'unavailable') this.talker.hear(h, id, { obeyed: !!told });
+  }
+
+  /** Somebody came. After a time away, or the first time, it may say something, and tell what they missed. */
+  #came(name) {
+    const id = this.#lastId('person_near');
+    const before = this.log.db.prepare("SELECT id, real_time, mc_day FROM events WHERE id < ? AND kind IN ('person_near','person_left','person_met','heard') AND (json_extract(details, '$.name') = ? OR json_extract(details, '$.from') = ?) ORDER BY id DESC LIMIT 1").get(id ?? 0, name, name);
+    const away = before ? Date.now() - Date.parse(before.real_time) : null;
+    if (away != null && away < AWAY_MS) { this.near.set(name, this.near.get(name) ?? Date.parse(before.real_time) - AWAY_MS); return; }
+    this.near.set(name, Date.now());
+    const m = before ? missed(this.log, before.id) : null; const called = this.talker.called(name); const days = before ? (this.state.perception?.where?.mc_day ?? before.mc_day) - before.mc_day : 0;
+    this.#first(name, before ? `${called} has come by. You last saw them ${days > 0 ? `${days} day(s) ago` : 'earlier today'}.${m ? ' What happened to you since is told under what you remember; you may tell the part of it you would tell, as past, with its events.' : ''}` : `${called} has come by. You have never met before.`, id, m);
+  }
+
+  /** A new day, and it has not spoken with another who lives here since the day before: it may write them a line. */
+  #write(day) {
+    if (!this.running || !this.body.attached || this.queue.state === 'unavailable') return;
+    for (const k of this.kin) { const last = this.talker.spoke(k.name); if (last != null && last >= day - 1) continue;
+      this.talker.write(k.name, `A new day begins. ${k.called} lives in this world too, somewhere out of sight, and ${last == null ? 'you two have never spoken' : `you last spoke on day ${last}`}. You may write them a line that only they read, about whatever is on your mind, or leave reply empty. request is null.`); }
+  }
+
+  /** Something worth a word while somebody is near. The Talker says it only now and then. */
+  #remark(what, cause) { for (const name of this.near.keys()) if (!this.kin.some((k) => k.name === name)) this.#first(name, what, cause); }
+  #first(name, occasion, cause, memories = null) { if (this.running && this.body.attached && this.queue.state !== 'unavailable') this.talker.first(name, occasion, cause, { visit: this.near.get(name) ?? 0, memories }); }
+
+  /** It has led somebody to a place: what it knows of that place is there to be told. */
+  #arrived(a, cause) {
+    const at = { x: a.x, y: a.y, z: a.z }; const work = this.log ? workNear(this.log.db, at) : [];
+    const ids = [...new Set(work.flatMap((w) => w.ids))];
+    this.talker.arrived(a.player, `You have just led ${this.talker.called(a.player)} to this place${work.length ? '. What you did here is told under what you remember' : ''}. Say what it is to you, in a line or two.`, cause, { text: work.map((w) => `- ${w.text} [${w.ids.map((i) => `#${i}`).join(' ')}]`).join('\n'), ids });
+  }
+
+  /** A request the Talker heard. A small one is weighed at once, a large one wakes the Director. */
+  #asked(r) {
+    if (r.size === 'large') { this.#wake(`${r.from} asks something of it: ${r.what}`, r.id, true); return; }
+    this.#weigh(r).catch((e) => { if (!(e instanceof ModelsUnavailableError)) this.#record('mind_error', { where: 'request', message: String(e?.stack ?? e).slice(0, 1500) }, r.id); });
+  }
+
+  async #weigh(r) {
+    const messages = decideMessages({ name: this.character.name, sheet: this.character.sheet, who: r.from, what: r.what, now: await this.#telling(), person: this.talker.person(r.from), willing: this.state.willing, lines: this.talker.lines(r.from),
+      can: this.skills.filter((s) => ['give', 'lead', 'follow', 'wait'].includes(s.name)).map((s) => `${s.name} (${s.description})`).join('; ') });
+    for (let i = 0; i < 3; i++) {
+      const res = await this.queue.call('planner', { messages: [...messages], temperature: 0.7, max_tokens: this.#maxTokens('planner', 4000), response_format: { type: 'json_schema', json_schema: { name: 'favour', strict: true, schema: DECIDE_SCHEMA } } }, { event_id: r.id });
+      let problem = null; let a = null;
+      try { a = parseAnswer(res.text); problem = !a.why?.trim() ? 'why must not be empty' : a.answer === 'yes' ? promiseProblem(a.promise) : null; } catch (e) { problem = `it was not usable (${e.message})`; }
+      if (!problem) { this.#answered(r.id, a, r.id); return; }
+      this.#record('model_answer_invalid', { role: 'planner', problem }, r.id);
+      messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: `Your last answer was not usable: ${problem}. Answer again.` });
+    }
+  }
+
+  /** Writes down an answer to a request, and the promise in a yes, and has it told. */
+  #answered(requestId, a, cause, goalId = null) {
+    const r = openRequests(this.log).find((x) => x.id === requestId); if (!r || !a.why?.trim()) return;
+    const p = a.answer === 'yes' ? a.promise : null; const bad = p && promiseProblem(p);
+    const id = this.#record('request_answered', { request_id: r.id, from: r.from, what: r.what, answer: a.answer, why: a.why.trim(), terms: a.terms ?? null }, cause);
+    if (p && !bad) {
+      const w = this.state.perception?.where; const { what, shows, minutes, ...at } = p;
+      this.#record('promise_made', { by: 'self', to: r.from, what, shows: { kind: shows, ...at }, due: w?.mc_day == null ? null : w.mc_day * DAY + (w.mc_time ?? 0) + Math.round(minutes * 1200), request_id: r.id, ...(shows === 'goal_done' ? { goal_id: goalId } : {}) }, id);
+      this.promisedNow = true; this.then = null;
+      if (this.state.action && !this.reflex) { this.alert = { kind: 'promise', at: Date.now() }; this.alerted?.(); }
+      this.wakeup?.();
+    }
+    this.talker.tell({ ...r, private: r.private || !this.near.has(r.from) }, a, id);
+  }
+
+  /** What the Director left unanswered, said once. */
+  #unanswered(a) { const left = openRequests(this.log, 'large').filter((r) => !(a.requests ?? []).some((x) => x.request_id === r.id)); return left.length ? `requests must hold an answer to request ${left.map((r) => r.id).join(' and ')}` : null; }
+  #requestsInWords() { return openRequests(this.log, 'large').map((r) => `- request ${r.id}, from ${r.from} on day ${r.day}: ${r.what}. ${this.talker.person(r.from).split('\n')[0].replace(/^You call them [^.]*\. /, '')}`).join('\n') || null; }
+
+  /** Its promises that are open; for the Planner only those it can do something about now. */
+  #promised(where, now = true) {
+    const open = promises(this.log).filter((p) => p.state === 'open' && (!now || (p.by === 'self' && p.shows?.kind !== 'goal_done')));
+    return open.map((p) => `- ${describePromise(p, where)}`).join('\n') || null;
+  }
+
+  /** Looks whether promises were kept or broken. Only the game and the clock say so. */
+  #keepWord(where) {
+    let left = false;
+    for (const p of promises(this.log)) {
+      if (p.state !== 'open') continue;
+      const o = outcome(this.log, p, where, (name) => this.near.has(name));
+      if (!o) { left ||= p.by === 'self' && p.shows?.kind !== 'goal_done'; continue; }
+      const id = this.#record(`promise_${o.state}`, { promise_id: p.id, by: p.by, to: p.to, what: p.what, why: o.why }, o.event_id ?? p.id);
+      const who = p.by === 'self' ? p.to : p.by;
+      if (o.state === 'broken' && this.near.has(who)) this.#first(who, p.by === 'self' ? `You promised ${this.talker.called(who)}: ${p.what}. You did not do it: ${o.why}.` : `${this.talker.called(who)} promised you: ${p.what}. It has not happened, and the time is up.`, id);
+    }
+    this.promisedNow = left;
+  }
+
+  /** How things are with it, for the Talker: only what is so, from its state and its log. */
+  async #telling() {
+    let p = null; try { p = await this.body.perceive(); } catch { /* as it was last seen */ }
+    p ??= this.state.perception ?? {}; const w = p.where ?? {}; const s = this.state; const { own_places: places, home_state: home } = w.x == null ? {} : this.#standing(p);
+    const act = s.action; const why = act && this.log.get(act.id)?.details?.why; const parts = s.plan?.parts ?? [];
+    const has = Object.entries(p.inventory ?? {}).map(([k, v]) => `${v} ${k.replace(/_/g, ' ')}`).join(', ');
+    const near = (p.entities ?? []).filter((e) => !String(e.name).startsWith('item')).slice(0, 10).map((e) => `${this.talker.called(e.name)}, ${e.distance} blocks away`).join('; ');
+    return [
+      this.held ? `${this.talker.called(this.held.by)} told you to stop, and you stopped. You stand still for now.` : act ? `You are doing this: ${act.skill.replace(/_/g, ' ')} ${JSON.stringify(act.args)}${why ? `, because: ${why}` : ''}` : 'You are not doing anything just this moment.',
+      s.project?.state === 'open' ? `It is part of this work: ${s.project.project}` : null,
+      s.goal ? `What you are after: ${s.goal.goal} Why: ${s.goal.reason}` : 'You do not know yet what you are after.',
+      parts.length ? `What is done for it: ${parts.filter((x) => x.done).map((x) => x.what).join(' / ') || 'nothing yet'}. Still to do: ${parts.filter((x) => !x.done).slice(0, 4).map((x) => x.what).join(' / ') || 'nothing'}.` : null,
+      s.goals.length > 1 ? `You also want, later: ${s.goals.filter((g) => g.id !== s.goal?.id).slice(-4).map((g) => g.goal).join(' / ')}` : null,
+      w.x == null ? null : `You are at ${Math.round(w.x)} ${Math.round(w.y)} ${Math.round(w.z)}, in the ${String(p.biome ?? w.dimension).replace(/_/g, ' ')}. It is day ${w.mc_day}, ${hour(w.mc_time, p.is_day)}${p.raining ? ', raining' : ''}. ${p.roof ? 'There is something over your head.' : 'The sky is open above you.'}`,
+      `Health ${Math.round(p.health ?? 0)} of 20, food ${p.food} of 20. You wear ${p.armor?.length ? p.armor.join(', ').replace(/_/g, ' ') : 'no armour'}. You carry ${has || 'nothing'}.`,
+      near ? `Near you: ${near}.` : null,
+      s.home ? `Your bed is at ${s.home.x} ${s.home.y} ${s.home.z}. ${home ?? ''}` : 'You have no bed.',
+      places ? `Where you have put things that stay:\n${places}` : null,
+      this.possessions.chests.size ? `In your chests, as you last saw them:\n${describeStores([...this.possessions.chests.values()], w)}` : null,
+      `In exact numbers, from your first day to now, you have: ${tallies(this.log)}.`,
+      s.mood ? `Your mood is ${s.mood.word}${s.mood.why.length ? `, because ${s.mood.why.join('; ')}` : ''}.` : null,
+      s.results.length ? `The last things you did: ${s.results.slice(-4).map((r) => `${r.skill.replace(/_/g, ' ')}${r.ok ? '' : ` (did not work: ${r.missing?.join(', ') ?? r.reason})`}`).join(', ')}.` : null,
+    ].filter(Boolean).join('\n');
   }
 
   // ---------------------------------------------------------------- safe mode
@@ -842,7 +992,7 @@ export class Mind {
     const p = await this.body.perceive();
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
-    this.#remember(p); await this.#seeHome(p);
+    this.#remember(p); await this.#seeHome(p); this.#keepWord(p.where);
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState() });
     this.#bored();
@@ -911,6 +1061,16 @@ export class Mind {
       this.wakeup = done;
     });
   }
+}
+
+/** Up to three things that happened to it since an event, the weightiest first, with the events that show them. */
+export function missed(log, since) {
+  const weight = { goal_finished: 5, death: 4, promise_broken: 3, received: 3, project_finished: 2, goal_set: 2, loss_noticed: 2 };
+  const rows = log.db.prepare(`SELECT id FROM events WHERE id > ? AND kind IN (${Object.keys(weight).map(() => '?').join(',')}) ORDER BY id DESC LIMIT 200`).all(since, ...Object.keys(weight)).map((r) => log.get(r.id))
+    .filter((e) => (e.kind !== 'death' || e.details.message) && !(e.kind === 'goal_set' && e.details.not_yet));
+  const out = []; const kinds = new Set();
+  for (const e of rows.sort((a, b) => weight[b.kind] - weight[a.kind] || b.id - a.id)) { if (kinds.has(e.kind)) continue; kinds.add(e.kind); out.push(e); if (out.length === 3) break; }
+  return out.length ? { text: `Since you last saw them:\n${out.map(eventLine).join('\n')}`, ids: out.map((e) => e.id) } : null;
 }
 
 /**

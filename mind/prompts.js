@@ -6,6 +6,7 @@
 import { FINISH_KINDS } from './finish.js';
 import { MAX_PARTS } from './plan.js';
 import { LASTS } from './goals.js';
+import { SHOWS } from './promises.js';
 
 const finishVocabulary = () => Object.entries(FINISH_KINDS)
   .map(([k, v]) => `- ${k} {${Object.keys(v.args).join(', ')}}: ${v.says}`).join('\n');
@@ -33,6 +34,8 @@ export const CHOICE_SCHEMA = closed({
   other_goals: { type: 'array', items: closed({ goal_id: { type: 'number' }, now: { type: 'string', enum: ['finished', 'dropped'] }, why: text }) },
   wants: { type: 'array', items: closed({ goal: text, reason: text, gives_up: text, lasts }) },
   willing: { type: 'number' }, willing_why: text,
+  requests: { type: 'array', items: closed({ request_id: { type: 'number' }, answer: { type: 'string', enum: ['yes', 'bargain', 'no'] }, why: text, terms: orNull('string'),
+    promise: { ...closed({ what: text, shows: { type: 'string', enum: Object.keys(SHOWS) }, item: orNull('string'), count: orNull('number'), x: orNull('number'), y: orNull('number'), z: orNull('number'), minutes: orNull('number') }), type: ['object', 'null'] } }) },
 });
 /** How to get there. */
 export const PLAN_SCHEMA = closed({
@@ -90,6 +93,7 @@ Answer in this order:
 - What has to be done first because something happened, and is only for the sake of an open goal, is not a goal of its own: ${s.name} goes on with that goal, and the plan, which is made next, begins with it.
 - other_goals closes open goals that are not being worked on: those ${s.name} no longer wants, and those that say the same as another. wants adds goals ${s.name} has now but does not begin yet. Both may be [].
 - willing, from 0 to 1: how willing ${s.name} is right now to do a small favour for somebody who asks, and in willing_why, why.
+- requests: an answer to every request listed below, or [] when there is none. ${s.name} owes nobody anything: yes, no and a bargain are equally good answers. why is the real reason, only from what is told here. terms: for a bargain, what ${s.name} wants first or instead; otherwise null. promise: for yes, exactly what ${s.name} will do; shows, what proves in the game that it was done: ${Object.entries(SHOWS).map(([k, v]) => `${k} (${v})`).join(', ')}; and minutes, within how many minutes (a whole day is 20). A yes to something large only holds if it is among the goals: make it the goal of this answer, or say no or bargain. A request never has to become the goal.
 
 Answer with JSON only.`;
   const user = `# Who ${s.name} is
@@ -119,7 +123,7 @@ ${formatEvents(s.recent)}
 # Open goals
 ${s.goals}
 
-# Why you are asked now
+${s.promised ? `# What was promised\n${s.promised}\n\n` : ''}${s.asked ? `# What others ask of ${s.name}\n${s.asked}\n\n` : ''}# Why you are asked now
 ${s.trigger}`;
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
@@ -191,7 +195,7 @@ In then, put up to ${MAX_THEN} actions that should follow at once when this one 
 
 ${worldFacts(s.name)}
 
-First write in options three different things ${s.name} could do right now with what it carries and where it stands, each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
+${s.promised ? `${s.name} has given its word on something, told below. It said yes to that itself, so it comes before the project for as long as it is open: do it now, unless there is danger.\n\n` : ''}First write in options three different things ${s.name} could do right now with what it carries and where it stands, each in one short line: what it is, what would be gained in the next minutes, and what could go wrong at this very spot. At least one of them is work that can go on in the light or dark there is now, for a part of the plan that is still to do or the work it chose for when the project has to wait. Sitting still may be one of them; what it gains is counted like the others, and time that passes with nothing done is a cost. Then choose the one that is worth most to ${s.name}. When the project cannot move on just now, for want of light or for any other reason, there is other work: what ${s.name} chose for such times is told below, if it chose something, and a later part of the plan counts too.
 
 The body checks each action's needs before it starts and refuses actions that cannot run. Actions listed as blocked just failed here and will fail again until something changes; do not pick them.
 
@@ -213,7 +217,7 @@ ${s.stores}
 ${s.memories?.length ? `# What ${s.name} remembers that has to do with this\n${s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n')}\n\n` : ''}# Its mood
 ${formatMood(s.mood)}
 ${s.tastes?.length ? `\n# How ${s.name} feels about what is here\n${s.tastes.map((t) => `- ${t.text}`).join('\n')}\n` : ''}
-${s.meanwhile ? `# The work it chose for when the project has to wait\n${s.meanwhile}\n\n` : ''}# Project: the part being worked on
+${s.meanwhile ? `# The work it chose for when the project has to wait\n${s.meanwhile}\n\n` : ''}${s.promised ? `# What ${s.name} has promised and not yet done\n${s.promised}\n\n` : ''}# Project: the part being worked on
 ${s.project.project}
 Finished when: ${JSON.stringify(s.project.finish)}
 Current step: ${s.step ?? 'none yet'}
