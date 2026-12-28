@@ -24,7 +24,7 @@ export const KINDS = new Set([
   'mind_restored', 'mind_error', 'model_answer_invalid',
   'director_woke', 'strategy_set', 'dream_set', 'dream_kept', 'dream_reached', 'night_spent', 'own_work_lost', 'goal_set', 'goal_kept', 'project_set', 'project_finished', 'project_failed', 'project_stalled',
   'action_kept', 'death_place_visited', 'death_place_empty',
-  'plan_set', 'plan_kept', 'plan_part_done',
+  'plan_set', 'plan_kept', 'plan_part_done', 'design_drawn', // mind/drawing.js
   'others_place_seen', // mind/places.js
   'creature_seen', // an animal, where it was: mind/sightings.js
   'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set', 'home_seen',
@@ -35,6 +35,7 @@ export const KINDS = new Set([
   'choice_input', 'goal_resumed', 'goal_finished', 'goal_dropped', 'willingness_set',
   // talking (phase 04)
   'heard', 'said', 'unsaid', 'person_near', 'person_left', 'request_heard', 'request_answered',
+  'taught', // how something is done, explained by somebody: mind/craft.js
   'promise_made', 'promise_kept', 'promise_broken', 'promise_lapsed', 'told_to_stop', 'told_to_go_on', 'asked_for_help',
   // models
   'models_unavailable', 'models_available',

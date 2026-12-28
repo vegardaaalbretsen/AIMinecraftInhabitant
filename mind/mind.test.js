@@ -24,14 +24,17 @@ function fakeQueue({ director, planner }) {
   const q = {
     state: 'available', calls: [],
     async call(role, req, o) {
+      // the drawing table puts down what the plan's answer in the test holds, and is content when it has seen it
+      if (req.response_format?.json_schema?.name === 'drawing') { q.drawings = (q.drawings ?? 0) + 1; return { text: JSON.stringify({ ideas: [], seen: '', anew: true, change: JSON.parse(q.sketch), more: [], done: true }) }; }
       q.calls.push({ role, req, o });
       if (q.state === 'unavailable') throw new ModelsUnavailableError();
+      const wished = (a) => { if (!a?.design?.design_json) return a; const { design_json, ...d } = a.design; q.sketch = design_json; return { ...a, design: { wish: design_json, from_old: false, ...d } }; };
       // a test's director() gives both halves of a decision at once: what it wants, and the plan for it
       const half = req.response_format?.json_schema?.name;
-      if (half === 'plan' && q.whole) { const a = q.whole; q.whole = null; return { text: JSON.stringify(a) }; }
+      if (half === 'plan' && q.whole) { const a = q.whole; q.whole = null; return { text: JSON.stringify(wished(a)) }; }
       const a = decides({ role }) ? director(q) : planner(q);
       if (half === 'choice') q.whole = a;
-      return { text: JSON.stringify(a) };
+      return { text: JSON.stringify(half === 'plan' ? wished(a) : a) };
     },
     stats: () => ({ state: q.state }),
   };
@@ -414,18 +417,18 @@ test('a part that was lost can be done again, and a plan whose parts are all don
 });
 
 test('a design is completed, measured and settled before the plan counts; the Planner only says build; done means every block', async () => {
-  const log = new EventLog(':memory:', { lifeId: 't' }); let right = 0; let sent = null; let n = 0;
+  const log = new EventLog(':memory:', { lifeId: 't' }); let right = 0; let sent = null;
   const survey = ({ design }) => (design.size ? { questions: [], loaded: true, total: 40, right, parts: {}, needs: right < 40 ? { aa: 40 - right } : {}, clear: 7, wet: 0, no_ground: 0, ground: [64, 64], floor_y: 64, built: right === 40 } : { questions: ['How large (size)?'], format: 'FORMAT' });
   const body = new FakeBody({ survey, skills: { build: (a) => { sent = a; right += 20; return { ok: right === 40, reason: 'not_finished', details: { placed: 20 } }; } } });
   const design = (d) => ({ design_json: JSON.stringify(d), x: 1, y: 64, z: 2, facing: 'south' });
   const plan = planOf(['put it up', fin('built')]);
-  const queue = fakeQueue({ director: () => goalAnswer({ design: design(++n === 1 ? { kind: 'k' } : { kind: 'k', size: 1 }), plan }), planner: () => act('build', {}) });
+  const queue = fakeQueue({ director: () => goalAnswer({ design: design({ kind: 'k', size: 1 }), plan }), planner: () => act('build', {}) });
   const mind = start({ log, queue, body });
   await until(() => log.recent(9, 'project_finished').length === 1);
   await mind.stop();
   const d = queue.calls.filter((c) => decides(c));
-  assert.match(d[2].req.messages.at(-1).content, /How large \(size\)[^]*FORMAT/);
-  assert.match(d[3].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
+  assert.equal(queue.drawings, 2, 'drawn, looked at, and kept when it was measured');
+  assert.match(d[2].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
   assert.equal(log.recent(9, 'plan_set').at(-1).details.design.design.size, 1);
   assert.deepEqual({ ...sent, _build_id: 0 }, { design: { kind: 'k', size: 1 }, x: 1, y: 64, z: 2, facing: 'south', _build_id: 0 });
   assert.equal(log.recent(9, 'project_finished').at(-1).details.evidence, 'all 40 blocks of the design stand');
@@ -484,7 +487,7 @@ test('a building drawn without a wish is kept only after it was asked once how i
   const survey = () => ({ questions: [], loaded: true, total: 40, right: 2, parts: {}, needs: { aa: 10 }, clear: 0, built: false }); const body = new FakeBody({ survey, skills: { eat: () => ({ ok: true }) } });
   const queue = fakeQueue({ director: () => (++n <= 2 ? goalAnswer({ design, plan }) : keepAnswer()), planner: () => act('eat') });
   const mind = start({ log, queue, body }); await until(() => log.recent(9, 'plan_set').length === 1);
-  await until(() => mind.survey?.loaded); body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_kept').length === 1);
+  await until(() => mind.survey?.loaded); mind.state.plan.wish = null; body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_kept').length === 1);
   body.event('death', { message: 'gone' }); await until(() => log.recent(9, 'plan_kept').length === 2); await mind.stop();
   assert.equal(log.recent(20, 'model_answer_invalid').filter((e) => /ever having said how it should be/.test(e.details.problem)).length, 1);
 });

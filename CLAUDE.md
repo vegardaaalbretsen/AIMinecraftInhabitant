@@ -101,6 +101,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/hunt-test.js [x] [z] [what:direction,…]` | Tests hunting, closing in and searching in `dev` (about 3 min) |
 | `node tools/shelter-test.js <biome> [x] [z] [spots]` | Tests closing in on several spots of a landscape in `dev` (about 2 min) |
 | `node tools/dream-trial.js <life> [times] [--data dir]` | What a character would dream of now; writes nothing into its life (makes model calls) |
+| `node tools/drawing-trial.js <life> [--data dir] ["a wish"]` | What a character draws at the drawing table, sheet by sheet; writes nothing into its life (makes model calls) |
 | `node tools/choose-test.js [times]` | Ten invented situations for both characters (makes model calls) |
 | `node tools/replay.js <life or copy> <character> <other> [decisions] [times] [parallel]` | The replay test, rules in `docs/REPLAY.md` (makes model calls) |
 | `npm run test:skills` | Tests the skills 10 times each, plus once stopped halfway, in the `skills` world (about 20 min; start `npm run server -- skills` first) |

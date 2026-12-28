@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, loadConfig, lifeConfig, loadEnv } from '../config/load.js';
 import { openLifeLog } from './log.js';
 import { BodyLink } from './body_link.js';
+import { goodAt } from './craft.js';
 import { Mind } from './mind.js';
 import { ModelQueue } from './queue.js';
 import { IdunTransport } from './idun.js';
@@ -53,7 +54,7 @@ export function loadCharacter(id) {
 /** The other characters in the same world: under which name each joins, and what it is called. */
 export function kinOf(config, life) {
   const world = life.world ?? life.name;
-  return Object.entries(config.lives).filter(([n, l]) => n !== life.name && l.mind && (l.world ?? n) === world).map(([, l]) => ({ name: l.bot_name, called: loadCharacter(l.character).name }));
+  return Object.entries(config.lives).filter(([n, l]) => n !== life.name && l.mind && (l.world ?? n) === world).map(([, l]) => ({ name: l.bot_name, who: loadCharacter(l.character) })).map(({ name, who }) => ({ name, called: who.name, ...(who.knows ? { good_at: goodAt(who) } : {}) }));
 }
 
 /** Delay before the next start: grows with failures in a row, never stops. */

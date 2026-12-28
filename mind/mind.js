@@ -3,7 +3,8 @@
 // and each record points at the one that caused it:
 //   director_woke -> goal_set -> plan_set -> project_set -> step_set -> action_chosen -> action_result
 // Safe-mode actions hang from safe_mode_entered instead, because no model chose them.
-import { writeFileSync, renameSync } from 'node:fs';
+import { writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
 import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
@@ -13,6 +14,8 @@ import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './b
 import { missing } from './instincts.js';
 import { describeKnown, isOwn } from './places.js';
 import { ASK, askProblem } from './ask.js';
+import { craftOf, teachers } from './craft.js';
+import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
@@ -313,7 +316,7 @@ export class Mind {
   async #makePlan({ input, goal, base, parent, wokeId, why, again }) {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
-    const messages = planMessages({ ...input, knows: this.character.knows, goal, ...words, format: await this.#designFormat(p) }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
+    const messages = planMessages({ ...input, ...this.#craft(), goal, ...words }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
     let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
@@ -325,9 +328,11 @@ export class Mind {
         const a = parseAnswer(res.text);
         // once it has drawn a new design here, that is the one it keeps: one was sent back over a torch, kept, and the old one was built
         const from = drawn ? { ...base, ...drawn } : base;
+        if (a.design && !a.keep_plan && !a.keep_design) a.drawing = await this.#drawing(a.design, { input, goal, base, drawn, wokeId });
         const site = this.#site(a, from); const wish = (a.keep_design ? from?.wish : a.design?.wish?.trim()) || null;
         if (site && !a.keep_design) drawn = { design: site, wish };
-        problem = this.#checkPlan(a, site, a.keep_plan ? base : from) ?? this.#unwished(a, base, drawn);
+        if (a.design && !a.keep_plan && !a.keep_design && !site) { if (undrawn && !undrawn.drawing) break; undrawn = a; } // twice at the table for nothing: the work before it can begin
+        problem = undrawn === a ? 'nothing that can be built came of the drawing. Wish for it in other words, or make a plan without it for now (design null)' : this.#checkPlan(a, site, a.keep_plan ? base : from) ?? this.#unwished(a, base, drawn);
         if (!problem && !a.keep_plan) {
           let survey = null;
           const wrong = await this.body.unknownNames({ items: a.plan.map((x) => cleanFinish(x.finish).item).filter(Boolean), blocks: a.plan.map((x) => cleanFinish(x.finish).block).filter(Boolean) });
@@ -641,13 +646,33 @@ export class Mind {
     return this.format ?? null;
   }
 
+  /** What it knows of how things are done, and who knows more. */
+  #craft() { const called = (n) => this.kin.find((k) => k.name === n)?.called ?? n; return { knows: craftOf(this.log, this.character, called), teachers: teachers(this.kin) }; }
+
+  /**
+   * Draws what a plan wishes for: the Strategist's hand at the drawing table (mind/drawing.js). The body goes on working
+   * meanwhile. What comes of it is in the log, and lies as a file beside the life. The same wish is not drawn twice.
+   */
+  async #drawing({ wish, from_old, x, y, z, facing }, { input, goal, base, drawn, wokeId }) {
+    if (!wish?.trim()) throw new SyntaxError('design needs a wish: how it should be');
+    if (drawn && drawn.wish === wish.trim()) return drawn.design.design;
+    const at = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), facing }; const old = from_old ? (drawn ?? base)?.design?.design ?? null : null;
+    const s = { name: this.character.name, sheet: this.character.sheet, ...this.#craft(), dream: input.dream, tastes: input.tastes, stores: input.stores, buildings: input.buildings, goal: `${goal.goal}\nWhy: ${goal.reason}`, wish: wish.trim(), format: await this.#designFormat(input.perception),
+      place: `Its front-left corner is at ${at.x} ${at.y} ${at.z}, and its front looks ${facing}.` };
+    const res = await draw({ s, old, look: (design) => this.body.survey({ design, ...at, look: true }),
+      ask: async (messages) => parseAnswer((await this.queue.call('strategist', { messages, response_format: { type: 'json_schema', json_schema: { name: 'drawing', schema: DRAWING_SCHEMA } }, max_tokens: this.#maxTokens('strategist', 16000), temperature: 0.8, ...this.#effort('strategist') }, { event_id: wokeId })).text) });
+    if (!res) return null;
+    const id = this.#record('design_drawn', { wish: wish.trim(), ...at, design: res.design, sheets: res.sheets, ideas: res.ideas, seen: res.seen }, wokeId);
+    if (this.stateFile) try { const dir = path.join(path.dirname(this.stateFile), 'drawings'); mkdirSync(dir, { recursive: true }); writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ wish: wish.trim(), ...at, design: res.design }, null, 2)); } catch { /* the log has it */ }
+    return res.design;
+  }
+
   /** The Director's design with its place, ready for the body, or null. Throws when the design is not JSON. */
   #site(a, base) {
     if (a.keep_plan) return null;
     if (a.keep_design && base?.design) return base.design;
     if (!a.design) return null;
-    let design; try { design = JSON.parse(a.design.design_json || 'null'); } catch { throw new SyntaxError('design_json has to hold the design itself, as JSON text that begins with {"kind": and nothing else; without a design, set design to null'); }
-    if (!design || typeof design !== 'object') return null;
+    const design = a.drawing; if (!design) return null;
     return { design, x: Math.floor(a.design.x), y: Math.floor(a.design.y), z: Math.floor(a.design.z), facing: a.design.facing };
   }
 
@@ -883,7 +908,7 @@ export class Mind {
     const blocked = this.norepeat.list(p);
     const res = await this.queue.call('planner', {
       messages: plannerMessages({
-        name: this.character.name, sheet: this.character.sheet, knows: this.character.knows, goal: this.state.goal, ...this.#planInWords(p), road: this.#road(p, true), dream: this.state.dream?.dream ?? null, ifs: describeIfs(this.state.strategy), project, step: this.state.step?.text ?? null,
+        name: this.character.name, sheet: this.character.sheet, ...this.#craft(), goal: this.state.goal, ...this.#planInWords(p), road: this.#road(p, true), dream: this.state.dream?.dream ?? null, ifs: describeIfs(this.state.strategy), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
         felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), lessons: this.#taught(p), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during, ahead,

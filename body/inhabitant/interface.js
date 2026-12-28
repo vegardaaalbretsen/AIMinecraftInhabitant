@@ -6,7 +6,7 @@
 //   stop {}                 stops the running skill, if any. Reflexes keep working.
 //   perceive {}             replies with a Perception: only what a player in its place could see.
 //   skills {}               replies with the skills: name, description, argument types, time limit.
-//   survey {design, x, y, z, facing}  holds a design against its site and changes nothing: what it takes, what
+//   survey {design, x, y, z, facing, look?}  with look, only what the design looks like on paper (build/picture.js). It holds a design against its site and changes nothing: what it takes, what
 //                           stands already, what is in the way, or the questions the design leaves open.
 //   room {x, y, z}         what stands round the bed there: roof, open sides, walls, what is inside and what outside.
 //   say {text, to}         says a line to everybody near, or to one player alone from any distance. Never a command.
