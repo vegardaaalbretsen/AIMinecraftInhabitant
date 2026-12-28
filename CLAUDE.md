@@ -70,7 +70,7 @@ Create these in prompt 00 and keep this list correct.
 | `npm test` | Unit tests, without network |
 | `npm run server` | Starts the Minecraft server |
 | `npm run server:settings` | Reads every setting back from the running server and compares it with the plan |
-| `npm run board` | The control board, http://127.0.0.1:8080: start and stop servers and people with buttons, read their terminals, open the mind window. What it starts keeps running when the board closes |
+| `npm run board` | The control board, http://127.0.0.1:8080: start and stop servers and people with buttons, read their terminals, and see what a person is choosing now, what it weighed, its goal, plan and long road, and every thought of every part of its mind as it comes. What it starts keeps running when the board closes |
 | `npm run life` | Starts a character and keeps it running |
 | `npm run status` | Shows health, current goal, last events and the model queue |
 | `npm run stop` | Saves and stops everything cleanly. `npm run stop -- <life>` stops only that life and leaves its server running; add `--server` to stop that server too |
