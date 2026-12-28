@@ -8,6 +8,7 @@ import { allNeeds, mood, SICK_OF_IT } from './feelings.js';
 import { GOAL_EVENTS, goalsFrom, describeGoals, sameGoal } from './goals.js';
 import { tallies, ownPlaces, describeOwn, describeStakes, losses, wokeAt, satStill, describeHome } from './own.js';
 import { cleanFinish, evaluateFinish, bareName } from './finish.js';
+import { blows, describeBlows } from './blows.js';
 import { checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
@@ -683,7 +684,7 @@ export class Mind {
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), promised: this.#promised(p.where), said: this.talker.lately(), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,

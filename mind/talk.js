@@ -42,7 +42,7 @@ export function talkMessages(s) {
 Answer with JSON only, in this order:
 - about: past when your line tells of something that happened or was done before; now when it tells how things are; unknown when you cannot tell; talk for everything else.
 - event_ids: for past, the numbers (without #) of the events below that show what you say. Otherwise [].
-- request: only when ${s.who} has just asked you to do something or to come, wait, give, build, show, stop doing or change something, or has just agreed to terms you named. A suggestion or an invitation ("let's ...", "maybe you should ...", "... probably?") asks it of you too. what, exactly and completely, with item and count or place if they were said, and size: small for a favour of a few minutes such as following, coming, leading somewhere, waiting, handing something over, going to sleep or seeing to a creature, large for anything that takes more work or changes what you are after. A question is not a request. Otherwise null. You do not decide on it here: for a large one you only say in reply that you heard it and will think about it, never yes, no or when; for a small one reply is "", and the answer follows at once. Do not repeat a request that has been answered below.
+- request: only when ${s.who} has just asked you to do something or to come, wait, give, build, show, stop doing or change something, or has just agreed to terms you named. A suggestion or an invitation ("let's ...", "maybe you should ...", "... probably?") asks it of you too. So does pointing out that something of yours is wrong or not done ("the bed is not inside", "you missed a block"): what is then to look at it and put it right, and size is large. what, exactly and completely, with item and count or place if they were said, and size: small for a favour of a few minutes such as following, coming, leading somewhere, waiting, handing something over, going to sleep or seeing to a creature, large for anything that takes more work or changes what you are after. A question is not a request. Otherwise null. You do not decide on it here: for a large one you only say in reply that you heard it and will think about it, never yes, no or when; for a small one reply is "", and the answer follows at once. Do not repeat a request that has been answered below.
 - offer: only when ${s.who} has just promised to give or do something for you: what, and item (the exact Minecraft name), count and minutes from now if they said so. Otherwise null.
 - learned: something ${s.who} has just told you about the world, themselves or somebody else that is worth remembering, in one sentence that names who said it. Otherwise null.
 - intends: what your line says you are about to do or have agreed to, if it is not what you are doing now as told above. It should be null: what you do next is not settled while you talk, so do not announce it.
@@ -116,10 +116,21 @@ const DECIDES = /\bi('m| am) not\b|\bi (don't|do not|never) (have|do|follow|give
 const THINKS = /\b(think|see|decide|consider|mull|ponder|sleep on|get back|ask me|heard|hear you|maybe|perhaps|we'll|moment|let me|hm+)\b/i;
 const PROMISES = /\bi('ll| will| am going to|'m going to) (bring|give|fetch|build|make|craft|show|lead|take|follow|come|meet|get|help|guide|wait|hand)\b.*\byou\b/i;
 const BED = /\b(heading|going|off|straight|get(ting)?)\b[^.!?]*\b(bed|sleep)\b|\bi('ll| will)\b[^.!?]*\bsleep\b/i;
+const AT_ONCE = '(?:right now|now|at once|right away|straight away|immediately)';
+const DOING_NOW = new RegExp(`\\b([a-z]{2,})ing (?:(?:it|them|that|this|(?:the|my|your) \\w+) )?(?:\\w+ )?${AT_ONCE}\\b`, 'i');
+const WILL_NOW = new RegExp(`\\b(?:i'll|i will|i'm going to|i am going to|i'm gonna|let me) (?!think|see|say)[^.!?]*\\b(?:${AT_ONCE}|next|today|tonight|first thing)\\b`, 'i');
+const JUST_IS = /^(be|feel|hav|look|liv|do|stay|stand|sitt|think|talk|work|gett|go|com|morn|even|noth|someth|anyth|everyth)$/i;
+/** Something it says it does at once, that is not what it is doing. "Moving it now", and nothing had been decided. */
+function announces(line, doing) {
+  if (WILL_NOW.test(line)) return true;
+  const v = line.match(DOING_NOW)?.[1]; if (!v || JUST_IS.test(v)) return false;
+  const stem = v.toLowerCase().replace(/([^aeiou])\1$/, '$1'); return !doing.toLowerCase().includes(stem);
+}
 /** Why a line says more than the Talker may: only the Planner or the Director says yes or no. */
 export function oversteps(line, request, { intends = null, doing = '' } = {}) {
   if (intends?.trim()) return `you have not decided to do that (${intends.trim()}); say only what you are doing now, or take it down as a request if it was asked of you`;
   if (BED.test(line) && !/\bsleep/.test(doing)) return 'you are not going to bed: what you are doing now is told above. If it was asked of you, take it down as a request';
+  if (announces(line, doing)) return 'you announce something that you are not doing and have not decided: say how things are, not what you do next. If it was asked of you or pointed out to you, take it down as a request';
   if (request && DECIDES.test(line) && !THINKS.test(line)) return 'whether you do it is not decided yet: only say that you heard it and will think about it';
   if (PROMISES.test(line)) return 'you may not promise anything here';
   return null;
