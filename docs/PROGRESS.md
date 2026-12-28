@@ -213,3 +213,4 @@ Live since 08:22 UTC, 28 Dec. Day 48: both went to bed at dusk by themselves (Ha
 - Not right: the room stands beside his bed, not round it, because he read the design's corner the wrong way. The measurement now says what is covered and what stands outside; not yet seen in the game with a new design.
 - Next: whether Toto puts his bed inside, why both die to skeletons so often (Toto fell from 16 to 2 health in one fight), and the rest of the phase 04 list.
 - Since then: they are told what blows cost them and choose when to break off a fight; what is pointed out to them reaches the Director; empty announcements are held back. Compare deaths before and after 28 December, about 13:10 UTC.
+- Lessons from the evenings now reach the Director and the Planner, with what a death would leave. To see: does Toto put anything in a chest, and do both go back to a death spot less often while hurt.

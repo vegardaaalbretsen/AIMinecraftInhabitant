@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS diary (
   id INTEGER PRIMARY KEY, mc_day INTEGER NOT NULL, from_event INTEGER NOT NULL, to_event INTEGER NOT NULL,
   lines TEXT NOT NULL CHECK (json_valid(lines)), insights TEXT NOT NULL CHECK (json_valid(insights))
 );
+CREATE TABLE IF NOT EXISTS lesson_vectors (diary_id INTEGER NOT NULL REFERENCES diary(id), n INTEGER NOT NULL, embedding TEXT NOT NULL, PRIMARY KEY (diary_id, n));
 CREATE TABLE IF NOT EXISTS chapters (id INTEGER PRIMARY KEY, from_day INTEGER NOT NULL, to_day INTEGER NOT NULL, lines TEXT NOT NULL CHECK (json_valid(lines)));
 CREATE TABLE IF NOT EXISTS self_pages (id INTEGER PRIMARY KEY, mc_day INTEGER, text TEXT NOT NULL, diary_id INTEGER REFERENCES diary(id));
 ${['impressions', 'tastes', 'diary', 'chapters', 'self_pages'].map((t) => `
@@ -166,6 +167,47 @@ export class Memory {
       const near = Math.exp(-far / 32);
       return { ...r, event_ids: JSON.parse(r.event_ids), embedding: undefined, score: recent + r.importance + 2 * relevant + near, parts: { recent, important: r.importance, relevant, near } };
     }).sort((a, b) => b.score - a.score).slice(0, n);
+  }
+
+  /** What its days have taught it, in its own words, one row a lesson. A diary is never changed, so each is read once. */
+  #lessons() {
+    this.taught ??= { last: 0, rows: [] };
+    for (const d of this.db.prepare('SELECT id, mc_day, insights FROM diary WHERE id > ? ORDER BY id').all(this.taught.last)) {
+      JSON.parse(d.insights).forEach((l, n) => this.taught.rows.push({ diary_id: d.id, n, mc_day: d.mc_day, text: l.text, event_ids: l.event_ids ?? [], vector: null }));
+      this.taught.last = d.id;
+    }
+    return this.taught.rows;
+  }
+
+  /** Lessons whose meaning has not been worked out yet. */
+  lessonsWithoutVector() {
+    const has = new Set(this.db.prepare('SELECT diary_id, n FROM lesson_vectors').all().map((r) => `${r.diary_id}:${r.n}`));
+    return this.#lessons().filter((l) => !has.has(`${l.diary_id}:${l.n}`));
+  }
+
+  addLessonVector(l, vector) { this.db.prepare('INSERT OR IGNORE INTO lesson_vectors (diary_id, n, embedding) VALUES (?, ?, ?)').run(l.diary_id, l.n, JSON.stringify(vector)); }
+
+  /**
+   * The lessons that fit: most by meaning, to what it is after (`text`, `embedding`), and some by words, to how things
+   * stand this moment (`now`). The same lesson learned on several days is told once, as it was put last.
+   */
+  lessons({ text = '', embedding = null, now = '', day = null, n = 5, urgent = 3 }) {
+    const all = this.#lessons();
+    if (embedding) for (const r of this.db.prepare('SELECT * FROM lesson_vectors WHERE rowid > ? ORDER BY rowid').all(this.vectorsRead ?? 0)) { const l = all.find((x) => x.diary_id === r.diary_id && x.n === r.n); if (l) l.vector = Float32Array.from(JSON.parse(r.embedding)); }
+    if (embedding) this.vectorsRead = this.db.prepare('SELECT MAX(rowid) m FROM lesson_vectors').get().m ?? 0;
+    const fresh = (l) => 0.15 * 0.97 ** (day == null ? 0 : Math.max(0, day - l.mc_day));
+    const out = [];
+    const same = (a, b) => (a.vector && b.vector ? cosine(a.vector, b.vector) > 0.86 : overlap(a.text, b.text) > 0.7);
+    const take = (score, most, least) => {
+      let k = 0;
+      for (const { l } of all.map((l) => ({ l, s: score(l) })).filter((x) => x.s > least).sort((a, b) => b.s + fresh(b.l) - a.s - fresh(a.l))) {
+        if (k >= most) break;
+        if (!out.some((o) => o === l || same(o, l))) { out.push(l); k++; }
+      }
+    };
+    if (now) take((l) => overlap(now, l.text), urgent, 0.12);
+    take((l) => (embedding && l.vector?.length === embedding.length ? Math.max(0, cosine(embedding, l.vector)) : overlap(text, l.text)), n, 0.05);
+    return out.sort((a, b) => a.mc_day - b.mc_day).map(({ mc_day, text: t, event_ids }) => ({ mc_day, text: t, event_ids }));
   }
 
   #together(work) {

@@ -195,6 +195,7 @@ export class Mind {
     }
     if (this.wakeDirector && this.running && this.#resting() && !this.reflex && !this.state.safe_since && this.queue.state !== 'unavailable') this.#startDirector();
     if (this.night && this.running && this.queue.state !== 'unavailable') this.night.tick(h.where);
+    if (this.night && this.running && this.queue.state === 'available' && !this.lessonsRead) { this.lessonsRead = true; this.night.learnLessons().catch(() => {}); } // those of earlier days
   }
 
   // ---------------------------------------------------------------- the loop
@@ -429,6 +430,7 @@ export class Mind {
     return {
       self: self ? self.split('\n\n# What I like')[0].replace(/^# .*\n/, '').replace(/ \[#[^\]]*\]/g, '') : null, // its tastes and goals are told on their own, as they are now
       tastes: this.memory.tasteWords(metIn(p)),
+      lessons: this.memory.lessons({ text, embedding, now: momentWords(p), day: p.where?.mc_day ?? null, n: 7 }),
       memories: this.memory.recall({ text, embedding, where: p.where, n: 8 }).map((e) => ({ mc_day: e.mc_day, text: e.text })),
       diary: diary ? `Day ${diary.mc_day}: ${JSON.parse(diary.lines).map((l) => l.text).join(' ')}` : null,
     };
@@ -438,7 +440,8 @@ export class Mind {
   #standing(p, fresh = false) {
     if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: satStill(this.log) };
     const { places, lost, woke, sat } = this.own;
-    return { night_rule: this.nightRule, sat, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places }) };
+    return { night_rule: this.nightRule, sat, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: describeOwn(places, p.where, new Set(this.possessions.chests.keys())), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
+      unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
   }
 
   /** What stands round its bed as it last saw it, if that is still the bed it sleeps in. A bed is two blocks long, and it may have been told of either. */
@@ -474,6 +477,9 @@ export class Mind {
   }
 
   /** The few memories that fit the part being worked on and the place it is at, for the Planner. */
+  /** The lessons that fit the project and this moment. After #remembered, which works out what the project means. */
+  #taught(p) { return this.memory && this.about ? this.memory.lessons({ text: this.about.text, embedding: this.about.embedding, now: momentWords(p), day: p.where?.mc_day ?? null }) : []; }
+
   async #remembered(p, project) {
     if (!this.memory) return [];
     if (this.about?.id !== project.id) {
@@ -684,7 +690,7 @@ export class Mind {
         name: this.character.name, sheet: this.character.sheet, goal: this.state.goal, ...this.#planInWords(p), project, step: this.state.step?.text ?? null,
         mood: this.state.mood, tastes: this.memory ? this.memory.tasteWords(metIn(p), { n: 0 }).slice(0, 15) : [],
         needs: this.state.needs, perception: p, results: this.state.results.slice(-8), blocked, skills: this.skills, home: this.state.home,
-        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during,
+        felt: this.#recentlyFelt(), deaths: this.deaths.describe(p.where), ...this.#standing(p), memories: await this.#remembered(p, project), lessons: this.#taught(p), blows: describeBlows(blows(this.log), p), promised: this.#promised(p.where), said: this.talker.lately(), during,
       }),
       response_format: { type: 'json_schema', json_schema: { name: 'planner', strict: true, schema: PLANNER_SCHEMA } },
       max_tokens: this.#maxTokens('planner', 4000), temperature: 0.3,
@@ -1106,6 +1112,13 @@ export function safeChore(p, home, { wentHome = false, lastLook = 0, now = Date.
 const FOODS = /^(apple|golden_apple|bread|cookie|melon_slice|sweet_berries|glow_berries|carrot|golden_carrot|baked_potato|beetroot|beetroot_soup|mushroom_stew|rabbit_stew|pumpkin_pie|dried_kelp|cooked_(beef|porkchop|chicken|mutton|rabbit|cod|salmon)|beef|porkchop|mutton|rabbit|cod|salmon|potato)$/;
 
 const sameArgs = (a, b) => { const s = (o) => JSON.stringify(Object.entries(o ?? {}).filter(([, v]) => v != null).sort()); return s(a) === s(b); };
+
+/** How things stand this moment, in the words it would use of it: what lessons are looked up by. */
+function momentWords(p) {
+  const has = Object.keys(p.inventory ?? {}); const some = (re) => has.some((n) => re.test(n)); const n = Object.values(p.inventory ?? {}).reduce((a, b) => a + b, 0);
+  return [...new Set((p.entities ?? []).filter((e) => e.hostile).map((e) => String(e.name).replace(/_/g, ' ')))].concat(p.health < 10 ? ['low health', 'hurt'] : [], p.food < 8 ? ['hungry', 'food'] : [], some(/_pickaxe$/) ? [] : ['without stone_pickaxe'],
+    p.is_day === false ? ['dark', 'night'] : [], n > 150 ? ['carried', 'lost', 'death'] : []).join(' ').replace(/_/g, ' ');
+}
 
 /** What the body felt, in words. */
 function feltText(kind, d = {}) {

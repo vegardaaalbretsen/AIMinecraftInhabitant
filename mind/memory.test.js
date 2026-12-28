@@ -117,3 +117,13 @@ test('a temperament stays within its bounds, and a missing one is neutral', () =
 test('a thunderstorm is met as thunder, not as rain', () => {
   assert.deepEqual(metIn({ raining: true, thundering: true }), ['weather:thunder']);
 });
+
+test('lessons come back when they fit: by meaning, by the moment, and each only once', () => {
+  const { memory, log } = born(); log.append({ source: 'mind', kind: 'woke', details: {} }); const add = (day, ...texts) => memory.db.prepare('INSERT INTO diary (mc_day, from_event, to_event, lines, insights) VALUES (?, 1, 1, ?, ?)').run(day, '[]', JSON.stringify(texts.map((text) => ({ text, event_ids: [1] }))));
+  add(3, 'Banking works, the coal stored in a chest was never at risk.', 'Rabbits run fast.'); add(5, 'Fighting a zombie at low health ends badly.', 'Banking works, the coal stored in a chest was never at risk.');
+  const t = (o) => memory.lessons({ day: 6, ...o }).map((l) => l.text);
+  assert.deepEqual(t({ text: 'mine coal' }), ['Banking works, the coal stored in a chest was never at risk.']);
+  assert.match(t({ text: 'mine coal', now: 'zombie low health' }).join(), /zombie at low health/); assert.deepEqual(t({ text: 'sail' }), []);
+  const open = memory.lessonsWithoutVector(); assert.equal(open.length, 4); open.forEach((l) => memory.addLessonVector(l, /Rabbits/.test(l.text) ? [1, 0] : [0, 1]));
+  assert.equal(memory.lessonsWithoutVector().length, 0); assert.deepEqual(t({ embedding: [1, 0], n: 1 }), ['Rabbits run fast.']);
+});

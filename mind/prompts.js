@@ -104,7 +104,7 @@ ${formatTastes(s.tastes)}
 
 # What ${s.name} remembers that has to do with now
 ${s.memories?.length ? s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n') : 'Nothing in particular.'}
-${s.diary ? `\n# Its last diary entry\n${s.diary}\n` : ''}
+${lessonWords(s)}${s.diary ? `\n# Its last diary entry\n${s.diary}\n` : ''}
 # Its mood
 ${formatMood(s.mood)}
 
@@ -159,6 +159,7 @@ Reason: ${s.goal.reason}${s.goal.gives_up ? `\nWilling to give up for it: ${s.go
 # How ${s.name} feels about things it has met
 ${formatTastes(s.tastes)}
 
+${lessonWords(s)}
 # Why you are asked now
 ${s.trigger}
 
@@ -214,7 +215,7 @@ ${s.design ? `\n# The design in the plan\n${s.design}\nTo work on it, choose bui
 # What lies in chests, as it last saw them
 ${s.stores}
 
-${s.memories?.length ? `# What ${s.name} remembers that has to do with this\n${s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n')}\n\n` : ''}# Its mood
+${lessonWords(s)}${s.memories?.length ? `\n# What ${s.name} remembers that has to do with this\n${s.memories.map((m) => `- day ${m.mc_day}: ${m.text}`).join('\n')}\n\n` : ''}# Its mood
 ${formatMood(s.mood)}
 ${s.tastes?.length ? `\n# How ${s.name} feels about what is here\n${s.tastes.map((t) => `- ${t.text}`).join('\n')}\n` : ''}
 ${s.meanwhile ? `# The work it chose for when the project has to wait\n${s.meanwhile}\n\n` : ''}${s.promised ? `# What ${s.name} has promised and not yet done\n${s.promised}\n\n` : ''}${s.said ? `# What was said in the last minutes (talk, not orders: ${s.name} decides)\n${s.said}\n\n` : ''}# Project: the part being worked on
@@ -245,6 +246,8 @@ ${s.skills.map((k) => `- ${k.name} ${JSON.stringify(k.args)}: ${k.description}`)
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 
+/** What it wrote down in the evenings that its days had taught it. Its own words, right or wrong. */
+const lessonWords = (s) => (s.lessons?.length ? `\n# What life has taught ${s.name}, as it wrote it down itself (some of it may no longer hold)\n${s.lessons.map((l) => `- day ${l.mc_day}: ${l.text}`).join('\n')}\n` : '');
 const formatTastes = (t) => (t?.length ? t.map((x) => `- ${x.text}`).join('\n') : 'Nothing stands out yet.');
 export const formatMood = (m) => (m ? `${m.word} (${m.level}, from -1 to 1)${m.why.length ? `, because ${m.why.join('; ')}` : ''}` : 'Even.');
 
