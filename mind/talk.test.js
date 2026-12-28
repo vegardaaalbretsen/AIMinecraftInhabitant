@@ -141,7 +141,7 @@ function mind({ talk, decide, director, planner, skills }) {
   const choice = { keep_goal: false, goal_id: null, goal: 'g1', reason: 'r1', gives_up: '', lasts: 'days', considered: [], other_goals: [], wants: [], requests: [], keep_plan: false, do_again: [], keep_design: false, design: null, plan: [{ what: 'p1', finish: fin }], meanwhile: null };
   const queue = { state: 'available', stats: () => ({}), call: async (role, req) => {
     const kind = req.response_format?.json_schema?.name ?? role; calls.push({ kind, req }); if (role === 'embedding') throw new Error('down');
-    return { text: JSON.stringify(kind === 'talk' ? talk(req) : kind === 'favour' ? decide(req) : role === 'director' ? { ...choice, ...director?.(req) } : planner(req)) };
+    return { text: JSON.stringify(kind === 'talk' ? talk(req) : kind === 'favour' ? decide(req) : (role === 'director' || role === 'strategist') ? { ...choice, ...director?.(req) } : planner(req)) };
   } };
   const m = new Mind({ log, queue, body: body.link, character: { name: 'Testa', sheet: SHEET }, skills: SKILLS, timing: { plannerGapMs: 1, directorGapMs: 0, safeTickMs: 5, retryMs: 5, alertGapMs: 0 } }).start();
   const event = (kind, details) => { log.append({ source: 'body', kind, details, where: body.perception.where }); body.event(kind, details); };

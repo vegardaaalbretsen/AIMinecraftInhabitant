@@ -1,7 +1,7 @@
 // The plan: what has to be done to reach the goal, and how much of it is done. It sits between the goal and the
 // project: goal -> plan -> project (the part being worked on) -> step -> action.
 //
-// Only the Director writes or changes it (rule 3). Code keeps the list, checks each part against the game, and moves
+// Only the Strategist writes or changes it (rule 3). Code keeps the list, checks each part against the game, and moves
 // on to the next open part in the Director's own order. A plan outlives nights, deaths and restarts: it is an event,
 // and what is done is read back from the events that followed it.
 import { checkFinish, cleanFinish, evaluateFinish } from './finish.js';
