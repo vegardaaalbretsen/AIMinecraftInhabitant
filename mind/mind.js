@@ -694,6 +694,11 @@ export class Mind {
    */
   #unwished(a, base, drawn) {
     const s = this.survey; const d = base?.design?.design;
+    // no taste in this: like one without a door, it cannot be used by anybody
+    if (!drawn && (a.keep_plan || a.keep_design) && this.looked?.shut && this.looked.key === JSON.stringify(base?.design) && this.shutAsked !== base.id) {
+      this.shutAsked = base.id;
+      return `the building in this plan cannot be kept as it is drawn: nobody could get into it, for something stands in its door or before it, or the door leads nowhere. Put the drawing on the table again: keep_plan and keep_design false, and design with from_old true, the wish, and in the wish that the way in has to be put right`;
+    }
     if (drawn || !(a.keep_plan || a.keep_design) || d?.kind !== 'building' || base.wish || base !== this.state.plan || !s?.loaded || s.right >= s.total / 4 || this.wishAsked === base.id) return null;
     this.wishAsked = base.id;
     return `the building in this plan was drawn without ${this.character.name} ever having said how it should be, and hardly anything of it stands. Say that now: what does ${this.character.name} see before the inner eye, to look at and to live in? Then hold the old drawing up against it. If they are not the same, set keep_plan and keep_design to false and answer with a new design, its wish first, and the plan for it. If the old one is just what ${this.character.name} wants, answer as before`;
@@ -1324,7 +1329,7 @@ export class Mind {
     const key = JSON.stringify(plan.design); if (this.looked?.key === key) return;
     let r = null; try { r = await this.body.survey({ ...plan.design, look: true }); } catch (e) { if (e instanceof BodyGoneError) throw e; }
     if (this.state.plan !== plan) return;
-    this.looked = { key, picture: r?.picture ?? null };
+    this.looked = { key, picture: r?.picture ?? null, shut: !!r?.shut };
     const { x, y, z } = plan.design; const words = `nobody could get into the building of its plan, at ${x} ${y} ${z}, as it is drawn`;
     if (r?.shut && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(words))) this.#wake(`${words}: something stands in its door or before it, or the door leads nowhere. The picture shows it. The drawing can be put on the table again and changed`, null, false);
   }
