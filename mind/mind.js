@@ -18,7 +18,7 @@ import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
-import { liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
+import { groundWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
 import { Deaths } from './deaths.js';
 import { Possessions } from './possessions.js';
@@ -317,7 +317,7 @@ export class Mind {
     const p = input.perception;
     const words = goal.id === this.state.goal?.id ? {} : { plan: describePlan(base, -1, p, this.#known(null)), design: base?.design ? `${base.wish ? `How it wished it to be: ${base.wish}\n` : ''}${JSON.stringify(base.design)}\n${describeSurvey(null)}` : null };
     const messages = planMessages({ ...input, ...this.#craft(), goal, ...words }); const first = messages.length; let before = null; let undrawn = null; let drawn = null;
-    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let meanwhileMet = false;
+    let answer = null; let measured = base?.design ? JSON.stringify(base.design) : null; let settled = null; let metOnce = false; let liftOnce = false; let groundOnce = false; let meanwhileMet = false;
     for (let attempt = 1; attempt <= PLAN_ROUNDS && !answer; attempt++) {
       const res = await this.queue.call('strategist', {
         messages: [...messages], response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true, schema: PLAN_SCHEMA } },
@@ -346,6 +346,7 @@ export class Mind {
           }
           // asked once: whoever wants to live up in the air says so again
           if (!problem && !liftOnce && liftWords(survey)) { liftOnce = true; problem = `${liftWords(survey)} Choose the height again, or keep it if that is how it is meant`; }
+          if (!problem && !groundOnce && site && !a.keep_design && groundWords(survey)) { groundOnce = true; problem = `${groundWords(survey, (t) => isOwn(this.log, t))} Choose the place again (the drawing is kept with the same wish, only x, y and z change), or keep it, if that is how it is meant, with what stands there moved first in the plan`; }
           if (!problem && site && survey?.unfurnished && JSON.stringify(site) !== JSON.stringify(base?.design)) problem = 'the design leaves open: What stands in it (contents: a list of {block, at: [across, back]}), or nothing ([])?';
           const now = this.#known(survey); const here = problem ? null : await this.#perceive();
           const met = problem ? [] : a.plan.map((x) => evaluateFinish(cleanFinish(x.finish), here, now).done);
@@ -359,7 +360,7 @@ export class Mind {
             settled = { ...a, site, survey, wish };
             if (site && measured !== JSON.stringify(site)) {
               measured = JSON.stringify(site);
-              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings(), tornDown(this.log, buildings(this.log), survey?.gone))}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the plan for it and keep_design true (design null), which now means this design and its wish, as just drawn; otherwise change the design, the place or the plan.`;
+              told = `The design was measured on that spot. ${describeSurvey(survey, now.owned, this.#ownThings(), tornDown(this.log, buildings(this.log), survey?.gone), (t) => isOwn(this.log, t))}\nSo the plan has to cover getting all of that, with what each thing is made from. If this is what ${this.character.name} wants, answer again with the plan for it and keep_design true (design null), which now means this design and its wish, as just drawn; otherwise change the design, the place or the plan.`;
             }
           }
         }
@@ -750,7 +751,7 @@ export class Mind {
     return {
       meanwhile: describeMeanwhile(this.state.plan?.meanwhile, p, known),
       plan: describePlan(this.state.plan, this.state.project?.state === 'open' && this.state.project.plan_id === this.state.plan?.id ? this.state.project.part : -1, p, known),
-      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings(), this.survey?.gone?.length ? tornDown(this.log, buildings(this.log), this.survey.gone) : null)}${look && this.state.plan.wish ? `\nHow it wished it to be: ${this.state.plan.wish}` : ''}${look && this.looked?.picture && this.looked.key === JSON.stringify(this.state.plan.design) ? `\nHow the drawing looks:\n${this.looked.picture}` : ''}` : null,
+      design: this.state.plan?.design ? `${JSON.stringify(this.state.plan.design)}\n${describeSurvey(this.survey, known.owned, this.#ownThings(), this.survey?.gone?.length ? tornDown(this.log, buildings(this.log), this.survey.gone) : null, (t) => isOwn(this.log, t))}${look && this.state.plan.wish ? `\nHow it wished it to be: ${this.state.plan.wish}` : ''}${look && this.looked?.picture && this.looked.key === JSON.stringify(this.state.plan.design) ? `\nHow the drawing looks:\n${this.looked.picture}` : ''}` : null,
       stores: describeStores([...this.possessions.chests.values()], p.where),
     };
   }

@@ -80,8 +80,20 @@ export function liftWords(s) {
   return `${l.by > 0 ? `Its floor, at y ${l.level + l.by}, would hang ${l.by} blocks above the ground, which lies at y ${l.level} there${l.trees ? `: what seemed ground is the top of trees, which stand on ${l.trees} of its columns and can be felled` : ''}` : `Its floor, at y ${l.level + l.by}, would lie ${-l.by} blocks deep in the ground, whose top is at y ${l.level} there`}.${o ? ` With y ${l.level} instead, ${o.fill} blocks of ground to fill in and ${o.clear} to clear away; as it is, ${s.fill} to fill in and ${l.clear} to clear.` : ''}`;
 }
 
+/** What somebody has put on that place already, and where there is room, or null. @param {(t:any)=>boolean} [own] whether a thing is its own */
+export function groundWords(s, own = null) {
+  const t = s?.stands; if (!t || (!t.things.length && t.count < 4)) return null; const e = s.elsewhere;
+  const things = t.things.map((x) => `${thing(x)}${own ? (own(x) ? ' (its own)' : ' (not its own)') : ''}`).join(', ');
+  return [t.things.length ? `UNDER ITS FLOOR stand ${things}: built over, nobody gets to them any more, not to what lies in a chest and not into a bed. They have to be taken up first and set where they are wanted, and what is somebody else's is for them to say.` : '',
+    t.count > 3 ? `${t.count} blocks somebody has built with stand on or right under that place and are no part of this design (${Object.entries(t.built).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${n} ${k}`).join(', ')}): it would stand upon the remains of something else.` : '',
+    e?.length ? `Ground for the same outline with nothing on it that anybody has put there, its corner at ${e.map((g) => `${g.x} ${g.y} ${g.z} (${g.away} blocks from there, ${g.uneven ? `uneven by ${g.uneven}` : 'level'}${g.trees ? `, ${g.trees} trees to fell` : ', no trees'})`).join('; or ')}.` : e ? 'Within 40 blocks it has seen no level ground for that outline with nothing on it.' : ''].filter(Boolean).join(' ');
+}
+
+/** What a building of a size gives and takes, counted from drawings: hardly anybody guesses it. */
+export const SIZES = 'What size means, counted on plain buildings with one floor and a flat roof, outside measures: 7 by 5 leaves 15 blocks of floor inside, for about 130 blocks, and a bed, two chests, a table and a furnace fill 6 of them: one can turn round in it, and no more. 9 by 7 leaves 35, for about 210 blocks; 11 by 9 leaves 63, for about 300; 15 by 11 leaves 117, for about 470; 21 by 15 leaves 247, for about 840. So a building with four times the room takes little more than twice the blocks. One digs about 70 blocks of rock in a minute, and 36 slots carry over 2000. A building can also be made larger later, a wing or a floor at a time, if there is free ground beside it.';
+
 /** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
-export function describeSurvey(s, owned, things = [], torn = null) {
+export function describeSurvey(s, owned, things = [], torn = null, own = null) {
   if (!s) return 'It has not been measured yet.';
   if (s.questions?.length) return `It leaves open: ${s.questions.join(' ')}`;
   if (!s.loaded) return 'The place is too far away to measure from here.';
@@ -101,7 +113,7 @@ export function describeSurvey(s, owned, things = [], torn = null) {
     `It still takes: ${needs.join(', ') || 'nothing more'}.`,
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
-    liftWords(s) ?? '',
+    liftWords(s) ?? '', groundWords(s, own) ?? '',
     room, furnished,
     s.clear ? `${s.clear} blocks stand in its way and will be cleared first.` : 'Nothing stands in its way.',
     torn ?? '',

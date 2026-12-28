@@ -13,6 +13,7 @@ import { picture } from './picture.js';
 import { blockInfo } from './info.js';
 import { placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
+import { openGround, standingOn } from './ground.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
 const REPAIR_ROUNDS = 3;
@@ -114,7 +115,7 @@ export function survey(bot, a, compared = false) {
   const gone = []; // what is taken away for it, block by block
   const parts = {}; let right = 0; let total = 0; let clear = 0;
   for (const b of plan.blocks) {
-    if (b.auto) continue;
+    if (b.auto) { if (/_door$/.test(b.block) && !matches(at(b), b) && !isEmpty(at(b)) && at(b).name !== b.block) { clear++; gone.push([b.x, b.y, b.z]); } continue; }
     const p = (parts[b.group ?? 'other'] ??= { done: 0, of: 0 }); const ok = matches(at(b), b);
     p.of++; total++; if (ok) { p.done++; right++; } else if (!isEmpty(at(b))) { clear++; gone.push([b.x, b.y, b.z]); }
   }
@@ -138,9 +139,14 @@ export function survey(bot, a, compared = false) {
   // where it lies: the corner and the front alone were read the wrong way round, and a bed was left outside its room
   const body = plan.blocks.filter((b) => !['roof', 'details', 'decoration', 'contents'].includes(b.group)); const lies = body.length ? body : spots; const span = (k) => [Math.min(...lies.map((s) => s[k])), Math.max(...lies.map((s) => s[k]))];
   const rooms = plan.air.some((s) => s.part?.startsWith('inside') || s.part === 'the room underground');
-  let lift = null; const over = compared ? null : liftOf(bot, plan, a);
+  // once walls of it stand, they are what is highest there, and no ground
+  let lift = null; const over = compared || right > total / 4 ? null : liftOf(bot, plan, a);
   if (over && (over.by >= 2 || over.by <= -3)) { const o = survey(bot, { ...a, y: over.level }, true); lift = { ...over, clear, at_level: o.loaded ? { fill: o.fill, clear: o.clear } : null, trees: flat.filter(([x, z]) => { for (let y = over.level + 1; y <= a.y + 6; y++) if (TREE.test(bot.blockAt(new Vec3(x, y, z))?.name ?? '')) return true; return false; }).length }; }
-  return { questions: [], loaded: true, lift, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  const covers = { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') };
+  const stands = compared || a.design.kind !== 'building' || right === total ? null : standingOn(bot, plan, covers, a.y);
+  // elsewhere is only looked for while there is something to choose
+  const elsewhere = stands && (stands.things.length || stands.count > 3 || clear > total / 4) && right < total / 4 ? openGround(bot, a, covers) : null;
+  return { questions: [], loaded: true, lift, stands, elsewhere, covers: { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') }, rooms, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan, false), gone, unfurnished: !!plan.unfurnished, space: plan.space ?? null, contents: plan.blocks.filter((b) => b.group === 'contents' && !b.auto).map((b) => ({ block: b.block, x: b.x, y: b.y, z: b.z, stands: matches(at(b), b) })), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
 }
 
@@ -155,6 +161,9 @@ export function rockInWay(bot, plan) {
   for (const s of plan.air) if (!roomy(at(s))) count(at(s));
   return out;
 }
+
+/** The part of a door or a bed that comes by itself with the block that is put down. */
+export const otherHalves = (blocks, b) => blocks.filter((o) => o.auto && o.block === b.block && comesWith(blocks, o) === b);
 
 /** Pathfinder movements that never break a block of the design that is already right. */
 function movementsFor(bot, protect, scaffold) {
@@ -241,6 +250,8 @@ export async function build(bot, a) {
     const pos = new Vec3(b.x, b.y, b.z);
     if (matches(bot.blockAt(pos), b)) { protect.add(key(b)); stats.already++; return true; }
     if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold))) return false; stats.cleared++; }
+    // a door is two high and a bed two long: a stone where the other half comes, and the game refuses the whole of it
+    if (/_door$|_bed$/.test(b.block)) for (const o of otherHalves(plan.blocks, b)) { const q = new Vec3(o.x, o.y, o.z); if (!isEmpty(bot.blockAt(q)) && bot.blockAt(q).name !== b.block && await clear(bot, q, protect, scaffold)) stats.cleared++; }
     if (!(await approach(bot, pos, protect, scaffold))) return false;
     placing = true;
     try {

@@ -232,4 +232,10 @@ The control board has a Thoughts tab for each person: the choice of this moment 
 
 - Works: drawing in several looks with a picture, know-how that is taught, the truth about light. Tried with the real model on a wish for a lighthouse: a round tower of four floors with a hall wider than the tower on top, after seven sheets, two of its own faults found by itself.
 - To see in the game: a drawing made in a life, one of them built, somebody taught by Frida, fewer nights out by a torch.
-- Not touched: `shelter` still makes one kind of cell, just big enough to stand in.
+
+### Shelters, beds and building sites, 28 December, 19:00
+
+- Works in the game (`node tools/room-test.js`, 12 of 12): a room closed in the size, depth and material that was asked for, with a door, or only the holes of a hut filled; a bed is not put where nobody can sleep, and it is told where there is room and what lies on a bed.
+- Works: every bed, table and chest in sight is told by itself with what it is for; a building site is told with what stands on it and under its floor, whose it is, and where there is free ground; what size gives and takes, in counted numbers. The board shows every house plan as a building to turn and open.
+- Fixed: a stone where the top of a door comes kept Frida's door out; her own walls were taken for the ground.
+- To see in the game: a shelter of a size of their own, a new building on free ground, a larger one, and Frida bringing up what lies under her floor.
