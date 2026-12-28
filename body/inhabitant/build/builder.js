@@ -116,8 +116,20 @@ export function survey(bot, a) {
   // high work needs something to stand on, which `build` asks for: better known before the walk to the site
   const design = new Set(plan.blocks.map((b) => b.block));
   const stand_on = right < total && plan.size.top - a.y > 3 ? SCAFFOLD.filter((s) => !design.has(s)).slice(0, 3) : null;
-  return { questions: [], loaded: true, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
+  return { questions: [], loaded: true, total, right, inside: once(inside), breaks: once(breaks), fill, stand_on, parts, needs: materialsNeeded(bot, plan), clear, rock: rockInWay(bot, plan), wet, no_ground: plan.blocks.length ? flat.length - ground.length : 0,
     ground: ground.length ? [Math.min(...ground), Math.max(...ground)] : null, floor_y: plan.blocks.length ? a.y : null, built: isBuilt(bot, a, plan) };
+}
+
+/** Whether a block is rock or the like that gives way only to a pickaxe, and it carries none that does. */
+export const tooHard = (bot, b) => /pickaxe/.test(b?.material ?? '') && !!b.harvestTools && !bot.inventory.items().some((i) => b.harvestTools[i.type]);
+
+/** What stands where the design comes that takes a pickaxe, block by block. */
+export function rockInWay(bot, plan) {
+  const out = {}; const at = (s) => bot.blockAt(new Vec3(s.x, s.y, s.z));
+  const count = (b) => { if (/pickaxe/.test(b?.material ?? '') && b.harvestTools) out[b.name] = (out[b.name] ?? 0) + 1; };
+  for (const b of plan.blocks) if (!b.auto && !matches(at(b), b) && !isEmpty(at(b))) count(at(b));
+  for (const s of plan.air) if (!roomy(at(s))) count(at(s));
+  return out;
 }
 
 /** Pathfinder movements that never break a block of the design that is already right. */
@@ -127,7 +139,7 @@ function movementsFor(bot, protect, scaffold) {
   m.allow1by1towers = !!scaffold;
   m.scafoldingBlocks = scaffold ? [bot.registry.itemsByName[scaffold].id] : [];
   m.allowParkour = false;
-  m.exclusionAreasBreak.push((b) => (protect.has(key(b.position)) || FURNITURE.test(b.name) ? 1000 : 0));
+  m.exclusionAreasBreak.push((b) => (protect.has(key(b.position)) || FURNITURE.test(b.name) || tooHard(bot, b) ? 1000 : 0));
   return m;
 }
 
@@ -160,6 +172,8 @@ async function approach(bot, pos, protect, scaffold) {
 async function clear(bot, pos, protect = new Set(), scaffold = null) {
   const b = bot.blockAt(pos);
   if (!b || isEmpty(b) || b.name === 'bedrock' || b.hardness == null || b.hardness < 0) return isEmpty(b);
+  // by hand it takes many times as long and gives nothing: that is for the mind to know of, not for the body to begin
+  if (tooHard(bot, b)) throw new Error(`It has not the right tool for ${b.name} at ${pos.x} ${pos.y} ${pos.z}, which stands in the way: that takes a pickaxe, and it carries none. What is built stays.`);
   if (!(await approach(bot, pos, protect, scaffold))) return false;
   if (!bot.canDigBlock(bot.blockAt(pos))) return false; // out of reach after all
   try { await bot.tool?.equipForBlock?.(b, {}); } catch { /* bare hands */ }

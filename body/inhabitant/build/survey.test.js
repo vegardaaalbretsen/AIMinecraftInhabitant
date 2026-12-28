@@ -1,7 +1,7 @@
 // The survey against a small made-up world: what a design takes, what stands, what is in the way.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { survey, nextItem, planFor } from './builder.js';
+import { survey, nextItem, planFor, tooHard } from './builder.js';
 import { matches } from './place.js';
 
 /** A flat world with its top ground block at y 64; blocks put in it are remembered. */
@@ -66,4 +66,13 @@ test('a room underground has rock over it', () => {
   const room = { kind: 'room_underground', footprint: { shape: 'rect', width: 4, depth: 5 }, height: 3, depth: 2, materials: { stairs: 'oak_stairs' } };
   assert.match(survey(world(), { ...site, design: room }).questions[0], /no roof/);
   assert.deepEqual(survey(world(), { ...site, design: { ...room, depth: 4 } }).questions, []);
+});
+
+test('rock in the way is told apart, and without a pickaxe the build is not begun', async () => {
+  const { BUILD_SKILLS } = await import('./skill.js'); const bot = world({ '1,65,1': 'stone', '2,66,-2': 'stone' }); const look = bot.blockAt;
+  bot.blockAt = (p) => { const b = look(p); return b.name === 'stone' ? { ...b, material: 'mineable/pickaxe', harvestTools: { 7: true } } : b; };
+  const all = survey(bot, site).rock.stone; assert.ok(all >= 1); bot.carry('cobblestone', 200); bot.carry('dirt', 20); bot.carry('oak_door', 1);
+  assert.match(BUILD_SKILLS.build.needs(bot, site).join(), /a pickaxe: \d+ stone stand in the way/); assert.ok(tooHard(bot, { material: 'mineable/pickaxe', harvestTools: { 7: true } }));
+  bot.inventory.items().push({ name: 'stone_pickaxe', count: 1, type: 7 }); assert.deepEqual(BUILD_SKILLS.build.needs(bot, site), []);
+  assert.equal(tooHard(bot, { material: 'mineable/pickaxe', harvestTools: { 7: true } }), false); assert.equal(tooHard(bot, { material: 'mineable/shovel' }), false);
 });

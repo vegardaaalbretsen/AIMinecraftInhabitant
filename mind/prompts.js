@@ -266,6 +266,7 @@ export function formatPerception(p, home) {
     p.armor ? `Wearing: ${p.armor.length ? p.armor.join(', ') : 'no armour, so every blow counts in full'}. The food it carries would fill ${p.food_carried ?? 0} of 20${p.food_carried ? '' : ': it has nothing to eat'}.` : null,
     p.lit?.spots ? lightWords(p.lit) : null,
     `Holding: ${p.held ?? 'nothing'}. Inventory (${p.empty_slots} slots free): ${inv.length ? inv.join(', ') : 'empty'}.`,
+    toolWords(p),
     p.can_make ? makeWords(p.can_make) : null,
     Object.keys(p.ore_left ?? {}).length ? `Ore it has seen and not taken: ${Object.entries(p.ore_left).map(([n, o]) => `${n} x${o.count} (nearest at ${o.x} ${o.y} ${o.z}, ${o.distance} away)`).join('; ')}.` : null,
     `Blocks in sight: ${blocks.length ? blocks.join('; ') : 'none'}.`,
@@ -273,6 +274,13 @@ export function formatPerception(p, home) {
     `Creatures, players and things in sight: ${ents.length ? ents.join('; ') : 'none'}.`,
     ...(signs.length ? [`Signs it can read: ${signs.join('; ')}.`] : []),
   ].filter((l) => l != null).join('\n');
+}
+
+/** Which tools it has, said outright: a list without one was read as if it were there. */
+function toolWords({ inventory = {}, can_make: m }) {
+  const all = Object.keys(inventory).filter((n) => /_(\w*axe|shovel|hoe|sword)$|^(bow|crossbow|shield|shears)$/.test(n)); const has = all.some((n) => /_pickaxe$/.test(n));
+  const now = [...(m?.craft ?? []), ...(m?.at_table ?? [])].filter((n) => /_pickaxe$/.test(n));
+  return `Tools and weapons it carries: ${all.join(', ') || 'none'}.${has ? '' : ` NO tool that breaks rock: by hand stone takes many times as long and gives nothing.${now.length ? ` It carries what one takes: ${now.join(' or ')}${m.craft.includes(now[0]) || m.table ? '' : ', at a crafting table, which can be crafted too'}.` : ''}`}`;
 }
 
 /** What the crafting book offers for what it carries. */

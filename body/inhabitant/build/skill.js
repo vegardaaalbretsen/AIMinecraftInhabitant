@@ -1,7 +1,7 @@
 // The build skill: carries out a design the caller gives (see design.js). Building again continues where it stopped.
 import Vec3 from 'vec3';
 import { DIRS } from './compile.js';
-import { build, planFor, missingMaterials, materialsNeeded, nextItem, isBuilt } from './builder.js';
+import { build, planFor, missingMaterials, materialsNeeded, nextItem, isBuilt, rockInWay } from './builder.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
 
@@ -23,6 +23,8 @@ export const BUILD_SKILLS = {
       if (plan.size.top - a.y > 3 && !bot.inventory.items().some((i) => SCAFFOLD.includes(i.name) && !designItems.has(i.name) && i.count >= 8)) {
         miss.push(`8 or more blocks to stand on while building high (${SCAFFOLD.filter((s) => !designItems.has(s)).slice(0, 3).join(', ')}), taken down afterwards`);
       }
+      const rock = rockInWay(bot, plan); const n = Object.values(rock).reduce((s, v) => s + v, 0);
+      if (n && !bot.inventory.items().some((i) => /_pickaxe$/.test(i.name))) miss.push(`a pickaxe: ${Object.entries(rock).map(([k, v]) => `${v} ${k}`).join(', ')} stand in the way of the design`);
       return miss;
     },
     run: (bot, a) => build(bot, a),
