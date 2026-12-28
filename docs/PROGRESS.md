@@ -196,3 +196,5 @@ The night work is asked for again when it is done, and running from a creeper go
 ### Beds and the five weaknesses, 28 Dec 2026
 
 All built, unit tests and `tools/bed-test.js` pass. What it does to the lives still has to be seen: compare deaths, sleep, waiting and searches with 22:04 to 23:02 UTC (Halvor 2 deaths and 18 minutes waiting, Toto 3 deaths and 15 minutes waiting; no sleep).
+
+Live since 08:22 UTC, 28 Dec. Day 48: both went to bed at dusk by themselves (Halvor 12910, Toto 13319) and were asleep with nothing near them. The computer slept from about 23:16 to 08:21 UTC, so the lives stood still then; they reconnected by themselves. Fish and copper golems counted as enemies until 08:22 (salmon were the most common alarm for Toto): fixed. Still to see: that they wake at dawn with the bed as home, and deaths, waiting and searches over several days. Sleeping lasts the whole night (`players_sleeping_percentage` 101), but the lives believe it skips it.
