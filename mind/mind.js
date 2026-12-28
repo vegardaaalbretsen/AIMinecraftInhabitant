@@ -367,6 +367,7 @@ export class Mind {
             }
           }
         }
+        if (!problem && a.keep_plan && base?.design && !firstOnce && gathersFirst(base.parts, base === this.state.plan ? this.survey : null, this.character.name)) { firstOnce = true; problem = `${gathersFirst(base.parts, this.survey, this.character.name)}. Lay the plan anew so (keep_plan false, keep_design true), or keep it, if this is how it is meant`; }
         if (!problem && a.meanwhile?.finish) {
           const f = cleanFinish(a.meanwhile.finish); const bad = checkParts([a.meanwhile], false); const wrong = await this.body.unknownNames({ items: [f.item].filter(Boolean), blocks: [f.block].filter(Boolean) });
           if (bad) problem = `in meanwhile, which has no design of its own: ${bad.replace(/^part 1:? ?/, '')}`;
@@ -1319,6 +1320,12 @@ export class Mind {
     catchUp(this.memory);
   }
 
+  /** Whether it has been woken with these words before and a plan came of it. Woken and cut off by a restart is not answered: so a site was never asked about again. */
+  #answeredAbout(words) {
+    const woke = this.log.recent(400, 'director_woke').filter((e) => String(e.details?.trigger ?? '').includes(words)).at(-1);
+    return !!woke && ['plan_set', 'plan_kept'].some((k) => this.log.recent(50, k).some((e) => e.id > woke.id));
+  }
+
   /** Holds the plan's design against the world. From too far away the last measurement stands. */
   async #measure(plan) {
     let s = null;
@@ -1327,7 +1334,7 @@ export class Mind {
     await this.#lookAt(plan);
     const site = `${plan.design.x},${plan.design.y},${plan.design.z}`;
     // a plan from before anybody was told how a site is begun: asked about once for each place
-    if (plan === this.state.plan && this.siteAsked !== site && gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }) && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the site at ${site}`))) { this.siteAsked = site; this.#wake(`nothing has been done yet on the site at ${site}, and the plan leaves it so until everything is gathered: ${gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }, this.character.name)}`, plan.id); }
+    if (plan === this.state.plan && this.siteAsked !== site && gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }) && !this.#answeredAbout(`the site at ${site}`)) { this.siteAsked = site; this.#wake(`nothing has been done yet on the site at ${site}, and the plan leaves it so until everything is gathered: ${gathersFirst(plan.parts, s?.loaded ? s : this.survey ?? { right: 0, total: 1 }, this.character.name)}`, plan.id); }
     if (s?.loaded && s.lift && this.liftTold !== site && !this.log.recent(400, 'director_woke').some((e) => String(e.details?.trigger ?? '').includes(`the place of its building, ${site}`))) { this.liftTold = site; this.#wake(`something is wrong with the place of its building, ${site}: ${liftWords(s)}`, null, false); }
   }
 
