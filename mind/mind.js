@@ -196,7 +196,8 @@ export class Mind {
       this.reflex = null;
       this.lastReflex = { name: details?.reflex ?? null, said: String(details?.said ?? '').trim().slice(-300), at: Date.now() };
       this.wakeup?.();
-    } else if (kind === 'heard') { this.#heard(details);
+    } else if (kind === 'heard') { this.norepeat.chestsChanged(); this.#heard(details); // a word may be about what lies there now
+     
     } else if (kind === 'person_near') { this.#came(details.name);
     } else if (kind === 'person_left') { this.near.delete(details.name);
     } else if (kind === 'danger' || kind === 'damaged' || kind === 'received' || kind === 'thrown_near') {
@@ -976,7 +977,7 @@ export class Mind {
     const block = this.norepeat.blocked(a.skill, args, p);
     if (block) {
       this.#record('action_blocked', { skill: a.skill, args, failed_because: block.reason }, chosenId);
-      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
+      this.state.results.push({ skill: a.skill, args, ok: false, reason: 'blocked_repeat', message: block.reason === 'same_chest' ? `Not done: it looked there ${Math.max(1, Math.round((Date.now() - block.since) / 60_000))} minutes ago, and has seen nobody at that chest since, so the same things lie in it. Who promised to bring something can be asked how it goes; or it gets it itself, some other way; or it does something else until then.` : block.reason === 'nothing_new' ? 'Blocked: it has just looked from here and nothing has changed.' : 'Blocked: it just failed here and nothing has changed.' });
       return null;
     }
     const twice = secondThought(this.log, a.skill, args, { where: p.where, furniture: this.lastFurniture ?? [] }); this.thought ??= new Map();
@@ -1337,7 +1338,7 @@ export class Mind {
     this.state.perception = { where: p.where, health: p.health, food: p.food, is_day: p.is_day, online: p.online ?? null, inventory: p.inventory };
     if (this.state.plan?.design) await this.#measure(this.state.plan);
     if (p.furniture) this.lastFurniture = [...p.furniture, ...(this.lastFurniture ?? []).filter((f) => !p.furniture.some((o) => o.x === f.x && o.y === f.y && o.z === f.z) && Math.hypot(f.x - p.where.x, f.z - p.where.z) > 12)].slice(0, 40); // what stood where, a little beyond what is in sight
-    this.#remember(p); await this.#seeHome(p); await this.#seeOthers(p); this.#keepWord(p.where); this.#reachOut(p);
+    this.norepeat.seen(p); this.#remember(p); await this.#seeHome(p); await this.#seeOthers(p); this.#keepWord(p.where); this.#reachOut(p);
     const { drives = {}, intensity = 1 } = this.character.temper ?? {};
     this.state.needs = allNeeds(p, { log: this.log, lastSleptDay: this.lastSleptDay, drives, stored: this.possessions.allStored(), home: this.#homeState(), bed: this.state.home, bound: this.bound });
     this.#bored(); this.#passing(p);

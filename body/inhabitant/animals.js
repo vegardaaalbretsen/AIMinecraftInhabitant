@@ -233,7 +233,8 @@ export const ANIMALS = {
       bot.on('entityDead', dead);
       try { await skills.attackEntity(bot, e, true); await wait(400); } finally { bot.off('entityDead', dead); }
       if (a._killed && !bot.interrupt_code) await skills.pickupNearbyItems(bot);
-      return { animal: a.animal, killed: a._killed };
+      const left = seenAnimals(bot, a.animal).length; // what a hunter sees when he looks up again
+      return { animal: a.animal, killed: a._killed, ...(a._killed ? { left_in_sight: left, told: left > 2 ? `${left} more of them are in sight` : `${left || 'none'} of them ${left === 1 ? 'is' : 'are'} left in sight. They do not come back by themselves: only two that are left alive and fed make more${a.animal === 'sheep' ? ', and shears take 1 to 3 wool from a living one, again each time it has eaten grass' : ''}` } : {}) };
     },
     done: (_bot, a) => a._killed === true,
   },

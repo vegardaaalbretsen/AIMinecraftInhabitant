@@ -19,6 +19,9 @@ const DANGER_REFLEX = /self_preservation|self_defense/;
 export const DANGER_MS = 90_000;
 /** Looking changes nothing by itself: a second look from the same place at the same things is a repeat, though it `succeeds`. */
 const LOOKING = new Set(['look_around']);
+/** What lies in a chest does not change by looking at it again. One of them opened the same chest sixteen times in a day for wool that was promised him. */
+const IN_CHESTS = new Set(['look_in', 'take']);
+export const CHEST_MS = 480_000; const AT_IT = 6; // how long a look in a chest holds good, and how near to it somebody else is taken to have been at it
 const DEFAULT_RETRY = ['inventory'];
 
 export class NoRepeat {
@@ -37,6 +40,10 @@ export class NoRepeat {
    * The place is where it chose the action; the state to compare later is the one right after it failed.
    */
   record(skill, args, result, before, after = before) {
+    if (IN_CHESTS.has(skill) && (skill === 'look_in' ? result.ok : result.reason === 'not_found')) {
+      const at = this.now(); this.failed.set(chestKey(skill, args), { skill, args, reason: 'same_chest', parts: [], sig: '', at: new Date(at).toISOString(), since: at, until: at + CHEST_MS });
+      return;
+    }
     const key = actionKey(skill, args, before);
     if (result.ok && LOOKING.has(skill)) {
       const parts = ['time']; // what comes into view later it perceives without turning round; creatures and kinds of blocks flicker in and out
@@ -61,12 +68,22 @@ export class NoRepeat {
 
   /** The failure that blocks this action now, or null. */
   blocked(skill, args, perception) {
-    for (const key of [dangerKey(skill, args), actionKey(skill, args, perception)]) {
+    this.seen(perception);
+    for (const key of [dangerKey(skill, args), chestKey(skill, args), actionKey(skill, args, perception)]) {
       const e = this.failed.get(key);
       if (e && this.#holds(key, e, perception)) return e;
     }
     return null;
   }
+
+  /** Somebody at a chest may have put something in it: then a new look is worth it. Called with every look at the world. */
+  seen(perception) {
+    const people = (perception?.entities ?? []).filter((e) => e.kind === 'player' && Number.isFinite(e.x)); if (!people.length) return;
+    for (const [key, e] of this.failed) if (e.reason === 'same_chest') { const c = Number.isFinite(+e.args?.x) && e.args?.x != null ? e.args : perception.where; if (people.some((o) => Math.hypot(o.x - c.x, o.z - c.z) <= AT_IT)) this.failed.delete(key); }
+  }
+
+  /** It put something in itself, or gave a word that changes things: look again. */
+  chestsChanged() { for (const [key, e] of this.failed) if (e.reason === 'same_chest') this.failed.delete(key); }
 
   /** Every action still blocked from where it stands now, for the Planner's prompt. */
   list(perception) {
@@ -74,7 +91,7 @@ export class NoRepeat {
     const out = [];
     for (const [key, e] of this.failed) {
       if (!this.#holds(key, e, perception)) continue;
-      if (e.until || key.endsWith(`@${here}`)) out.push({ skill: e.skill, args: e.args, reason: e.reason, missing: e.missing, by: e.by });
+      if (e.until || key.endsWith(`@${here}`)) out.push({ skill: e.skill, args: e.args, reason: e.reason, missing: e.missing, by: e.by, ...(e.since ? { ago_s: Math.round((this.now() - e.since) / 1000) } : {}) });
     }
     return out;
   }
@@ -95,6 +112,7 @@ export class NoRepeat {
 export function actionKey(skill, args, perception) {
   return `${skill}:${stable(args)}@${cell(perception?.where)}`;
 }
+const chestKey = (skill, args) => `${skill}:${stable(args)}!chest`;
 const dangerKey = (skill, args) => `${skill}:${stable(args)}!danger`;
 
 /**
