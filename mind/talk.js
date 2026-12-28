@@ -151,3 +151,7 @@ export function command(line, names, others = []) {
   t = t.replace(/\b(please|now|hey|ok|okay)\b/g, ' ').replace(/\s+/g, ' ').trim();
   return /^(stop|stop it|stop stop( stop)*|halt|freeze)$/.test(t) ? 'stop' : /^(go on|carry on|continue|you can go on|move on)$/.test(t) ? 'go_on' : null;
 }
+
+/** Whether a line says that its speaker sleeps, or is about to: not that it cannot, and not a question to somebody else. */
+export const sleepsSoon = (line) => String(line).split(/(?<=[.!?])\s+/).some((s) => !s.endsWith('?') && !/\b(no|not|never|can't|cannot|without|until|before|if|you|once i have|bed first)\b|n't\b/i.test(s)
+  && /\bi(?:'m| am|'ll| will)\b[^.!?]*\bsleep(?:ing)?\b|^sleep(?:ing)? (?:when|once|after|soon|now|first)\b/i.test(s));
