@@ -225,6 +225,15 @@ export async function craftRecipe(bot, itemName, num=1) {
         const times = Math.min(craftLimit.num, num);
         for (let i = 0; i < times; i++) {
             if (bot.interrupt_code) break; // (y1d) a long run of crafts stops when told
+            // with full pockets what is made falls to the ground: 54 logs were sawn into planks that lay there and were gone
+            const makes = recipe.result?.count ?? 1; const stack = bot.registry.itemsByName[itemName]?.stackSize ?? 64;
+            const frees = bot.inventory.items().some(it => it.count <= (requiredIngredients[it.name] ?? 0));
+            if (!frees && roomFor(bot.inventory.items(), bot.inventory.emptySlotCount(), itemName, stack) < makes) {
+                await syncInventory(bot);
+                log(bot, `Stopped after ${i} of ${times} crafts: there is no room for more ${itemName}, every pocket is full, and it would fall to the ground. You have ${world.getInventoryCounts(bot)[itemName] || 0} ${itemName}.`);
+                if (placedTable) await collectBlock(bot, 'crafting_table', 1);
+                return i > 0;
+            }
             await opening(bot, () => bot.craft(recipe, 1, craftingTable));
             if (i < times - 1) await syncInventory(bot);
         }
