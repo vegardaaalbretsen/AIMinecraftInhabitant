@@ -29,6 +29,7 @@ export function matches(block, want) {
   if (block && want.block === 'torch' && block.name === 'wall_torch') return true; // a torch in the drawing may hang on the wall beside it
   if (block && /_bed$/.test(want.block) && /_bed$/.test(block.name)) return true; // a bed is a bed, whatever its colour and however it lies: a finished house was refused twenty times for two white ones
   if (!block || !(block.name === want.block || (SOIL.has(block.name) && SOIL.has(want.block)))) return false;
+  if (want.block === 'ladder') return true; // whichever wall it hangs on, one climbs it
   const props = block.getProperties?.() ?? {};
   for (const [k, v] of Object.entries(want.props ?? {})) if (k in props && String(props[k]) !== String(v)) return false;
   return true;
@@ -39,6 +40,12 @@ export const OPENS = /(^|_)(chest|barrel|furnace|smoker|crafting_table|bed|campf
 
 /** Which faces could place this block with the states it wants, and how to click and look. */
 function ways(bot, target, want) {
+  const l = waysAs(bot, target, want); if (l.length || want.block !== 'ladder') return l;
+  // nothing on the side it is drawn to hang on: anybody hangs it on the wall that is there
+  return ['north', 'south', 'east', 'west'].flatMap((facing) => waysAs(bot, target, { ...want, props: { facing } }));
+}
+
+function waysAs(bot, target, want) {
   const p = want.props ?? {};
   const out = [];
   for (const face of FACES) {

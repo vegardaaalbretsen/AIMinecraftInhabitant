@@ -48,8 +48,9 @@ function liftOf(bot, plan, a) {
 }
 
 /** The ground at a column: the top block that is not empty, near the height given. */
-function groundAt(bot, x, z, nearY, skip = null) {
+function groundAt(bot, x, z, nearY, skip = null, own = null) {
   for (let y = nearY + 6; y >= nearY - 8; y--) {
+    if (own?.includes(y)) continue; // a block of the building itself
     const b = bot.blockAt(new Vec3(x, y, z));
     if (b && !isEmpty(b) && !/leaves|_log$/.test(b.name) && b.name !== skip) return y;
   }
@@ -322,7 +323,7 @@ export async function build(bot, a) {
       if (columnDone(bot, c, cp)) { stats.already++; continue; }
       if (c.block === 'farmland' ? !hoe() && without('hoe') : without(c.block)) return stats;
       if (c.mode === 'replace_top') {
-        const g = groundAt(bot, c.x, c.z, c.near_y);
+        const g = groundAt(bot, c.x, c.z, c.near_y, null, c.own);
         if (g == null) { stats.failed.push({ x: c.x, z: c.z, block: c.block, why: 'no ground found' }); continue; }
         if (c.block === 'farmland') { if (await till(new Vec3(c.x, g, c.z))) stats.placed++; else stats.failed.push({ x: c.x, y: g, z: c.z, block: 'farmland', why: `${bot.blockAt(new Vec3(c.x, g, c.z))?.name} cannot be tilled, or something stands on it` }); continue; }
         if (bot.blockAt(new Vec3(c.x, g, c.z))?.name !== c.block) { await clear(bot, new Vec3(c.x, g, c.z), protect, scaffold); await placeOne({ x: c.x, y: g, z: c.z, block: c.block, props: c.props ?? {}, part: c.part }); }
@@ -447,7 +448,7 @@ function groundBelow(bot, c, skip) {
 /** Whether a column of ground-following work (path, wall, fence, garden) is there in the world, as columnPlan says. */
 export function columnDone(bot, c, cp = columnPlan(bot, [c])) {
   const at = (y) => bot.blockAt(new Vec3(c.x, y, c.z))?.name;
-  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y); return g != null && (at(g) === c.block || (c.bare && c.block === 'farmland' && at(g) === 'dirt')); } // a strip to walk on between the rows dries out by itself
+  if (c.mode === 'replace_top') { const g = groundAt(bot, c.x, c.z, c.near_y, null, c.own); return g != null && (at(g) === c.block || (c.bare && c.block === 'farmland' && at(g) === 'dirt')); } // a strip to walk on between the rows dries out by itself
   const p = cp.get(c);
   if (!p) return false;
   if (!p.stack.every((b, i) => at(p.ground + 1 + i) === b)) return false;
