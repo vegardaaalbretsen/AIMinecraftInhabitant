@@ -29,3 +29,20 @@ test('the posts of a house are left, and what is a tree beside it is taken', asy
   const r = await fell(bot, 'spruce_log', 4, { collect }); assert.deepEqual(asked, [['(0, 0, 0)', '(0, 1, 0)']]); assert.match(r.told, /part of something somebody built/);
   asked.length = 0; await fell(bot, 'spruce_log', 4, { collect }); assert.deepEqual(asked, []);
 });
+
+test('a search for wood passes a building by and sees the tree behind it', async () => {
+  const { inSight } = await import('./search.js'); const at = { '0,0,0': 'spruce_log', '0,1,0': 'spruce_log', '1,1,0': 'spruce_planks', '9,0,0': 'spruce_log' };
+  const bot = { entity: { position: new Vec3(-2, 0, 0) }, entities: {}, registry: { blocksByName: { spruce_log: {} } }, findBlocks: ({ matching }) => Object.entries(at).filter(([, name]) => matching({ name })).map(([k]) => new Vec3(...k.split(',').map(Number))), blockAt: (p) => ({ name: at[`${p.x},${p.y},${p.z}`] ?? 'air' }) };
+  assert.deepEqual(inSight(bot, 'spruce_log'), { x: 9, y: 0, z: 0 }); assert.deepEqual(inSight(bot, 'log'), { x: 9, y: 0, z: 0 }); delete at['9,0,0']; assert.equal(inSight(bot, 'spruce_log'), null);
+});
+
+test('a bare post in a stone wall is built, a trunk with leaves that somebody climbed beside is not', async () => {
+  const { isBuiltIn } = await import('./tree.js'); const at = { '0,0,0': 'oak_log', '1,0,0': 'cobblestone' }; const bot = { blockAt: (p) => ({ name: at[`${p.x},${p.y},${p.z}`] ?? 'air' }) };
+  assert.equal(isBuiltIn(bot, new Vec3(0, 0, 0)), true); at['0,3,0'] = 'oak_leaves'; assert.equal(isBuiltIn(bot, new Vec3(0, 0, 0)), false);
+});
+
+test('what of a design does not stand is told with the reason', async () => {
+  const { notPlaced } = await import('./build/builder.js'); const l = (y) => ({ x: 1, y, z: 2, block: 'ladder', part: 'way up' });
+  assert.equal(notPlaced([], []), null);
+  assert.match(notPlaced([l(3), l(4)], [3, 4].map((y) => ({ x: 1, y, z: 2, block: 'ladder', why: `Nothing to place the ladder against at (1, ${y}, 2) the way the design wants it.` }))), /2 ladder \(way up\) at 1 3 2, 1 4 2: Nothing to place the ladder against there the way the design wants it\. Building/);
+});

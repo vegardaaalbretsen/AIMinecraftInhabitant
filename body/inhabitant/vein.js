@@ -30,9 +30,10 @@ export function waterOver(bot, p) {
   return n;
 }
 
-/** @param {string[]} types the blocks that count as this ore. Without a count it takes the whole vein. */
-export async function collectOre(bot, name, types, count, { collect = skills.collectBlock, goTo = skills.goToPosition } = {}) {
-  const look = () => bot.findBlocks({ matching: (b) => !!b && types.includes(b.name), maxDistance: 32, count: 200 });
+/** @param {string[]} types the blocks that count as this ore. Without a count it takes the whole vein. `leave`: spots that are none of it (posts of a building beside a tree). */
+export async function collectOre(bot, name, types, count, { collect = skills.collectBlock, goTo = skills.goToPosition, leave = [] } = {}) {
+  const not = new Set(leave.map(key));
+  const look = () => bot.findBlocks({ matching: (b) => !!b && types.includes(b.name), maxDistance: 32, count: 200 }).filter((p) => !not.has(key(p)));
   const first = look().sort((a, b) => a.distanceTo(bot.entity.position) - b.distanceTo(bot.entity.position))[0];
   if (!first) { await collect(bot, name, count ?? 1); return { mined: 0, left_of_vein: 0 }; }
   const seen = new Map([[key(first), first]]); // every block of the vein so far, also those that are gone
@@ -42,7 +43,7 @@ export async function collectOre(bot, name, types, count, { collect = skills.col
   for (let round = 0; round < 40 && vein.length && !bot.interrupt_code; round++) {
     for (const p of vein) seen.set(key(p), p);
     // with a count it keeps to what was asked; ores that drop several items each may reach it early
-    await collect(bot, name, count ?? vein.length, count ? null : rest);
+    await collect(bot, name, count ?? vein.length, count ? (leave.length ? leave : null) : [...rest, ...leave]);
     const was = vein;
     ({ vein, rest } = splitVein([...seen.values()], look()));
     const gone = was.filter((p) => !vein.some((q) => key(q) === key(p)));

@@ -61,3 +61,8 @@ test('it knows how deep under water ore lies', () => {
   const bot = { blockAt: (p) => ({ name: p.y <= 8 ? 'water' : 'air' }) };
   assert.equal(waterOver(bot, v(0)), 8); assert.equal(waterOver(bot, v(0, 8)), 0);
 });
+
+test('what is to be left is neither taken nor gone to, though it is nearer', async () => {
+  const m = mine(); await collectOre(m.bot, 'iron', ['iron_ore'], undefined, { collect: async (b, n, num, ex) => { m.calls.push({ num, exclude: ex }); m.other.splice(0, 1); }, goTo: async () => {}, leave: [v(0)] });
+  assert.equal(m.calls.length, 1); assert.deepEqual(m.calls[0].exclude, [v(0)]); assert.equal(m.other.length, 0);
+});

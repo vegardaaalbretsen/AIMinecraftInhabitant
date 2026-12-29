@@ -8,6 +8,7 @@ import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import { near, isNight } from './helpers.js';
 import { entityMeta } from './things.js';
+import { isTrunk, isBuiltIn } from './tree.js';
 
 import { ANY } from './names.js';
 
@@ -24,9 +25,11 @@ export function inSight(bot, what) {
     .filter((e) => { const n = e.name === 'item' ? dropped(e) : e.name; return n === what || (ANY.test(what) && !!n?.endsWith(`_${what}`)); })
     .sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position));
   const e = found.find((x) => !young(bot, x)) ?? found[0];
-  const p = e ? e.position.floored() : (ANY.test(what) ? near(bot, `*_${what}`, 48)?.position : bot.registry.blocksByName[what] ? near(bot, what, 48)?.position : null);
+  const p = e ? e.position.floored() : (what === 'log' || isTrunk(what) ? tree(bot, what) : ANY.test(what) ? near(bot, `*_${what}`, 48)?.position : bot.registry.blocksByName[what] ? near(bot, what, 48)?.position : null);
   return p ? { x: p.x, y: p.y, z: p.z } : null;
 }
+/** The nearest log that is not in something built: with those counted, one who stood by a hut of logs saw "a tree" every time and never got to a wood. */
+const tree = (bot, what) => bot.findBlocks({ matching: (b) => !!b && (what === 'log' ? isTrunk(b.name) : b.name === what), maxDistance: 48, count: 200 }).sort((a, b) => a.distanceTo(bot.entity.position) - b.distanceTo(bot.entity.position)).find((p) => !isBuiltIn(bot, p));
 const dropped = (e) => { try { return e.getDroppedItem()?.name; } catch { return null; } };
 const young = (bot, e) => { try { return !!entityMeta(bot, e, 'baby'); } catch { return false; } };
 
