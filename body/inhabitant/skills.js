@@ -8,6 +8,7 @@
 //   timeout_s  how long it may take; then it is stopped
 // Stopping is the same for every skill: Mindcraft's interrupt, which every Mindcraft skill checks.
 // Every skill ends in a SkillResult (interface.js) with a reason from FAIL_REASONS when it did not finish.
+import { standsOn, besideIt, hiddenBy, dropBelow } from './digging.js';
 import { FURNITURE } from './room.js';
 import * as skills from '../src/agent/library/skills.js';
 import * as mc from '../src/utils/mcdata.js';
@@ -111,15 +112,18 @@ export const SKILLS = {
       const b = bot.blockAt(new Vec3(a.x, a.y, a.z));
       if (!b) return [`the block at ${a.x} ${a.y} ${a.z} to be loaded`];
       // Asked before anything else: a refusal must not tell it what is behind a wall.
-      if (bot.inhabitant?.canSeeSpot && !bot.inhabitant.canSeeSpot(b.position)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}`];
+      if (bot.inhabitant?.canSeeSpot && !bot.inhabitant.canSeeSpot(b.position)) return [`to have seen the block at ${a.x} ${a.y} ${a.z}.${hiddenBy(bot, b.position)}`];
       if (['air', 'cave_air', 'void_air', 'water', 'lava'].includes(b.name)) return [`a block at ${a.x} ${a.y} ${a.z} (it is ${b.name})`];
       if (b.hardness == null || b.hardness < 0) return [`a block that can be broken (${b.name} cannot)`];
       if (a.on_purpose !== 'yes' && bot.inhabitant?.leftovers?.isOwn?.(b)) return [`on_purpose yes, for this is ${b.name} of its own building: broken, the building stands open there. go_to finds the way in and out by the door`];
       return [];
     },
     run: async (bot, a) => {
-      const name = bot.blockAt(new Vec3(a.x, a.y, a.z))?.name ?? ''; const had = inv(bot)[name] ?? 0; const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-      if (!(await skills.breakBlockAt(bot, a.x, a.y, a.z, true)) || !FURNITURE.test(name) || !item(name)) return;
+      const name = bot.blockAt(new Vec3(a.x, a.y, a.z))?.name ?? ''; const had = inv(bot)[name] ?? 0; const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const p = new Vec3(a.x, a.y, a.z); const look = (q) => bot.blockAt(q, false);
+      // nobody digs away the block under their own feet: one did, over a cave thirty blocks deep
+      if (standsOn(bot.entity.position, p)) { const s = besideIt(look, p, bot.entity.position); if (s) await skills.goToPosition(bot, s.x, s.y, s.z, 0.3); if (standsOn(bot.entity.position, p) && dropBelow(look, p) > 3) { skills.log(bot, `It stands on that block and found no place beside it to stand on, and under it the ground is open: it would fall. From firm ground beside it, it can be broken.`); return; } }
+      const broken = await skills.breakBlockAt(bot, a.x, a.y, a.z, true); const deep = broken ? dropBelow(look, p) : 0; if (deep > 3) skills.log(bot, `Under it the ground is open: ${deep >= 24 ? '24 blocks or more' : `${deep} blocks`} straight down.`);
+      if (!broken || !FURNITURE.test(name) || !item(name)) return;
       // a bed or a chest is taken down to be used again: it is picked up, and if that fails it is said (Toto walked off without his bed)
       const got = () => (inv(bot)[name] ?? 0) > had; for (let i = 0; i < 6 && !got(); i++) await pause(150);
       if (!got() && !bot.interrupt_code) { await skills.pickupNearbyItems(bot); for (let i = 0; i < 6 && !got(); i++) await pause(150); }
@@ -232,7 +236,7 @@ export const SKILLS = {
     timeout_s: 720, retry_when: ['sight', 'time'],
     needs: (bot) => {
       const miss = [];
-      if (!isNight(bot)) miss.push('night or a thunderstorm');
+      if (!isNight(bot)) { const t = NIGHT_FROM - (bot.time?.timeOfDay ?? 0); miss.push(`night or a thunderstorm${t > 0 ? `: no bed takes anybody by day, and it is ${t < 1200 ? `${Math.max(1, Math.round(t / 20))} seconds` : `${Math.round(t / 1200)} minutes`} yet until one does` : ''}`); }
       const bed = goodBed(bot); if (!bed) miss.push('a bed it has seen nearby');
       const o = bed && overBed((p) => bot.blockAt(p, false), bed.position); if (o) miss.push(`one free block above the bed at ${bed.position.x} ${bed.position.y} ${bed.position.z}: ${o.name} at ${o.x} ${o.y} ${o.z} lies right on it, and nobody can sleep under that. Dig that block away, or take the bed up and set it where it stands free${roomWords(bot, bed.name, bed.position)}`);
       return miss;
