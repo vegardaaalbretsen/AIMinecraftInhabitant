@@ -5914,7 +5914,8 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
     movements.scafoldingBlocks = [];
     let heading = null, heading_since = 0, heading_from = null, last_strike = 0, last_eat = 0, settled_since = 0;
     const avoid = []; // spots that turned out not to be reachable
-    let sheltered = false, shelter_tried = 0, shield_up = false, last_dodge = 0;
+    let sheltered = false, shelter_tried = 0, shield_up = false, last_dodge = 0, shore_tried = 0;
+    if (hostilesNear(bot, 40).some(e => e.name === 'drowned')) movements.liquidCost = 6; // not through the water they swim in, where there is a way by land
     const lowerShield = () => { if (shield_up) { bot.deactivateItem(); shield_up = false; } };
     const stop = () => { bot.pathfinder.setGoal(null); heading = null; };
     try {
@@ -6025,6 +6026,31 @@ export async function avoidEnemies(bot, distance=16, max_seconds=-1) {
             if (nearest < 3.2 && enemy.name !== 'creeper' && now - last_strike > 600) {
                 last_strike = now;
                 try { bot.attack(enemy); } catch (err) {/* gone */}
+            }
+            // in the water it first gets out, and by a way there is: the spots below are picked by where they lie, and a bot
+            // under a rock wall chose what lay behind it, again and again, two blocks from a low bank (Frida, two minutes)
+            if (bot.entity.isInWater && now - shore_tried > 2500) {
+                shore_tried = now;
+                const shore = new pf.goals.Goal(); const foes = hostilesNear(bot, 24).map(e => e.position.clone());
+                shore.isEnd = (node) => safeToStand(bot, new Vec3(node.x + 0.5, node.y, node.z + 0.5)) && foes.every(f => Math.hypot(f.x - node.x - 0.5, f.y - node.y, f.z - node.z - 0.5) > 3);
+                shore.heuristic = () => 0;
+                shore.hasChanged = () => false;
+                const way = await searchPath(bot, movements, shore, 250);
+                const end = way?.status === 'success' ? way.path[way.path.length - 1] : null;
+                if (end && !bot.interrupt_code) {
+                    heading = new Vec3(Math.floor(end.x) + 0.5, Math.floor(end.y), Math.floor(end.z) + 0.5); heading_since = Date.now(); heading_from = bot.entity.position.clone();
+                    bot.pathfinder.setMovements(movements);
+                    bot.pathfinder.setGoal(new pf.goals.GoalBlock(heading.x, heading.y, heading.z));
+                    while (bot.entity.isInWater && Date.now() - shore_tried < 6000 && !bot.interrupt_code) {
+                        const close = world.getNearestEntityWhere(bot, e => mc.isHostile(e) && e.name !== 'creeper', 3.2);
+                        if (close && Date.now() - last_strike > 600) { last_strike = Date.now(); try { bot.attack(close); } catch (err) {/* gone */} }
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    shore_tried = Date.now();
+                    stop();
+                    enemy = world.getNearestEntityWhere(bot, entity => mc.isHostile(entity), distance);
+                    continue;
+                }
             }
             // a heading the bot makes no way toward can't be reached: leave it out for a while
             if (heading && now - heading_since > 1500) {
