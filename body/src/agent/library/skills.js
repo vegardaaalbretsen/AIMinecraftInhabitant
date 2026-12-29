@@ -14,7 +14,7 @@ export function log(bot, message) {
     bot.output += message + '\n';
 }
 
-async function syncInventory(bot) {
+export async function syncInventory(bot) {
     /**
      * Ask the server for the bot's real inventory. The bot's own copy can drift, most often after crafting,
      * and then it holds items that don't exist, so later crafts and placements fail for no visible reason.
@@ -465,6 +465,13 @@ export async function smeltItem(bot, itemName, num=1, furnace_block=null, stay=t
         }
         const left = await furnace.takeInput();
         log(bot, `Took ${left?.count ?? input_item.count} ${mc.getItemName(input_item.type)} that was left in the cold furnace's input.`);
+    }
+
+    // one stack is all its slot holds: more than there is room for threw an error, with the window left open
+    const inside = furnace.inputItem()?.count ?? 0;
+    if (inside + num > 64) {
+        log(bot, inside ? `The furnace already holds ${inside} ${itemName}: there is room for ${64 - inside} more.` : `A furnace takes 64 at a time.`);
+        return await leave();
     }
 
     // fuel the furnace

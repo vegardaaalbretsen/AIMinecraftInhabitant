@@ -30,6 +30,12 @@ export function inSight(bot, what) {
 const dropped = (e) => { try { return e.getDroppedItem()?.name; } catch { return null; } };
 const young = (bot, e) => { try { return !!entityMeta(bot, e, 'baby'); } catch { return false; } };
 
+/** Goes up to a creature it saw at a spot, until it is in sight from near by or it stands there. A walk that is cut short is taken up again. */
+export async function goUpTo(bot, what, p, near = 10) {
+  for (let i = 0; i < 3 && !bot.interrupt_code && Math.hypot(bot.entity.position.x - p.x, bot.entity.position.z - p.z) > near + 2; i++) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(p.x, p.y, p.z, near)); } catch { /* once more, from here */ } }
+  return inSight(bot, what);
+}
+
 /** The end of a leg in the direction walked, turned by some degrees. */
 export function legEnd(from, way, turn, length = LEG) {
   const angle = Math.atan2(way[1], way[0]) + (turn * Math.PI) / 180;
@@ -77,7 +83,8 @@ async function search(bot, a) {
     if (!ended && !moved) ended = 'there was no way on';
   }
   // a creature moves on: go up to it, so it is still in sight when the next choice is made
-  if (a._found && !bot.registry.blocksByName[a.what] && !ANY.test(a.what) && !bot.interrupt_code) { try { await skills.goToGoal(bot, new pf.goals.GoalNear(a._found.x, a._found.y, a._found.z, 10)); } catch { /* as close as it got */ } a._found = inSight(bot, a.what) ?? a._found; }
+  if (a._found && !bot.registry.blocksByName[a.what] && !ANY.test(a.what) && !bot.interrupt_code) a._found = (await goUpTo(bot, a.what, a._found)) ?? a._found;
+  if (a._found && bot.registry.entitiesByName[a.what] && bot.inhabitant) (bot.inhabitant.spotted ??= new Map()).set(a.what, { ...a._found, at: Date.now() });
   const at = bot.entity.position.floored(); const walked = Math.round(bot.entity.position.xzDistanceTo(from));
   const told = a._found ? `saw ${a.what} at ${a._found.x} ${a._found.y} ${a._found.z}`
     : `${ended ?? 'cut off'}: did not find ${a.what} on ${walked} blocks ${a.direction}, from ${Math.floor(from.x)} ${Math.floor(from.z)} to ${at.x} ${at.z}${passed.size ? `; creatures it passed: ${[...passed.values()].slice(0, 8).map((o) => (o.kind === 'player' ? o.name : `${o.name} (at ${o.x} ${o.y} ${o.z})`)).join(', ')}` : ''}`;
