@@ -6,6 +6,8 @@ test('takes the recipe that costs least with what there is', () => {
   const book = { stick: [[{ planks: 2 }, { craftedCount: 4 }], [{ bamboo: 2 }, { craftedCount: 1 }]], planks: [[{ log: 1 }, { craftedCount: 4 }]] };
   const best = (have) => cheapest((n) => book[n] ?? null, (n) => have[n] ?? 0, (n) => ({ log: 2, bamboo: 15 }[n] ?? 60), 'stick').recipe[0];
   assert.deepEqual(best({}), { planks: 2 }); assert.deepEqual(best({ bamboo: 2 }), { bamboo: 2 });
+  const packed = { coal: [[{ coal_block: 1 }, { craftedCount: 9 }]], coal_block: [[{ coal: 9 }, { craftedCount: 1 }]] }; const coal = (have) => cheapest((n) => packed[n] ?? null, (n) => have[n] ?? 0, () => 60, 'coal').recipe;
+  assert.equal(coal({}), null, 'coal is not got by looking for a block of it'); assert.ok(coal({ coal_block: 1 }));
 });
 
 test('goes only the ways it is told, and no further', async () => {
