@@ -148,3 +148,11 @@ test('the path to a door lies on the ground, not on the porch over it, and a lad
   assert.ok(plan.columns.some((c) => c.x === porch.x && c.z === porch.z && c.own?.includes(porch.y))); const s = survey(world(full), { ...site, design: d }); assert.equal(s.right, s.total);
   assert.ok(matches({ name: 'ladder', getProperties: () => ({ facing: 'north' }) }, { block: 'ladder', props: { facing: 'east' } }));
 });
+
+test("the room round a building ends at the neighbour's, and so does its path: nothing of either comes down for it", () => {
+  const d = { ...design, decoration: [{ type: 'path_to_door', block: 'cobblestone', length: 4 }] }; const put = {}; for (let x = -1; x < 6; x++) for (let y = 65; y < 69; y++) for (const z of [2, 3]) put[`${x},${y},${z}`] = 'oak_planks';
+  const bot = world(put); bot.inhabitant = { leftovers: { isOwn: () => false } }; const plan = planFor(bot, { ...site, design: d }); const s = survey(bot, { ...site, design: d });
+  assert.ok(!plan.air.some((a) => put[`${a.x},${a.y},${a.z}`])); assert.ok(plan.columns.length && plan.columns.every((c) => c.z < 2)); assert.equal(s.stands.others.in_way, 0); assert.match(groundWords(s), /side by side as they are drawn/);
+  const over = { ...put, '2,66,-4': 'oak_planks' }; for (let z = -4; z < 2; z++) over[`5,67,${z}`] = 'oak_planks'; for (let x = 2; x < 6; x++) over[`${x},66,-4`] = 'oak_planks'; over['5,66,-3'] = 'oak_planks';
+  const b2 = world(over); b2.inhabitant = bot.inhabitant; assert.ok(survey(b2, { ...site, design: d }).stands.others.in_way >= 1, 'what stands in its walls does count');
+});
