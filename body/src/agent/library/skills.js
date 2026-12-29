@@ -4168,6 +4168,7 @@ export async function goToGoal(bot, goal) {
     }
 
     let final_movements = destructiveMovements;
+    let long_way = false;
 
     const pathfind_timeout = 1000;
     // a full search takes a while. under water that is breath, so look only briefly there
@@ -4206,6 +4207,12 @@ export async function goToGoal(bot, goal) {
         final_movements = nonDestructiveMovements;
         log(bot, `Found non-destructive path.`);
     }
+    else if (!bot.entity.isInWater && remaining_far(bot, goal) && !bot.interrupt_code && (await searchPath(bot, traceless, goal, LONG_SEARCH_MS))?.status === 'success') {
+        // a long way round takes thought. Setting out on half a way meant a bridge straight out over a valley, until the
+        // blocks ran out, and every later walk led to the end of that same bridge
+        final_movements = traceless; long_way = true;
+        log(bot, `Found a long way round that leaves everything as it is.`);
+    }
     else if (bot.pathfinder.getPathTo(destructiveMovements, goal, pathfind_timeout).status === 'success') {
         log(bot, `Found destructive path.`);
     }
@@ -4216,6 +4223,8 @@ export async function goToGoal(bot, goal) {
         const through = bot.pathfinder.getPathTo(destructiveMovements, goal, pathfind_timeout).status === 'success' && bot.entity.position.distanceTo(new Vec3(goal.x ?? Infinity, goal.y ?? 0, goal.z ?? 0)) < 24 && !(await walksOut(bot));
         destructiveMovements.mayBreakBuilt = through;
         if (through) log(bot, `There is no way but through a wall that somebody built: it breaks through.`);
+        // nobody begins a bridge without seeing that it reaches the other side
+        if (remaining_far(bot, goal)) { destructiveMovements.scafoldingBlocks = []; destructiveMovements.allow1by1towers = false; }
         log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
             (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}. Single blocks of rock break by hand too, slowly (\`dig\`).` : ''));
     }
@@ -4286,6 +4295,8 @@ export async function goToGoal(bot, goal) {
 
     prof_t1 = Date.now();
     bot.pathfinder.setMovements(final_movements);
+    const think_ms = bot.pathfinder.thinkTimeout;
+    if (long_way) { bot.pathfinder.thinkTimeout = LONG_SEARCH_MS + 3000; bot.modes?.pause?.('unstuck'); } // it stands and thinks
     const remaining = () => goal.heuristic(bot.entity.position.floored());
     let closest = remaining();
     let swam_to_shore = false;
@@ -4330,6 +4341,7 @@ export async function goToGoal(bot, goal) {
         // we need to catch so we can clean up, then rethrow the error
         throw stuck_error ?? err;
     } finally {
+        if (long_way) { bot.pathfinder.thinkTimeout = think_ms; bot.modes?.unpause?.('unstuck'); }
         clearInterval(doorCheckInterval);
         clearInterval(stallInterval);
         bot.removeListener('diggingCompleted', onDigCompleted);
@@ -4437,6 +4449,10 @@ async function drainFallingColumn(bot) {
     await new Promise(resolve => setTimeout(resolve, 400));
     return carried() > before;
 }
+
+const LONG_SEARCH_MS = 12000;
+/** Whether a goal is so far off that half a way there may lead anywhere. */
+function remaining_far(bot, goal) { return goal.x !== undefined && goal.z !== undefined && Math.hypot(goal.x - bot.entity.position.x, goal.z - bot.entity.position.z) > 24; }
 
 async function searchPath(bot, movements, goal, timeout) {
     /**
