@@ -14,6 +14,7 @@ import { describeInVain, inVain } from './tries.js';
 import { buildings, describeBuildings, tornDown, ownAmong, lostWords } from './buildings.js';
 import { missing } from './instincts.js';
 import { look, lookWords, lately, mistaken, EYE } from './looking.js';
+import { describeDays, describeSore } from './stock.js';
 import { placesByKind, describeKinds } from './kinds.js';
 import { secondThought } from './second.js';
 import { describeKnown, namedPlaces, diggings, isOwn, putItself, namesToKeep } from './places.js';
@@ -598,7 +599,7 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: [satStill(this.log), describeInVain(inVain(this.log, p.where))].filter(Boolean).join('\n'), kinds: placesByKind(this.log, { bed: this.state.home, bedGone: !!this.#homeState()?.gone }), known: [...describeCommons(this.log, p.where, (n) => this.talker.called(n), diggings(this.log)), ...describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin)], built: [describeBuildings(buildings(this.log)), lately(this.log)].filter(Boolean).join('\n') };
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: [describeDays(this.log, p.where?.mc_day), satStill(this.log), describeInVain(inVain(this.log, p.where))].filter(Boolean).join('\n'), kinds: placesByKind(this.log, { bed: this.state.home, bedGone: !!this.#homeState()?.gone }), known: [...describeCommons(this.log, p.where, (n) => this.talker.called(n), diggings(this.log)), ...describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin)], built: [describeBuildings(buildings(this.log)), lately(this.log), describeSore(this.log)].filter(Boolean).join('\n') };
     const { places, lost, woke, sat, built, known } = this.own;
     return { night_rule: p.is_day === false || (p.where?.mc_time ?? 0) >= 11000 ? this.nightRule : null, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeFood(this.log, p, [...this.possessions.chests.values()]), describeKinds(this.own.kinds, p.where), describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].filter(Boolean).join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
@@ -1111,18 +1112,18 @@ export class Mind {
     this.norepeat.record(skill, args, result, before, after); if (inWay.length) this.#toreDown(inWay, resultId);
     this.#progress(skill, result, after);
     this.#save();
-    if (skill === 'build') await this.#stepBack(result, after, resultId);
+    if (skill === 'build') await this.#stepBack(result, after, resultId); await this.#lookOver(after, resultId);
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
   }
 
   /** What the picture shows it, and how it strikes it. A picture nobody could read is no reason to stop. */
-  async #sees(result, at, cause, b = null) {
-    const { file, from } = result.details; b ??= buildings(this.log).findLast((o) => at.x >= o.ground.x[0] - 3 && at.x <= o.ground.x[1] + 3 && at.z >= o.ground.z[0] - 3 && at.z <= o.ground.z[1] + 3) ?? null;
+  async #sees(result, at, cause, b = null, whole = false) {
+    const { file, from } = result.details; if (!whole) b ??= buildings(this.log).findLast((o) => at.x >= o.ground.x[0] - 3 && at.x <= o.ground.x[1] + 3 && at.z >= o.ground.z[0] - 3 && at.z <= o.ground.z[1] + 3) ?? null;
     try {
-      const l = await look(this.queue, { name: this.character.name, sheet: this.character.sheet, from, at, facts: b ? (b.done ? 'It has finished building it.' : 'It is still at work on it: what has not been built yet is not broken.') : null, there: this.#standsAt(at) }, file, { eventId: cause, maxTokens: this.#maxTokens('eyes', 6000) });
+      const l = await look(this.queue, { name: this.character.name, sheet: this.character.sheet, from, at, facts: whole ? 'This is the whole place where it lives: what it has built, the ground around, and all that it and others have left there. Look at all of it as one place, and not at one building only.' : b ? (b.done ? 'It has finished building it.' : 'It is still at work on it: what has not been built yet is not broken.') : null, there: this.#standsAt(at) }, file, { eventId: cause, maxTokens: this.#maxTokens('eyes', 6000) });
       l.mistaken = mistaken(l, (this.lastFurniture ?? []).filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= 16).map((f) => f.name));
-      this.#record('looked_at', { eye: EYE, at: { x: at.x, y: at.y, z: at.z }, from, file: String(file).split(/[\\/]/).pop(), ...l }, cause); this.own = null;
+      this.#record('looked_at', { eye: EYE, at: { x: at.x, y: at.y, z: at.z }, from, file: String(file).split(/[\\/]/).pop(), ...(whole ? { whole } : {}), ...l }, cause); this.own = null;
       return { ...result, details: { ...result.details, told: lookWords(l) } };
     } catch (e) { this.#record('mind_error', { where: 'eyes', message: String(e?.message ?? e).slice(0, 300) }, cause); return { ...result, details: { ...result.details, told: 'it looked, and could not make out what it saw' } }; }
   }
@@ -1131,6 +1132,18 @@ export class Mind {
   #standsAt(at) {
     const near = (this.lastFurniture ?? []).filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= 16).map((f) => `${f.name} at ${f.x} ${f.y} ${f.z}`);
     return near.length ? `${near.join('; ')}. No other bed, chest, table or furnace is known there.` : 'No bed, chest, table or furnace is known there.';
+  }
+
+  /** Once a day, in the light, it looks over the whole place where it lives, as anybody does who comes out of the door in the morning, and thinks of how its days go. */
+  async #lookOver(p, cause) {
+    const w = p?.where; const b = this.state.home; if (!b || w?.mc_day == null || p.is_day !== true || w.mc_time > 9000 || this.overDay === w.mc_day || Math.hypot(w.x - b.x, w.y - b.y, w.z - b.z) > 40) return;
+    if ((p.health ?? 0) < 12 || (p.entities ?? []).some((e) => e.hostile) || this.reflex || this.held) return;
+    if (this.log.db.prepare("SELECT 1 FROM events WHERE kind = 'looked_at' AND mc_day = ? AND json_extract(details, '$.whole') = 1 LIMIT 1").get(w.mc_day)) { this.overDay = w.mc_day; return; }
+    this.overDay = w.mc_day; const at = { x: Math.round(b.x), y: Math.round(b.y) + 1, z: Math.round(b.z) };
+    let r; try { r = await this.body.doSkill('look_at', { ...at, distance: 26 }, 180); } catch (e) { if (e instanceof BodyGoneError) throw e; return; }
+    if (!r?.ok || !r.details?.file) return; r = await this.#sees(r, at, cause, null, true); this.state.results.push(compact(r));
+    const l = this.log.recent(1, 'looked_at').at(-1); if (l?.cause_id !== cause || !l.details.whole) return; this.own = null;
+    this.#wake(`${this.character.name} looked over the whole place where ${this.character.name} lives, and thought of how the last days went. ${lookWords(l.details)} ${describeDays(this.log, w.mc_day) ?? ''}`.trim(), l.id, false);
   }
 
   /** Whoever builds steps back now and then and looks at what is coming of it: by day, unhurt, with nothing after it, once a good piece has been added. */
