@@ -4,12 +4,16 @@ import { EventLog } from '../mind/log.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { views, did, page, aimAt, lastReport, flag } from './observe.js';
+import { views, did, page, aimAt, lastReport, flag, landThere } from './observe.js';
 
 test('holds a new report against the newest one on the same lives', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'observe-')); const put = (f, who, what) => writeFileSync(path.join(dir, f), JSON.stringify({ at: f, problems: [{ what }], facts: { people: { [who]: {} } } }));
   try { assert.equal(lastReport(dir, ['a']), null); put('2026-01-01T01.json', 'a', 'old'); put('2026-01-01T02.json', 'a', 'new'); put('2026-01-01T03.json', 'b', 'others'); writeFileSync(path.join(dir, '2026-01-01T04.json'), '{'); assert.equal(lastReport(dir, ['a', 'c']).problems[0].what, 'new'); } finally { rmSync(dir, { recursive: true }); }
   assert.equal(lastReport(path.join(dir, 'gone'), ['a']), null);
+});
+
+test('waits for the land before the picture, and says how much did not come', async () => {
+  let come = 0; const bot = { world: { getColumn: (x) => come > 3 || x < 0 } }; assert.equal(await landThere(bot, { x: 0, z: 0 }, async () => { come++; }), 0); assert.ok(come > 3); assert.equal(await landThere({ world: { getColumn: () => null } }, { x: 0, z: 0 }, async () => {}, 2), 81);
 });
 
 test('takes its flags out of the names', () => {

@@ -19,6 +19,7 @@ export function whyNotHeld(bot, name, p) {
   const n = (x, y, z) => bot.blockAt(p.offset(x, y, z), false)?.name; const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => n(x, 0, z)); const under = n(0, -1, 0); const about = [...new Set(sides.filter((s) => s && !/air$/.test(s)))].join(', ') || 'only air';
   if (name === 'ladder' && !sides.some(whole)) return `A ladder hangs on the side of a whole block and on nothing else. Beside this place there is ${about}`;
   if (/torch$/.test(name) && !sides.some(whole) && !whole(under) && !/_fence$|_wall$|_slab$|_stairs$|glass/.test(under ?? '')) return `A torch stands on a whole block or hangs on the side of one. Beside this place there is ${about}, and under it ${under ?? 'nothing'}`;
+  const over = n(0, 1, 0); if (/_door$/.test(name) && over && !/air$/.test(over)) return `A door is two blocks high, and over this place there is ${over}`;
   if (/_door$/.test(name) && !whole(under)) return `A door stands on a whole block, and under this place there is ${under ?? 'nothing'}`;
   if (/sapling$|flower|tulip|poppy|dandelion|orchid|allium|daisy/.test(name) && !/dirt$|grass_block|podzol|mud|moss|farmland/.test(under ?? '')) return `A plant stands on earth or grass, and under this place there is ${under ?? 'nothing'}`;
   return null;

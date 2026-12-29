@@ -18,6 +18,8 @@ const LOOSE_THINGS = /_bed$|chest$|barrel$|furnace$|smoker$|crafting_table$|torc
 const MEANT = /^(place|clear_site|make_way)$/; // set there to be there
 const TRUNK = /^(?!stripped).*_log$/; // what is left standing of a tree when its crown is gone
 const EMPTY = (b) => !b || b.boundingBox !== 'block';
+/** A flower or a carpet stands there though one walks through it: one wall was a block short for an hour, of a flower that had been there all along. */
+const GONE = (b, block) => EMPTY(b) && b?.name !== block;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const TALL = 3;       // blocks: a pillar somebody else left is noticed from this height
 const TOLD = 6;
@@ -86,11 +88,11 @@ export function installLeftovers(bot, { file = null, builtFile = null } = {}) {
   /** Gone from what it has built, whoever did it: as far as the place is in sight of it now. */
   const gone = () => {
     const out = []; const me = bot.entity?.position; if (!me) return out;
-    for (const [k, block] of built) { const [x, y, z] = k.split(',').map(Number); if (Math.hypot(x - me.x, z - me.z) > 48) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && EMPTY(b)) out.push({ x, y, z, block, distance: Math.round(Math.hypot(x - me.x, y - me.y, z - me.z)) }); }
+    for (const [k, block] of built) { const [x, y, z] = k.split(',').map(Number); if (Math.hypot(x - me.x, z - me.z) > 48) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && GONE(b, block)) out.push({ x, y, z, block, distance: Math.round(Math.hypot(x - me.x, y - me.y, z - me.z)) }); }
     return out.sort((a, b) => a.distance - b.distance);
   };
   /** Takes back that something is meant to stand there, where nothing stands any more. @param {(c:{x:number,y:number,z:number})=>boolean} where */
-  const forget = (where) => { let n = 0; for (const k of [...built.keys()]) { const [x, y, z] = k.split(',').map(Number); if (!where({ x, y, z })) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && EMPTY(b)) { built.delete(k); n++; } } if (n) builtChanged = true; return n; };
+  const forget = (where) => { let n = 0; for (const k of [...built.keys()]) { const [x, y, z] = k.split(',').map(Number); if (!where({ x, y, z })) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && GONE(b, built.get(k))) { built.delete(k); n++; } } if (n) builtChanged = true; return n; };
   /** Whether it stands in a building of its own: walls of it on every side and something of it overhead. */
   const indoors = () => {
     const p = bot.entity?.position?.floored(); if (!p) return false; const has = (x, y, z) => built.has(`${x},${y},${z}`);
@@ -142,7 +144,7 @@ async function mend(bot, a) {
     if (bot.interrupt_code || Date.now() - begun > 240_000) break;
     const has = (n) => bot.inventory.items().some((i) => i.name === n); const block = has(g.block) ? g.block : a.with && has(a.with) ? a.with : null;
     if (!block) { lacks[g.block] = (lacks[g.block] ?? 0) + 1; continue; }
-    await skills.placeBlock(bot, block, g.x, g.y, g.z, 'side', true); if (!EMPTY(bot.blockAt(new Vec3(g.x, g.y, g.z), false))) { put++; bot.inhabitant.leftovers.keep({ ...g, block }); }
+    await skills.placeBlock(bot, block, g.x, g.y, g.z, 'side', true); if (!GONE(bot.blockAt(new Vec3(g.x, g.y, g.z), false), block)) { put++; bot.inhabitant.leftovers.keep({ ...g, block }); }
   }
   const l = Object.entries(lacks).map(([k, n]) => `${n} ${k}`).join(', '); const told = `${put} of ${a._gone.length} blocks put back${l ? `; it carries no more of: ${l}` : ''}`;
   if (put < a._gone.length) skills.log(bot, told); return { told, put };
@@ -154,7 +156,7 @@ export const LEFTOVER_SKILLS = {
     args: { with: 'string?' }, timeout_s: 300, retry_when: ['inventory', 'body'],
     needs: (bot, a) => { a._gone = (bot.inhabitant?.leftovers?.gone?.() ?? []).filter((g) => g.distance <= 24); if (!a._gone.length) return ['something that is gone from what it has built, within 24 blocks']; const kinds = [...new Set(a._gone.map((g) => g.block))]; return [...kinds, a.with].some((k) => k && bot.inventory.items().some((i) => i.name === k)) ? [] : [`any of ${kinds.join(', ')} in its inventory, or another block it does carry, named in with`]; },
     run: mend,
-    done: (bot, a) => !!a._gone && a._gone.every((g) => !EMPTY(bot.blockAt(new Vec3(g.x, g.y, g.z), false))),
+    done: (bot, a) => !!a._gone && a._gone.every((g) => !GONE(bot.blockAt(new Vec3(g.x, g.y, g.z), false), g.block)),
   },
   take_down: {
     description: 'Take down a pillar, a row or a heap of loose blocks that stands at x y z, all of it at once, and pick up the blocks: what was put up only to climb, cross or close something. High ones are taken from the top.',

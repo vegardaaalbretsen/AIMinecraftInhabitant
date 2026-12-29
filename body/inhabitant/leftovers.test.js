@@ -33,5 +33,6 @@ test('a hole in its own building is noticed until it is filled, no path leads th
 test('what an old drawing had there and is gone is let go of; what stands stays its own', () => {
   const { w, set, at } = world(); const bot = new EventEmitter(); bot.blockAt = at; bot.entity = { position: new Vec3(0, 64, 0) }; installLeftovers(bot); const l = bot.inhabitant.leftovers;
   for (const x of [0, 1, 9]) { set(x, 64, 0, 'oak_planks'); l.keep({ x, y: 64, z: 0, block: 'oak_planks' }); } w.delete('0,64,0'); w.delete('9,64,0'); assert.equal(l.gone().length, 2);
+  const seen = bot.blockAt; bot.blockAt = (p) => (p.x === 3 && p.y === 64 && p.z === 0 ? { name: 'wildflowers', boundingBox: 'empty', position: p } : seen(p)); l.keep({ x: 3, y: 64, z: 0, block: 'wildflowers' }); assert.equal(l.gone().length, 2, 'a flower that stands is not gone');
   assert.equal(l.forget((c) => c.x < 5), 1); assert.deepEqual(l.gone().map((g) => g.x), [9]); assert.equal(l.isOwn(at(new Vec3(1, 64, 0))), true);
 });
