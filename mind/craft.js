@@ -10,7 +10,7 @@ export function craftOf(log, character, called = (n) => n) {
 }
 
 /** What somebody is good at, as those who live with them know: the headings of what they know, not what is under them. */
-export const goodAt = (character) => [...String(character?.knows ?? '').matchAll(/^\*\*(.+?)\.?\*\*/gm)].map((m) => m[1].toLowerCase());
+export const goodAt = (character) => [...String((character && 'own_knows' in character ? character.own_knows : character?.knows) ?? '').matchAll(/^\*\*(.+?)\.?\*\*/gm)].map((m) => m[1].toLowerCase());
 
 /** Who could be asked how something is done, or null. @param {{called:string, good_at?:string[]}[]} kin */
 export const teachers = (kin) => { const l = kin.filter((k) => k.good_at?.length); return l.length ? l.map((k) => `${k.called} knows a great deal about how things are built and made: ${k.good_at.join(', ')}. ${k.called} can be asked how something is done, over the chat, and what is explained stays known.`).join(' ') : null; };

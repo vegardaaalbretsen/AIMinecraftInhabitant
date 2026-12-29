@@ -39,6 +39,12 @@ export function reachable(host, port, timeoutMs = 3000) {
   });
 }
 
+/** What everybody knows who has lived in this world for a while, and over it what somebody knows better: its own words on a matter take the place of the common ones. */
+export function withCommon(own, common) {
+  const parts = (t) => String(t ?? '').replace(/\r/g, '').split(/\n\n+/).map((x) => x.trim()).filter(Boolean); const head = (x) => x.match(/^\*\*(.+?)\.?\*\*/)?.[1]; const mine = parts(own); const has = new Set(mine.map(head));
+  return [...mine, ...parts(common).filter((x) => !has.has(head(x)))].join('\n\n');
+}
+
 /** Reads a character sheet. The name in prompts is the sheet's name, even when the test bot joins under another. */
 export function loadCharacter(id) {
   const sheet = readFileSync(path.join(ROOT, 'characters', `${id}.md`), 'utf8');
@@ -47,8 +53,9 @@ export function loadCharacter(id) {
   // Read from the sheet once by tools/temper.js and kept beside it, so every copy of a character feels the same.
   const file = path.join(ROOT, 'characters', `${id}.temper.json`);
   // what it has learned of how things are done, for those who have: never what to do (characters/<id>.knows.md)
-  const known = path.join(ROOT, 'characters', `${id}.knows.md`); const knows = existsSync(known) ? readFileSync(known, 'utf8').trim() : null;
-  return { id, name, sheet, knows, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
+  const known = path.join(ROOT, 'characters', `${id}.knows.md`); const own = existsSync(known) ? readFileSync(known, 'utf8').trim() : null;
+  const knows = withCommon(own, readFileSync(path.join(ROOT, 'characters', 'common.knows.md'), 'utf8'));
+  return { id, name, sheet, knows, own_knows: own, temper: temperament(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null) };
 }
 
 /** The other characters in the same world: under which name each joins, and what it is called. */

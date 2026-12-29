@@ -52,7 +52,7 @@ Answer with JSON only, in this order:
 - intends: what your line says you are about to do or have agreed to, if it is not what you are doing now as told above. It should be null: what you do next is not settled while you talk, so do not announce it.
 - reply: your line. Leave it empty ("") when the line was not meant for you, or when you would rather say nothing.${s.last ? `\n\nYou two have talked for a while now. Say a last word and go on with what you were doing, or leave reply empty.` : ''}`;
   const user = `# Who you are\n${s.sheet.trim()}
-${s.knows ? `\n# What you know of how things are done\nNot everybody knows this. You can explain it in your own words to whoever asks, or who is plainly making it hard for themselves: one thing at a time, exactly enough that they could do it themselves.\n${s.knows}\n` : ''}${s.teachers ? `\n# Who knows more\n${s.teachers}\n` : ''}
+${s.knows ? `\n# What you know of how things are done\nNot everybody thinks of all this. You can explain it in your own words to whoever asks, or who is plainly making it hard for themselves: one thing at a time, exactly enough that they could do it themselves.\n${s.knows}\n` : ''}${s.teachers ? `\n# Who knows more\n${s.teachers}\n` : ''}
 # How things are with you now\n${s.now}
 
 # ${s.who}\n${s.person}

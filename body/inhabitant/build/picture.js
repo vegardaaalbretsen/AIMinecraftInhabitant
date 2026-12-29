@@ -2,6 +2,7 @@
 // through the middle, drawn in signs, with what the drawing itself shows: which places inside can be walked to, and
 // which lie beyond the light. Nobody can judge a shape from numbers alone. No word here says whether it is beautiful.
 import { compile } from './compile.js';
+import { unheld } from './holds.js';
 
 const SIGNS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnopqrstuvwxyz0123456789@&%$=+*~';
 const FIXED = [[/_door$/, 'D'], [/_bed$/, 'B'], [/^ladder$/, 'H'], [/glass/, 'O'], [/torch|lantern/, 'i'], [/chest$|barrel$/, 'C']];
@@ -47,7 +48,10 @@ export function picture(design, info) {
     out.push(`Cut through the middle, at across ${cx} (the front is to the right):\n${rows(ys.map((y) => range(z0, z1).reverse().map((z) => (at.has(key(cx, y, z)) ? sign(at.get(key(cx, y, z))) : inside.has(key(cx, y, z)) ? '.' : ' '))))}`);
   }
   const walk = design.kind === 'building' ? walkWords(at, inside) : null; if (walk) out.push(walk.words);
-  return { questions: [], picture: out.join('\n\n'), shut: walk?.shut ?? false };
+  const slit = {}; for (const b of p.blocks) if (b.cuts_wall) { const s = slit[`${b.block} ${b.up} ${b.part}`] ??= { block: b.block, up: b.up, part: b.part, n: 0 }; s.n++; }
+  const gaps = Object.values(slit).filter((s) => s.n >= 2); if (gaps.length) out.push(`Where the outer walls are not whole: ${gaps.map((s) => `${s.n} ${s.block} (${s.part}) stand IN the wall at up ${s.up}, in place of whole blocks, and leave it half open there`).join('; ')}. The roof begins at up ${(design.floors ?? 1) * ((design.wall_height ?? 3) + 1)}.`);
+  const loose = unheld(p.blocks); const questions = loose.length ? [`The ladder does not hold at up ${loose.map((b) => b.y).join(', ')}: a ladder hangs only on a whole block, and behind it there is ${[...new Set(loose.map((b) => (b.behind ? `${b.behind} (${b.of})` : 'nothing')))].join(' and ')}. What should stand behind it there?`] : [];
+  return { questions, picture: out.join('\n\n'), shut: walk?.shut ?? false };
 }
 
 /** Where one can stand inside, which of it the door leads to, and how far the light reaches. */

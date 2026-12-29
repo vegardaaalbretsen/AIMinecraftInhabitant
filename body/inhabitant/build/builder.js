@@ -4,6 +4,7 @@
 //
 // Nothing is kept between runs but the design and where it stands: building again compiles the same blocks,
 // skips what is already right and does the rest. So stopping, a crash or missing materials only pause it.
+import { whyNotHeld } from './holds.js';
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import * as skills from '../../src/agent/library/skills.js';
@@ -28,7 +29,16 @@ let infoCache = null;
 const info = (bot) => (infoCache ??= blockInfo(bot.version));
 
 const ROUND_IT = 'the cleared ground round the building'; // compile.js
-export function planFor(bot, a) {
+/** The drawing in the world, with what was changed by hand since left as it was made (hand.js). */
+export function planFor(bot, a, begin = false) {
+  const plan = drawnPlan(bot, a); const hand = bot.inhabitant?.hand; if (!hand || a.as_drawn === 'yes' || !plan.blocks.length) return plan;
+  const { kept, by_hand } = hand.over(plan.blocks, { begin }); if (!by_hand.length) return plan;
+  for (const b of by_hand) if (plan.materials?.[b.drawn]) plan.materials[b.drawn]--;
+  const own = new Set(by_hand.filter((b) => b.now !== 'air').map(key)); plan.air = plan.air.filter((s) => !own.has(key(s)));
+  return Object.assign(plan, { blocks: kept, by_hand });
+}
+
+function drawnPlan(bot, a) {
   const plan = compile(a.design, { x: a.x, y: a.y, z: a.z, facing: a.facing }, info(bot));
   // The room it would like round it ends where the neighbour's house begins, and so does a path: two whose walls stood
   // apart took the porch and the eaves off each other all morning, for nothing but free air.
@@ -250,7 +260,7 @@ export function forgetOld(bot, plan, level) {
  * @param {any} bot @param {{design:object, x:number, y:number, z:number, facing:string, build_id?:string|number}} a
  */
 export async function build(bot, a) {
-  const plan = planFor(bot, a);
+  const plan = planFor(bot, a, true);
   if (plan.questions.length) throw new Error(`The design leaves open: ${plan.questions.join(' ')}`);
   const emit = bot.inhabitant?.emit ?? (() => {});
   forgetOld(bot, plan, a.y);
@@ -386,16 +396,16 @@ export async function build(bot, a) {
   stats.wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
   stats.failed = stats.failed.filter((f) => bot.blockAt(new Vec3(f.x, f.y ?? 0, f.z))?.name !== f.block).slice(-10);
   // what is left and why: one built sixteen times on a ladder with nothing behind it, and was only ever told "not finished"
-  const told = notPlaced(plan.blocks.filter((b) => !b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)), stats.failed);
+  const told = notPlaced(plan.blocks.filter((b) => !b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)), stats.failed, bot);
   if (told && !stats.out_of && !bot.interrupt_code) { skills.log(bot, told); stats.stuck = stats.failed.length > 0; }
   return stats;
 }
 
 /** Which blocks of the design do not stand, and what was in the way, in words. @param {any[]} wrong @param {any[]} failed */
-export function notPlaced(wrong, failed) {
+export function notPlaced(wrong, failed, bot = null) {
   if (!wrong.length) return null;
   const by = new Map();
-  for (const b of wrong) { const f = failed.find((x) => x.x === b.x && x.y === b.y && x.z === b.z); const why = f ? f.why.replace(/ at \(-?\d+, -?\d+, -?\d+\)/g, ' there').replace(/[.\s]+$/, '') : 'no reason seen'; const k = `${b.block}|${why}`; by.set(k, [...(by.get(k) ?? []), b]); }
+  for (const b of wrong) { const f = failed.find((x) => x.x === b.x && x.y === b.y && x.z === b.z); const held = bot && whyNotHeld(bot, b.block, new Vec3(b.x, b.y, b.z)); const why = held ? held : f ? f.why.replace(/ at \(-?\d+, -?\d+, -?\d+\)/g, ' there').replace(/[.\s]+$/, '') : 'no reason seen'; const k = `${b.block}|${why}`; by.set(k, [...(by.get(k) ?? []), b]); }
   const parts = [...by].slice(0, 5).map(([k, l]) => { const [block, why] = k.split('|'); return `${l.length} ${block} (${l[0].part}) at ${l.slice(0, 4).map((b) => `${b.x} ${b.y} ${b.z}`).join(', ')}${l.length > 4 ? ' and more' : ''}: ${why}`; });
   return `Not as drawn yet: ${parts.join('; ')}. Building again places the same blocks: where one cannot stand as it is drawn, something there or the drawing has to change first.`;
 }
@@ -408,7 +418,7 @@ function leftovers(bot, plan, groundY, want) {
   const out = [];
   for (let x = Math.min(...xs) - 3; x <= Math.max(...xs) + 3; x++) for (let z = Math.min(...zs) - 3; z <= Math.max(...zs) + 3; z++) {
     for (let y = groundY + 1; y <= plan.size.top + 1; y++) {
-      if (want.has(`${x},${y},${z}`)) continue;
+      if (want.has(`${x},${y},${z}`) || plan.by_hand?.some((b) => b.x === x && b.y === y && b.z === z)) continue;
       if (y === groundY && foundation.has(`${x},${z}`)) continue;
       if (SCAFFOLD.includes(bot.blockAt(new Vec3(x, y, z))?.name)) out.push(`${x},${y},${z}`);
     }

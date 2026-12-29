@@ -73,7 +73,7 @@ export const GROWING = {
         if (await sowAt(bot, p, a.seed)) { a._sown++; if (!watered(at, p)) dry++; } else failed++;
       }
       if (!a._sown && !failed && standing) skills.log(bot, `Something grows on all ${standing} blocks of it already.`);
-      return { sown: a._sown, crop, tilled, ...(standing ? { already_growing: standing } : {}), ...(dry ? { without_water_near: dry } : {}), ...(failed ? { failed } : {}) };
+      return { sown: a._sown, crop, tilled, ...(standing ? { already_growing: standing } : {}), ...(dry ? { without_water_near: dry, told: `${dry} of the ${a._sown} blocks sown have no water within four blocks at their height: they grow slowly there, and the earth dries out` } : {}), ...(failed ? { failed } : {}) };
     },
     done: (_bot, a) => a._sown > 0,
   },
