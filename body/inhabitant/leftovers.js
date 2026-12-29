@@ -15,7 +15,8 @@ const LOOSE = new RegExp(`^(${[...SCAFFOLD, 'stone', 'gravel', 'sand', 'coarse_d
 // Somebody has made this, whoever it was: no path leads through it. Its own walls of plain stone it knows by their place.
 const MADE = /_planks$|brick|glass|_door$|_stairs$|_slab$|_fence(_gate)?$|_wall$|_wool$|polished|^stripped|^smooth_|lantern|ladder|_sign$|trapdoor|concrete/;
 const LOOSE_THINGS = /_bed$|chest$|barrel$|furnace$|smoker$|crafting_table$|torch$|_sign$|_carpet$/; // moved about in a home: gone from its place is no damage
-const MEANT = /^(place|clear_site)$/; // set there to be there
+const MEANT = /^(place|clear_site|make_way)$/; // set there to be there
+const TRUNK = /^(?!stripped).*_log$/; // what is left standing of a tree when its crown is gone
 const EMPTY = (b) => !b || b.boundingBox !== 'block';
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const TALL = 3;       // blocks: a pillar somebody else left is noticed from this height
@@ -45,8 +46,9 @@ export function shapeOf(g) {
 export function barePillars(blockAt, seen) {
   const free = (x, y, z) => SIDES.every(([dx, dz]) => EMPTY(blockAt(new Vec3(x + dx, y, z + dz)))); const out = [];
   for (const b of seen) {
-    if (!LOOSE.test(b.name) || !EMPTY(blockAt(new Vec3(b.x, b.y + 1, b.z)))) continue;
-    const cells = []; for (let y = b.y; free(b.x, y, b.z); y--) { const c = blockAt(new Vec3(b.x, y, b.z)); if (!c || !LOOSE.test(c.name)) break; cells.push({ x: b.x, y, z: b.z, block: c.name }); }
+    const loose = (n) => LOOSE.test(n) || (TRUNK.test(b.name) && n === b.name);
+    if (!loose(b.name) || !EMPTY(blockAt(new Vec3(b.x, b.y + 1, b.z)))) continue;
+    const cells = []; for (let y = b.y; free(b.x, y, b.z); y--) { const c = blockAt(new Vec3(b.x, y, b.z)); if (!c || !loose(c.name)) break; cells.push({ x: b.x, y, z: b.z, block: c.name }); }
     if (cells.length >= TALL) out.push(cells);
   }
   return out;
@@ -102,7 +104,7 @@ export function installLeftovers(bot, { file = null, builtFile = null } = {}) {
 /** Its own, wherever they are, and bare pillars in sight that it does not remember putting up; the nearest first. */
 export function leftoversTold(bot, near = []) {
   const own = bot.inhabitant?.leftovers?.standing?.() ?? []; const mine = new Set(own.map(key)); const me = bot.entity.position; const far = (g) => Math.round(Math.hypot(g.x - me.x, g.z - me.z));
-  const all = [...groups(own).map((g) => ({ ...shapeOf(g), own: true })), ...barePillars((p) => bot.blockAt(p, false), near).filter((g) => !g.some((c) => mine.has(key(c)))).map((g) => ({ ...shapeOf(g), own: false }))].map((g) => ({ ...g, distance: far(g) })).sort((a, b) => a.distance - b.distance);
+  const all = [...groups(own).map((g) => ({ ...shapeOf(g), own: true })), ...barePillars((p) => bot.blockAt(p, false), near).filter((g) => !g.some((c) => mine.has(key(c)) || bot.inhabitant?.leftovers?.isOwn?.({ position: c }))).map((g) => ({ ...shapeOf(g), own: false }))].map((g) => ({ ...g, distance: far(g) })).sort((a, b) => a.distance - b.distance);
   const about = all.filter((g) => g.distance <= 32);
   return { list: all.slice(0, TOLD), total: all.length, blocks: all.reduce((s, g) => s + g.blocks, 0), near: about.length, near_blocks: about.reduce((s, g) => s + g.blocks, 0) };
 }

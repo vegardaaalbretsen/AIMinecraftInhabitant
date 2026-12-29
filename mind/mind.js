@@ -16,8 +16,10 @@ import { missing } from './instincts.js';
 import { look, lookWords, lately, mistaken, EYE } from './looking.js';
 import { placesByKind, describeKinds } from './kinds.js';
 import { secondThought } from './second.js';
-import { describeKnown, isOwn, putItself, namesToKeep } from './places.js';
+import { describeKnown, namedPlaces, diggings, isOwn, putItself, namesToKeep } from './places.js';
 import { ASK, askProblem } from './ask.js';
+import { SHARE, shareLine, shareProblem, toldIn, commons, describeCommons } from './commons.js';
+import { describeFood } from './food.js';
 import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
@@ -85,7 +87,8 @@ export class Mind {
       now: () => this.#telling(), where: () => this.state.perception?.where ?? null, online: () => this.state.perception?.online ?? null, onRequest: (r) => this.#asked(r) });
     this.names = [character?.name, botName].filter(Boolean); this.kin = kin;
     this.bound = kin.filter((k) => character?.temper?.bound_to?.[k.called] > 0).map((k) => ({ ...k, strong: Math.min(1.7, character.temper.bound_to[k.called]) }));
-    this.nightRule = nightSkips ? 'When everybody who is in this world lies in bed at the same time, the night is over within seconds, for all of them; one who stays up keeps the night going for everybody. Who means to sleep and who does not can only be known by asking in the chat.' : null;
+    const share = nightSkips === true ? 100 : Number(nightSkips) || 101;
+    this.nightRule = share > 100 ? null : share === 100 ? 'When everybody who is in this world lies in bed at the same time, the night is over within seconds, for all of them; one who stays up keeps the night going for everybody. Who means to sleep and who does not can only be known by asking in the chat.' : `When ${share} in a hundred of those who are in this world lie in bed at the same time (${share === 50 ? 'two of three or four' : 'counted upwards'}), the night is over within seconds, for all of them, also for one who works on.`;
     this.near = new Map(); // who is near now -> since when this visit lasts
     this.held = null; // {by, until}: told to stop
     this.peopleMet = new Map(); // name -> the Minecraft day it was last noted
@@ -233,7 +236,7 @@ export class Mind {
     while (this.running) {
       try {
         if (!this.body.attached) { this.#mode('waiting_for_body'); await this.#waitFor('attached', 30_000); continue; }
-        if (!this.skills?.length) { this.skills = await this.body.skills(); if (this.skills?.length) this.skills = [...this.skills, ASK]; this.norepeat.setSkills(this.skills); continue; }
+        if (!this.skills?.length) { this.skills = await this.body.skills(); if (this.skills?.length) this.skills = [...this.skills, ASK, SHARE]; this.norepeat.setSkills(this.skills); continue; }
         if (this.held) { if (Date.now() < this.held.until) { this.#mode('told_to_stop'); await this.#pause(Math.min(5000, this.held.until - Date.now())); continue; } this.held = null; }
         if (this.queue.state === 'unavailable') { await this.#safeTick(); continue; }
         if (this.state.safe_since) this.#leaveSafeMode();
@@ -595,9 +598,9 @@ export class Mind {
 
   /** Where it has put things that stay, and what a death would cost: facts from the log, read again at most once a minute. */
   #standing(p, fresh = false) {
-    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: [satStill(this.log), describeInVain(inVain(this.log, p.where))].filter(Boolean).join('\n'), kinds: placesByKind(this.log, { bed: this.state.home, bedGone: !!this.#homeState()?.gone }), known: describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin), built: [describeBuildings(buildings(this.log)), lately(this.log)].filter(Boolean).join('\n') };
+    if (fresh || !this.own || Date.now() - this.own.at > 60_000) this.own = { at: Date.now(), places: ownPlaces(this.log), lost: losses(this.log), woke: wokeAt(this.log), sat: [satStill(this.log), describeInVain(inVain(this.log, p.where))].filter(Boolean).join('\n'), kinds: placesByKind(this.log, { bed: this.state.home, bedGone: !!this.#homeState()?.gone }), known: [...describeCommons(this.log, p.where, (n) => this.talker.called(n), diggings(this.log)), ...describeKnown(this.log, p.where, (n) => this.talker.called(n), this.kin)], built: [describeBuildings(buildings(this.log)), lately(this.log)].filter(Boolean).join('\n') };
     const { places, lost, woke, sat, built, known } = this.own;
-    return { night_rule: p.is_day === false || (p.where?.mc_time ?? 0) >= 11000 ? this.nightRule : null, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeKinds(this.own.kinds, p.where), describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].filter(Boolean).join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
+    return { night_rule: p.is_day === false || (p.where?.mc_time ?? 0) >= 11000 ? this.nightRule : null, sat, buildings: built, home_state: describeHome(this.#homeState()), sightings: this.sightings.describe(p.where), own_places: this.state.places = [describeFood(this.log, p, [...this.possessions.chests.values()]), describeKinds(this.own.kinds, p.where), describeOwn(places, p.where, new Set(this.possessions.chests.keys())), ...known].filter(Boolean).join('\n'), stakes: describeStakes({ p, lost, woke, bed: this.state.home, places, chests: [...this.possessions.chests.values()],
       unopened: this.#ownThings().filter((t) => /chest$|barrel$/.test(t.block) && !this.possessions.chests.has(`${t.x},${t.y},${t.z}`)) }) };
   }
 
@@ -1075,8 +1078,8 @@ export class Mind {
     this.#mode('acting'); this.#prepare(action, before);
     const timeout = this.skills.find((s) => s.name === skill)?.timeout_s ?? 300;
     let result;
-    const sent = skill === 'build' ? { ...args, _build_id: chosenId } : args; const inWay = skill === 'build' ? this.survey?.gone ?? [] : [];
-    try { result = skill === 'ask' ? await this.#askFor(args, chosenId) : await this.#watch(this.body.doSkill(skill, sent, timeout), action); }
+    const sent = skill === 'build' ? { ...args, _build_id: chosenId, ...this.#means() } : skill === 'get' ? { ...args, ...this.#means() } : args; const inWay = skill === 'build' ? this.survey?.gone ?? [] : [];
+    try { result = skill === 'ask' ? await this.#askFor(args, chosenId) : skill === 'share_place' ? await this.#share(args, chosenId) : await this.#watch(this.body.doSkill(skill, sent, timeout), action); }
     catch (e) {
       result = { ok: false, skill, args, reason: e instanceof BodyGoneError ? 'body_gone' : 'error', message: String(e?.message ?? e) };
     }
@@ -1152,6 +1155,23 @@ export class Mind {
     return said({ ok: true, details: { said: this.log.get(id)?.details?.text ?? null } });
   }
 
+  /** What it has to go by when it gets hold of things: its own chests, those that are for all, and the mine it goes on with. */
+  #means() {
+    const all = commons(this.log); const shared = (c) => all.some((s) => /store|chest/.test(s.what) && Math.hypot(s.x - c.x, s.z - c.z) <= 4 && Math.abs(s.y - c.y) <= 3);
+    const from = this.state.home ?? this.state.perception?.where; const far = (n) => (from?.x == null ? 0 : Math.hypot(n.x - from.x, n.z - from.z));
+    const mine = all.find((c) => /mine|shaft|quarry/.test(c.what)) ?? namedPlaces(this.log).filter((n) => n.kind === 'mine').sort((a, b) => far(a) - far(b))[0] ?? diggings(this.log).filter((h) => h.under >= 40).map((h) => h.deep).sort((a, b) => far(a) - far(b))[0]; const at = (c) => ({ x: Math.round(c.x), y: Math.round(c.y), z: Math.round(c.z) });
+    return { _stores: [...this.possessions.chests.values()].filter((c) => c.mine || shared(c)).map((c) => ({ ...at(c), contents: c.contents ?? {} })), ...(mine ? { _mine: at(mine) } : {}) };
+  }
+
+  /** Tells everybody of a place that is for all. The words are code's, so that whoever hears them has the right numbers. */
+  async #share(args, cause) {
+    const started = Date.now(); const said = (extra) => ({ skill: 'share_place', args, message: '', ms: Date.now() - started, ...extra });
+    const missing = shareProblem(this.log, args); if (missing) return said({ ok: false, reason: 'needs_missing', missing: [missing], message: `Missing: ${missing}.` });
+    const line = shareLine(args); const p = toldIn(line); if (!p) return said({ ok: false, reason: 'not_finished', message: 'what has to be a plain word or two, such as mine or path.' });
+    this.#record('place_shared', p, cause); this.log.append({ source: 'talker', kind: 'said', details: { to: null, to_whom: 'everybody', text: line, about: 'now', event_ids: [], first: false, private: false }, cause_id: cause }); this.own = null;
+    await this.body.say(line, null); return said({ ok: true, details: { said: line } });
+  }
+
   /** Whether there is a bed it could lie down in: its own that stands, or one it carries. */
   #hasBed() { return (!!this.state.home && !this.#homeState()?.gone) || Object.keys(this.state.perception?.inventory ?? {}).some((n) => /_bed$/.test(n)); }
 
@@ -1181,6 +1201,7 @@ export class Mind {
       Promise.resolve(this.body.stop()).catch(() => {}); // nothing was running, or the body is gone
       this.wakeup?.();
     } else if (told === 'go_on' && this.held) { this.held = null; this.#record('told_to_go_on', { by: h.from }, id); this.wakeup?.(); }
+    const place = toldIn(h.text); if (place) { this.#record('place_told', { from: h.from, ...place }, id); this.own = null; }
     if (this.running && this.queue.state !== 'unavailable') this.talker.hear(h, id, { obeyed: !!told });
   }
 

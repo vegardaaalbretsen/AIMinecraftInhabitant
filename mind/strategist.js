@@ -5,6 +5,8 @@
 // few minutes it looks over the road, the plan and what may go wrong, and when the plan no longer fits it makes a new one.
 //
 // Rule 1: nothing here says what to want or where a road should lead.
+import { NEIGHBOURS } from './commons.js';
+import { SOURCES } from './food.js';
 import { checkFinish, cleanFinish, evaluateFinish, OF_A_DESIGN } from './finish.js';
 import { FINISH_SCHEMA, finishVocabulary, worldFacts, formatPerception, formatEvents, formatDeaths } from './prompts.js';
 
@@ -28,6 +30,10 @@ export function strategyMessages(s) {
 A life goes on for hundreds of days. Whoever only does the next errand has after sixty days what it had after six. So look at the whole of it: what has been built up that lasts, what is lost again and again, and what has to be in place before the large things ${s.name} wants become possible, and the ones it could want after those.
 
 How the world works: ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''}
+
+${SOURCES}
+
+${NEIGHBOURS}
 
 Answer in this order:
 - stands: how ${s.name} really stands today, in two or three sentences: what it has that lasts, and how far that is from what it wants. Only from what is told below, counted and not flattered.

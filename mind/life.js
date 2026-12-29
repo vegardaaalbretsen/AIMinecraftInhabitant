@@ -109,7 +109,7 @@ async function main() {
     const key = process.env[config.idun.key_env];
     if (!key) { console.error(`No ${config.idun.key_env} in .env: the mind cannot reach the models.`); process.exit(1); }
     queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: key }), log });
-    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), botName: life.bot_name, kin: kinOf(config, life), nightSkips: Number({ ...config.server.gamerules, ...config.lives[life.world ?? life.name].gamerules }.players_sleeping_percentage) <= 100, stateFile: file('mind.json') }).start();
+    mind = new Mind({ log, queue, body: link, character: loadCharacter(life.character), botName: life.bot_name, kin: kinOf(config, life), nightSkips: Number({ ...config.server.gamerules, ...config.lives[life.world ?? life.name].gamerules }.players_sleeping_percentage), stateFile: file('mind.json') }).start();
   }
 
   let stopping = false;

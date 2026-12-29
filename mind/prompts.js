@@ -7,6 +7,8 @@ import { knowsWords } from './craft.js';
 import { FINISH_KINDS } from './finish.js';
 import { SIZES, MAX_PARTS } from './plan.js';
 import { LASTS } from './goals.js';
+import { NEIGHBOURS } from './commons.js';
+import { SOURCES } from './food.js';
 import { SHOWS } from './promises.js';
 import { PLACE_KINDS } from './kinds.js';
 
@@ -157,6 +159,10 @@ When the plan puts something up in the world, larger than a block or two, say in
 
 How the world works: what ${s.name} carries is dropped when it dies. What lies in a chest stays there, and so does every block already placed. One slot holds 64 of most blocks, and there are 36 slots. ${worldFacts(s.name)}${s.night_rule ? ` ${s.night_rule}` : ''} A building that is drawn does not have to wait until everything for it is there: build puts up what the pockets hold, from the ground up, what stands stays, and it goes on from there with the next load; its floor and first walls can stand long before its roof is cut. A plan can have parts for light and for dark.
 
+${SOURCES}
+
+${NEIGHBOURS} \`make_way\` makes paths, steps and bridges; \`get\` gets hold of anything ${s.name} knows a way to, food too, with every step in between; \`build\` with fetch true gets what the design takes by itself, load by load. ${s.name} knows how to live here as one knows how to cook and to dress: a plan is made of what is wanted in the world, and not of planks, sticks and walks to a chest; \`share_place\` tells everybody of a place that is for all.
+
 In meanwhile goes one more piece of work, with a finish test like the parts: what ${s.name} works on whenever the part in hand has to wait, for light or for anything else. At night that is best something that needs no daylight and no walk above ground. What it is, is ${s.name}'s own choice, from its nature, its tastes and its wants: for a later part, for another goal, or for nothing but its own pleasure. It begins with what ${s.name} has already, and its finish test must not hold now. One that still holds may be repeated. null when ${s.name} would rather have nothing set for such times, and take them as they come: company, talk, rest, a look round.
 
 What has been begun is there to be gone on with: a hole, a wall, a store. The world as ${s.name} knows it, below, says where each is, how large, and where the work stopped. Gone on with, one place grows and the way there is made already; begun anew, there are two small ones. Which it is to be, say in the part, with the place.
@@ -209,7 +215,7 @@ ${formatEvents(s.recent)}`;
 export function plannerMessages(s) {
   const system = `You choose ${s.name}'s next action in a Minecraft survival world. ${s.name} is an ordinary player with no commands.
 
-You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. Say in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Work in amounts that fit the project: when it takes many of something, get many at a time.
+You hold one action at a time. The goal has a plan, and you work on one part of it, the project. Pick the action that best moves the project forward from where ${s.name} stands now, or deals with something more pressing first. Say in why, in one or two sentences, why this action now. Then use only the skills listed, with arguments that match their types, written as a JSON object in args_json. Blocks and creatures must be ones ${s.name} perceives. To reach a place it has not seen, it may walk toward any coordinates in the direction it wants to go, as a player walks toward the horizon. Use item and block names without the "minecraft:" prefix. A step is a short phrase for the part of the project you are on; keep it the same while it still holds. Work in amounts that fit the project: when it takes many of something, get many at a time. ${s.name} knows how to live here: \`get\` brings any thing it knows a way to, and food, in one action, with the tools, crafting, smelting and walks in between; \`build\` with fetch true gets its own materials. Single steps such as craft, take or collect are for what those cannot do.
 
 In then, put up to ${MAX_THEN} actions that should follow at once when this one works out, in order, each with skill and args_json. You are asked again as soon as one does not finish, anything dangerous turns up, or the list is done. Only put there what does not depend on something still unknown, such as what a look or a search will find; otherwise leave it [].
 

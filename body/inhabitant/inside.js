@@ -31,12 +31,24 @@ async function setInto(bot, name, p, me) {
   return bot.blockAt(p, false)?.name === name;
 }
 
+/** What it sets down only to work at goes back into its pockets afterwards: benches stood about all over the hills. */
+async function andTakeUp(bot, name, work) {
+  let set = null; const seen = (_old, b) => { if (b?.name === name) set = b.position.clone(); }; bot.on('blockPlaced', seen); const had = inv(bot)[name] ?? 0; let out;
+  try { return (out = await work()); } finally {
+    bot.off('blockPlaced', seen); const stands = () => set && bot.blockAt(set, false)?.name === name;
+    if (had && !out?.told && !bot.interrupt_code && stands() && (name !== 'furnace' || Object.keys(inv(bot)).some((n) => n.endsWith('_pickaxe')))) {
+      try { await skills.breakBlockAt(bot, set.x, set.y, set.z); for (let i = 0; i < 8 && (inv(bot)[name] ?? 0) < had; i++) await wait(150); if ((inv(bot)[name] ?? 0) < had) await skills.pickupNearbyItems(bot); } catch { /* it is told below */ }
+    }
+    if (stands()) skills.log(bot, `The ${name} it set down still stands at ${set.x} ${set.y} ${set.z}.`);
+  }
+}
+
 /**
  * Runs `work` with a table or furnace in reach. Closed in, and with none in reach, it sets the one it carries into the
  * wall, and takes it back afterwards. Anywhere else `work` runs as it is.
  */
 export async function withStation(bot, name, work) {
-  if (!skills.isSheltered(bot)) return work();
+  if (!skills.isSheltered(bot)) return andTakeUp(bot, name, work);
   const me = cellOf(bot);
   if (bot.findBlocks({ matching: (b) => b?.name === name, maxDistance: 3, count: 1 }).length) return work();
   const p = inv(bot)[name] ? niche(bot, me) : null;

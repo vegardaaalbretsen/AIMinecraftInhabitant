@@ -4,6 +4,7 @@ Update this before you stop, so the next session can continue without asking.
 
 ## Now
 
+- **29 Dec, midday: the basics.** Seen in `dev`: `make_way` (a path round a wall, over water, up a rise; a bridge), `fish` (2 cod in 54 s), `hunt` of 3 in one go, `get` stone_pickaxe from bare hands (58 s) and 16 glass_pane (115 s). The second look at lines said: 9 of 10 right in each of two trials. **Not seen working:** `get food` (its one trial was cut short), `build` with `fetch: true` (its trials ended before a block was placed: stopped once by the reflex against being stuck, which is changed since), and taking down climbing towers after an errand. **Next:** `data/snap/food.mjs` and `house.mjs` in `dev`; then a creature waiting at the door of a sleeper, stray workbenches, the torn hillside.
 - **Night of 29 Dec, running list (local time).**
   - 00:13: all three up, no deaths. Frida stood still for her first six minutes: her Strategist drew the house (15 calls) before there was any project to work on. Vegard and Toto needed 4 to 5 minutes. It happens only where no project is open; nothing changed, watched.
   - 00:43: first night over, no deaths. Each has a dream: Vegard a hall of oak and stone, Frida a settlement that begins with two doors, Toto a lighthouse and harbour on the shore where his shelter was flooded twice. No house begun yet, one mine each.
