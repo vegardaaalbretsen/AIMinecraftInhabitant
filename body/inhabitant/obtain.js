@@ -45,10 +45,15 @@ export function cheapest(recipes, owned, price, item, depth = 0, seen = new Set(
   known.set(at, best); return best;
 }
 
+/** The ways there are to come by a thing. Which of them it is willing to go, and how far, is said by whoever wants it. */
+export const WAYS_TO = ['chests', 'craft', 'smelt', 'gather', 'mine', 'hunt', 'fish', 'search'];
+
 /** One errand: everything it does is done by the skills there are, and told step by step. */
 export class Errand {
-  constructor(bot, { SKILLS, stores = [], mine = null, minutes = 10 }) { Object.assign(this, { bot, SKILLS, mine }); this.stores = stores.map((s) => ({ ...s, contents: { ...s.contents } })); this.until = Date.now() + minutes * 60_000; this.began = Date.now(); this.told = []; this.lack = new Map(); this.looked = 0; this.busy = new Set(); this.making = false; }
+  constructor(bot, { SKILLS, stores = [], mine = null, minutes = 10, ways = WAYS_TO, within = null, recipes = (n) => mc.getItemCraftingRecipes(n) }) { Object.assign(this, { bot, SKILLS, mine, within, recipes }); this.ways = new Set(ways); this.from = bot.entity.position.clone(); if (within) stores = stores.filter((s) => this.reach(s)); this.stores = stores.map((s) => ({ ...s, contents: { ...s.contents } })); this.until = Date.now() + minutes * 60_000; this.began = Date.now(); this.told = []; this.lack = new Map(); this.looked = 0; this.busy = new Set(); this.making = false; }
   get over() { return !!this.bot.interrupt_code || Date.now() > this.until; }
+  /** Whether a place is no further from where it set out than it was willing to go. */
+  reach(p) { return !this.within || Math.hypot(p.x - this.from.x, p.z - this.from.z) <= this.within; }
   has(n) { return inv(this.bot)[n] ?? 0; }
   stored(n) { return this.stores.reduce((s, c) => s + (c.contents[n] ?? 0), 0); }
   owned = (n) => this.has(n) + this.stored(n);
@@ -87,6 +92,7 @@ export class Errand {
   }
 
   async #fromStore(item, n) {
+    if (!this.ways.has('chests')) return this.has(item) >= n;
     const me = this.bot.entity.position; const l = this.stores.filter((s) => s.contents[item] > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
     for (const s of l) {
       if (this.over || this.has(item) >= n) break; const want = Math.min(s.contents[item], n - this.has(item)); const had = this.has(item);
@@ -97,11 +103,12 @@ export class Errand {
   }
 
   async #make(item, n, depth) {
-    this.prices = null; const recipe = cheapest((k) => mc.getItemCraftingRecipes(k), this.owned, this.price, item); const raw = this.price(item);
+    this.prices = null; const recipe = cheapest(this.recipes, this.owned, this.price, item); const raw = this.price(item);
     if (SMELTS[item] && raw <= recipe.cost) return this.#smelt(item, n, depth); if (recipe.recipe && recipe.cost < raw) return this.#craft(item, n, recipe.recipe, depth); return this.#gather(item, n, depth);
   }
 
   async #craft(item, n, recipe, depth) {
+    if (!this.ways.has('craft')) return this.why(item, 'it was not to craft for it');
     const times = Math.ceil(n / Math.max(1, recipe[1].craftedCount)); const parts = Object.entries(recipe[0]);
     for (let i = 0; i < 3; i++) { for (const [k, c] of parts) if (!(await this.get(k, c * times, depth + 1))) { if (this.has(k) < c) return this.why(item, `it lacks ${c * times - this.has(k)} ${k}`); } if (parts.every(([k, c]) => this.has(k) >= c * times) || this.over) break; } // getting one part may have used up another
     const can = Math.min(times, ...parts.map(([k, c]) => Math.floor(this.has(k) / c))); if (can < 1) return false;
@@ -110,6 +117,7 @@ export class Errand {
   }
 
   async #smelt(item, n, depth) {
+    if (!this.ways.has('smelt')) return this.why(item, 'it was not to smelt for it');
     const from = SMELTS[item]; let todo = Math.min(64, n); if (!(await this.get(from, todo, depth + 1))) todo = Math.min(todo, this.has(from)); if (!todo) return this.why(item, `it has no ${from}`);
     const fuel = Math.ceil(todo / 8); if (this.has('coal') + this.has('charcoal') < fuel && !(await this.#fromStore('coal', fuel)) && !(await this.#fromStore('charcoal', fuel))) { const planks = Object.keys(inv(this.bot)).filter((k) => /_planks$/.test(k)).reduce((s, k) => s + this.has(k), 0); if (planks * 1.5 < todo) { if (near(this.bot, 'coal_ore', 32)) await this.get('coal', fuel, depth + 1); else await this.get('oak_planks', Math.ceil(todo / 1.5), depth + 1); } }
     if (!this.has('furnace') && !near(this.bot, 'furnace', 16)) { const home = this.stores[0]; if (home && Math.hypot(home.x - this.bot.entity.position.x, home.z - this.bot.entity.position.z) < 64) await skills.goToPosition(this.bot, home.x, home.y, home.z, 3); if (!near(this.bot, 'furnace', 16)) await this.get('furnace', 1, depth + 1); }
@@ -127,29 +135,32 @@ export class Errand {
   }
 
   async #look(what, near_ = []) {
+    if (!this.ways.has('search')) return null; const far = Math.min(120, this.within ?? 120);
     const dirs = Object.keys(WAYS); const first = near_.length ? 0 : Math.floor(((Math.atan2(this.bot.entity.position.z, this.bot.entity.position.x) / Math.PI) + 1) * 4);
-    for (let i = 0; i < 3 && this.looked < 5 && !this.over; i++) { this.looked++; const r = await this.do('search', { what, direction: dirs[(first + i * 3) % 8], distance: 120 }); if (r.ok) return r.out?.found ?? null; if (r.out?.ended === 'it got dark') break; }
+    for (let i = 0; i < 3 && this.looked < 5 && !this.over; i++) { this.looked++; const r = await this.do('search', { what, direction: dirs[(first + i * 3) % 8], distance: far }); if (r.ok) return r.out?.found ?? null; if (r.out?.ended === 'it got dark') break; }
     return null;
   }
 
   async #gather(item, n, depth) {
     if (woolly(item) || FROM_ANIMAL[item]) return this.#animal(item, n);
+    if (!this.ways.has('gather') && !(ROCK.test(item) && this.ways.has('mine'))) return this.why(item, 'it has none, and was not to go out and gather it');
     const wood = isTrunk(item); const from = givers(this.bot.registry, item); if (!from.length) return this.why(item, 'nothing it knows of gives that');
     if (!(await this.#tool(from[0], depth))) return this.why(item, `it has no tool that takes ${from[0]}`);
-    let block = from.find((b) => near(this.bot, b, 48)); if (ROCK.test(item) && this.mine) block = null; // stone comes out of the mine, not out of the hillside
+    let block = from.find((b) => near(this.bot, b, 48)); if (ROCK.test(item) && this.mine && this.ways.has('mine') && this.reach(this.mine)) block = null; // stone comes out of the mine, not out of the hillside
     if (!block && ROCK.test(item)) return this.#mine(item, n);
     if (!block) { if (ORE[item]) return this.why(item, 'none in sight: ore lies deep and is found by digging'); if (!(await this.#look(wood ? item : from[0]))) return this.why(item, `it looked round about and saw no ${from[0]}`); block = from.find((b) => near(this.bot, b, 64)); if (!block) return false; }
     const had = this.has(item); const r = await this.do('collect', { block, count: n }); const got = this.has(item) - had; if (got > 0) this.told.push(`gathered ${got} ${item}`); else this.why(item, r.why); return got > 0;
   }
 
   async #mine(item, n) {
-    const m = this.mine; if (!m) return this.why(item, 'no stone in sight that it could break and no mine it knows of: dig_way begins one'); const had = this.has(item);
+    const m = this.ways.has('mine') && this.mine && this.reach(this.mine) ? this.mine : null; if (!m) return this.why(item, 'no stone in sight that it could break and no mine it knows of: dig_way begins one'); const had = this.has(item);
     await skills.goToPosition(this.bot, m.x, m.y, m.z, 1);
     for (const direction of ['east', 'south', 'west', 'north']) { const left = n - (this.has(item) - had); if (left <= 0 || this.over) break; await this.do('dig_way', { direction, slope: 'level', length: Math.min(60, Math.ceil(left / 2) + 2), item, count: left }); }
     const got = this.has(item) - had; if (got > 0) this.told.push(`mined ${got} ${item} in the mine at ${m.x} ${m.y} ${m.z}`); else this.why(item, 'it got no further in the mine'); return got > 0;
   }
 
   async #animal(item, n) {
+    if (!this.ways.has('hunt')) return this.why(item, 'it has none, and was not to go after an animal for it');
     const [kind, each] = FROM_ANIMAL[item] ?? ['sheep', 1]; const had = this.has(item); if (!seenAnimals(this.bot, kind).length && !(await this.#look(kind))) return this.why(item, `it looked round about and saw no ${kind}`);
     if (woolly(item) && this.has('shears')) for (let i = 0; i < n && this.has(item) - had < n && !this.over; i++) { if (!(await this.do('shear', {})).ok) break; }
     if (this.has(item) - had < n) await this.do('hunt', { animal: kind, count: Math.min(12, Math.ceil((n - (this.has(item) - had)) / each)) });
@@ -162,11 +173,11 @@ export class Errand {
     for (let i = 0; i < 4 && meals() < n && !this.over; i++) {
       const had = meals(); for (const k of FED) if (this.stored(k) && meals() < n) await this.#fromStore(k, this.has(k) + n - meals()); if (meals() >= n) break;
       for (const k of FED) if (SMELTS[k] && this.owned(SMELTS[k]) && meals() < n) await this.get(k, this.has(k) + Math.min(n - meals(), this.owned(SMELTS[k]))); if (meals() >= n) break;
-      if (near(this.bot, 'wheat', 32)) await this.do('harvest', {}); if (this.owned('wheat') >= 3 && meals() < n) await this.get('bread', this.has('bread') + Math.min(n - meals(), Math.floor(this.owned('wheat') / 3))); if (meals() >= n) break;
+      if (this.ways.has('gather') && near(this.bot, 'wheat', 32)) await this.do('harvest', {}); if (this.owned('wheat') >= 3 && meals() < n) await this.get('bread', this.has('bread') + Math.min(n - meals(), Math.floor(this.owned('wheat') / 3))); if (meals() >= n) break;
       const kinds = ['cow', 'pig', 'sheep', 'chicken']; const herd = () => kinds.map((k) => [k, seenAnimals(this.bot, k).length]).sort((a, b) => b[1] - a[1])[0]; let [kind, seen] = herd();
-      if (!seen && this.has('fishing_rod') && !this.SKILLS.fish.needs(this.bot, {}).length) { const r = await this.do('fish', { count: Math.min(20, n - meals() + 1) }); if (r.out?.catches) { this.told.push(r.out.told); continue; } }
-      if (!seen && !isNight(this.bot)) { const s = await this.#look('cow'); if (!s) [kind, seen] = herd(); else { kind = 'cow'; seen = Math.max(1, herd()[1]); } }
-      if (seen) { const want = Math.min(12, Math.ceil((n - meals()) / 2)); const c = seen > 3 ? Math.min(want, seen - 2) : want; const r = await this.do('hunt', { animal: kind, count: c }); if (r.out?.killed) { this.told.push(`hunted ${r.out.count ?? 1} ${kind}${seen > 3 ? ', and left two that can have young' : ''}`); continue; } }
+      if (!seen && this.ways.has('fish') && this.has('fishing_rod') && !this.SKILLS.fish.needs(this.bot, {}).length) { const r = await this.do('fish', { count: Math.min(20, n - meals() + 1) }); if (r.out?.catches) { this.told.push(r.out.told); continue; } }
+      if (!seen && this.ways.has('hunt') && !isNight(this.bot)) { const s = await this.#look('cow'); if (!s) [kind, seen] = herd(); else { kind = 'cow'; seen = Math.max(1, herd()[1]); } }
+      if (seen && this.ways.has('hunt')) { const want = Math.min(12, Math.ceil((n - meals()) / 2)); const c = seen > 3 ? Math.min(want, seen - 2) : want; const r = await this.do('hunt', { animal: kind, count: c }); if (r.out?.killed) { this.told.push(`hunted ${r.out.count ?? 1} ${kind}${seen > 3 ? ', and left two that can have young' : ''}`); continue; } }
       if (meals() <= had) break;
     }
     if (meals() < n) this.why('food', isNight(this.bot) ? 'it is night, and nothing to eat is in sight' : 'it looked round about and found no more'); return meals() >= n;
@@ -190,12 +201,15 @@ function which(bot, e, item) {
 /** Fetches what a list asks for, as much as the pockets hold. @param {Record<string,number>} needed */
 export async function fetchAll(bot, e, needed) { for (const [k, n] of Object.entries(needed)) { if (e.over || bot.inventory.emptySlotCount() < 5) break; await e.get(k, n); } await e.tidy(); }
 
-export const errandFor = async (bot, a, minutes) => new Errand(bot, { SKILLS: (await import('./skills.js')).SKILLS, stores: a._stores ?? [], mine: a._mine ?? null, minutes });
+/** `ways` as it was given: a list in words, or nothing for every way there is. */
+export const waysIn = (t) => { const l = String(t ?? '').toLowerCase().split(/[^a-z]+/).filter((w) => WAYS_TO.includes(w)); return l.length ? l : WAYS_TO; };
+
+export const errandFor = async (bot, a, minutes, ways = waysIn(a.ways)) => new Errand(bot, { ways, within: a.within ?? null, SKILLS: (await import('./skills.js')).SKILLS, stores: a._stores ?? [], mine: a._mine ?? null, minutes });
 
 export const OBTAIN = {
   get: {
-    description: 'Get hold of a thing by whatever way it knows: out of its own chests, by crafting, smelting, felling, gathering, hunting or digging on in the mine it knows, with every step in between: the tools, the table, the furnace, the fuel. item is the exact name, or log, planks, wool, bed, door, or food for cooked meals; count is how many it is to carry in the end (for food, meals). It ends when it has them, or tells what is in the way. Ore that is not in sight has to be dug for first.',
-    args: { item: 'string', count: 'number?' }, timeout_s: 900, retry_when: ['inventory', 'sight', 'time'],
+    description: 'Get hold of a thing by whatever way it knows: out of its own chests, by crafting, smelting, felling, gathering, hunting or digging on in the mine it knows, with every step in between: the tools, the table, the furnace, the fuel. item is the exact name, or log, planks, wool, bed, door, or food for cooked meals; count is how many it is to carry in the end (for food, meals). ways is which ways it is willing to go, out of chests, craft, smelt, gather, mine, hunt, fish, search (default all of them; "chests, craft" stays at home and touches no animal), and within how many blocks from here it will go for it (default no limit). It ends when it has them, or tells what is in the way. Ore that is not in sight has to be dug for first.',
+    args: { item: 'string', count: 'number?', ways: 'string?', within: 'number?' }, timeout_s: 900, retry_when: ['inventory', 'sight', 'time'],
     needs: (bot, a) => (a.item === 'food' || ANY.test(a.item) || mc.getItemId(a.item) != null ? [] : [`a thing called ${a.item}`]),
     run: async (bot, a) => {
       const e = await errandFor(bot, a, 13); const n = Math.max(1, Math.round(a.count ?? (a.item === 'food' ? 6 : 1))); let ok; a._item = a.item === 'food' ? 'food' : which(bot, e, a.item);

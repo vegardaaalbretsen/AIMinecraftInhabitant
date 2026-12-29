@@ -39,13 +39,13 @@ export async function turnForCamera(bot) {
 
 export const PHOTO_SKILLS = {
   look_at: {
-    description: 'Step back and really look at what is at x y z, with its eyes: what it sees, what is wrong with it and how it strikes it. It walks to a spot in the open distance blocks away (default 10; for a whole building more than its width); with from_here yes it looks from where it stands, as for a room from within. For something of its own, of somebody else, or a view.',
-    args: { x: 'number', y: 'number', z: 'number', distance: 'number?', from_here: 'string?' },
+    description: 'Step back and really look at what is at x y z, with its eyes: what it sees, what is wrong with it and how it strikes it. It walks to a spot in the open distance blocks away (default 10; for a whole building more than its width); with from_here yes it looks from where it stands, as for a room from within; with whole yes it takes in everything that stands and lies there as one place, and not one thing (some 25 blocks away). For something of its own, of somebody else, or a view.',
+    args: { x: 'number', y: 'number', z: 'number', distance: 'number?', from_here: 'string?', whole: 'string?' },
     timeout_s: 180, retry_when: [],
     needs: (bot, a) => (bot.blockAt(new Vec3(a.x, a.y, a.z)) ? [] : [`the place at ${a.x} ${a.y} ${a.z} to be loaded`]),
     run: async (bot, a) => {
       const target = new Vec3(a.x + 0.5, a.y + 0.5, a.z + 0.5);
-      const d = a.distance ?? 10;
+      const d = a.distance ?? (a.whole === 'yes' ? 26 : 10);
       // a spot at that distance, diagonal from the front if it can get there, else any side
       const from = bot.entity.position;
       const toMe = from.minus(target); toMe.y = 0;

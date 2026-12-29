@@ -5,7 +5,7 @@ import { matches, itemFor } from './place.js';
 import { goToPosition } from '../../src/agent/library/skills.js';
 import { plotOf } from './site.js';
 import { othersWalls, theirsInWay, wallWords } from './neighbours.js';
-import { errandFor, fetchAll } from '../obtain.js';
+import { errandFor, fetchAll, waysIn } from '../obtain.js';
 import { build, planFor, missingMaterials, materialsNeeded, nextItem, isBuilt, rockInWay } from './builder.js';
 
 const SCAFFOLD = ['dirt', 'cobblestone', 'cobbled_deepslate', 'netherrack', 'andesite', 'diorite', 'granite', 'tuff'];
@@ -20,8 +20,8 @@ export function loadFor(bot, plan, level) {
 
 export const BUILD_SKILLS = {
   build: {
-    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration, contents) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. What it lacks it gets itself, load by load, as `get` does: out of its own chests, by crafting, smelting, felling and gathering; with fetch false it places only what it carries. It stops when a material cannot be got, and run again it carries on where it stopped. Where somebody else\'s building stands in the way of it, it is not begun: owner_agreed true says that whoever built that has said yes to its coming down.',
-    args: { design: 'object', x: 'number', y: 'number', z: 'number', facing: 'string', owner_agreed: 'boolean?', fetch: 'boolean?' },
+    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration, contents) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. fetch says how it comes by what it lacks: home (default) out of its own chests and by crafting and smelting, without going out for anything; none, only what it carries; or the ways of `get` it is willing to go, such as "chests, craft, gather", or all; within is how many blocks it will go for it. It stops when a material runs out, tells which, and run again it carries on where it stopped. Where somebody else\'s building stands in the way of it, it is not begun: owner_agreed true says that whoever built that has said yes to its coming down.',
+    args: { design: 'object', x: 'number', y: 'number', z: 'number', facing: 'string', owner_agreed: 'boolean?', fetch: 'string?', within: 'number?' },
     timeout_s: 1700, retry_when: ['inventory'],
     needs: (bot, a) => {
       if (!DIRS[a.facing]) return ['facing north, south, east or west'];
@@ -33,7 +33,7 @@ export const BUILD_SKILLS = {
         if (n) return [`ground of its own, or the word of whoever built there: ${n} blocks of somebody else's building would have to come down for this. ${wallWords(o)}`];
       }
       // enough of what comes next to be worth the walk; what it lacks for later parts can come later
-      if (a._stores && a.fetch !== false) return [];
+      if (a._stores && a.fetch !== 'none') return [];
       const next = nextItem(bot, plan);
       const have = bot.inventory.items().filter((i) => i.name === next).reduce((n, i) => n + i.count, 0);
       const miss = next && have < Math.min(16, materialsNeeded(bot, plan)[next] ?? 1) ? missingMaterials(bot, plan) : [];
@@ -48,8 +48,8 @@ export const BUILD_SKILLS = {
       return miss;
     },
     run: async (bot, a) => {
-      if (!a._stores || a.fetch === false) return build(bot, a);
-      const e = await errandFor(bot, a, 20); let r; let last = null;
+      if (!a._stores || a.fetch === 'none') return build(bot, a);
+      const e = await errandFor(bot, a, 20, !a.fetch || a.fetch === 'home' ? ['chests', 'craft', 'smelt'] : waysIn(a.fetch)); let r; let last = null;
       for (let load = 0; load < 6 && !e.over; load++) {
         const plan = planFor(bot, a); const want = loadFor(bot, plan, a.y); await fetchAll(bot, e, want);
         if (bot.interrupt_code) break; if (Math.hypot(bot.entity.position.x - a.x, bot.entity.position.z - a.z) > 24) await goToPosition(bot, a.x, a.y + 1, a.z, 6);

@@ -32,5 +32,7 @@ export function describeSore(log, skip = 2) {
     if (o.content || (!o.wrong?.length && !o.would_change)) continue; const again = o.times > 1 ? `It has not been content with it since day ${o.since}, ${o.times} looks in a row.` : ''; if (recent.has(o)) { if (again) lines.push(`- around ${o.at.x} ${o.at.y} ${o.at.z}: ${again}`); continue; }
     lines.push(`- around ${o.at.x} ${o.at.y} ${o.at.z}, on day ${o.day}: ${(o.wrong ?? []).map((w) => w.what).slice(0, 4).join('; ')}${o.would_change ? `. It would have changed: ${o.would_change}` : ''}. ${again}`.trim());
   }
-  return lines.length ? `What its own eyes found wrong, and it has not seen put right since:\n${lines.slice(0, 5).join('\n')}` : null;
+  const over = l.find((o) => o.whole); const when = over ? `It last looked over a whole place of its own, as one place, on day ${over.day}.` : null;
+  if (when) lines.push(`- ${when}`);
+  return lines.length ? `What its own eyes found wrong, and it has not seen put right since:\n${lines.slice(0, 6).join('\n')}` : null;
 }
