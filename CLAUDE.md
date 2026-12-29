@@ -95,6 +95,7 @@ Create these in prompt 00 and keep this list correct.
 | `node tools/tidy-test.js [x] [z]` | Takes down a pillar, picks up what lies about, goes in by the door, leaves its walls whole and mends a hole, in `dev` (about 1 min) |
 | `node tools/look-test.js [character] [x] [z]` | Looks at a hut with a hole, no door and a pillar beside it, in `dev`, with a real picture (one model call, about 1 min) |
 | `node tools/house-test.js [x] [z]` | Is shot at in its own hut, with a hole in the wall and no door: it closes the hut and builds no cell in it, in `dev` (about 1 min) |
+| `node tools/river-test.js [x] [z] [times]` | Is caught by drowned in a river under a rock wall and gets out by the low bank, in `dev` (about 30 s) |
 | `node tools/growing-test.js [x] [z]` | Sows, harvests, and leads cows into a pen with food in the hand, in `dev` (about 1 min) |
 | `node tools/bed-test.js [x] [z]` | Sleeps, puts everything away and fights back, in `dev`, at night (about 30 s) |
 | `node tools/home-test.js [x] [z]` | Builds walls and a roof round a bed, a full chest and a furnace, in `dev` (about 2 min) |
