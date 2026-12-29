@@ -138,8 +138,9 @@ async function mend(bot, a) {
   const begun = Date.now(); let put = 0; const lacks = {};
   for (const g of a._gone.sort((p, q) => p.y - q.y)) {
     if (bot.interrupt_code || Date.now() - begun > 240_000) break;
-    if (!bot.inventory.items().some((i) => i.name === g.block)) { lacks[g.block] = (lacks[g.block] ?? 0) + 1; continue; }
-    await skills.placeBlock(bot, g.block, g.x, g.y, g.z, 'side', true); if (!EMPTY(bot.blockAt(new Vec3(g.x, g.y, g.z), false))) { put++; bot.inhabitant.leftovers.keep(g); }
+    const has = (n) => bot.inventory.items().some((i) => i.name === n); const block = has(g.block) ? g.block : a.with && has(a.with) ? a.with : null;
+    if (!block) { lacks[g.block] = (lacks[g.block] ?? 0) + 1; continue; }
+    await skills.placeBlock(bot, block, g.x, g.y, g.z, 'side', true); if (!EMPTY(bot.blockAt(new Vec3(g.x, g.y, g.z), false))) { put++; bot.inhabitant.leftovers.keep({ ...g, block }); }
   }
   const l = Object.entries(lacks).map(([k, n]) => `${n} ${k}`).join(', '); const told = `${put} of ${a._gone.length} blocks put back${l ? `; it carries no more of: ${l}` : ''}`;
   if (put < a._gone.length) skills.log(bot, told); return { told, put };
@@ -147,9 +148,9 @@ async function mend(bot, a) {
 
 export const LEFTOVER_SKILLS = {
   mend: {
-    description: 'Put back the blocks that are gone from what it has built itself, all that it knows of within 24 blocks, with the same blocks from its pockets.',
-    args: {}, timeout_s: 300, retry_when: ['inventory', 'body'],
-    needs: (bot, a) => { a._gone = (bot.inhabitant?.leftovers?.gone?.() ?? []).filter((g) => g.distance <= 24); if (!a._gone.length) return ['something that is gone from what it has built, within 24 blocks']; const kinds = [...new Set(a._gone.map((g) => g.block))]; return kinds.some((k) => bot.inventory.items().some((i) => i.name === k)) ? [] : [`any of ${kinds.join(', ')} in its inventory`]; },
+    description: 'Put back the blocks that are gone from what it has built itself, all that it knows of within 24 blocks, with the same blocks from its pockets. with names another block it carries, for where the right one is lacking: a wall with the wrong stone in it keeps out more than a hole.',
+    args: { with: 'string?' }, timeout_s: 300, retry_when: ['inventory', 'body'],
+    needs: (bot, a) => { a._gone = (bot.inhabitant?.leftovers?.gone?.() ?? []).filter((g) => g.distance <= 24); if (!a._gone.length) return ['something that is gone from what it has built, within 24 blocks']; const kinds = [...new Set(a._gone.map((g) => g.block))]; return [...kinds, a.with].some((k) => k && bot.inventory.items().some((i) => i.name === k)) ? [] : [`any of ${kinds.join(', ')} in its inventory, or another block it does carry, named in with`]; },
     run: mend,
     done: (bot, a) => !!a._gone && a._gone.every((g) => !EMPTY(bot.blockAt(new Vec3(g.x, g.y, g.z), false))),
   },

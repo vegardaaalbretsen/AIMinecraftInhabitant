@@ -16,9 +16,9 @@ test('a tree is taken whole, and another when that was not enough', async () => 
   assert.equal((await fell(a.bot, 'spruce_log', 2, a)).trees, 1); assert.equal(a.have.spruce_log, 5);
   const b = wood([[0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2]]); assert.equal((await fell(b.bot, 'spruce_log', 8, b)).trees, 2); assert.equal(b.have.spruce_log, 10);
 });
-test('a wall of logs is no tree: only as many as were asked for', async () => {
+test('a wall of logs is no tree: one log at a time', async () => {
   const a = wood([[0, 1, 2, 3, 4]], false); const asked = [];
-  await fell(a.bot, 'spruce_log', 2, { ...a, collect: async (_b, _n, n) => asked.push(n) }); assert.deepEqual(asked, [2]); assert.equal(a.have.spruce_log, 0);
+  await fell(a.bot, 'spruce_log', 2, { ...a, collect: async (_b, _n, n) => asked.push(n) }); assert.deepEqual(asked, [1]); assert.equal(a.have.spruce_log, 0);
   assert.equal(isTrunk('spruce_log'), true); assert.equal(isTrunk('stripped_spruce_log'), false); assert.equal(isTrunk('spruce_planks'), false);
 });
 
@@ -45,4 +45,11 @@ test('what of a design does not stand is told with the reason', async () => {
   const { notPlaced } = await import('./build/builder.js'); const l = (y) => ({ x: 1, y, z: 2, block: 'ladder', part: 'way up' });
   assert.equal(notPlaced([], []), null);
   assert.match(notPlaced([l(3), l(4)], [3, 4].map((y) => ({ x: 1, y, z: 2, block: 'ladder', why: `Nothing to place the ladder against at (1, ${y}, 2) the way the design wants it.` }))), /2 ladder \(way up\) at 1 3 2, 1 4 2: Nothing to place the ladder against there the way the design wants it\. Building/);
+});
+
+test('loose logs are looked at anew after each: posts that come in sight on the way are left', async () => {
+  const at = { '0,0,0': 'oak_log', '0,0,3': 'oak_log' }; let n = 0; const skips = [];
+  const bot = { entity: { position: new Vec3(0, 0, -2) }, inventory: { items: () => [{ name: 'oak_log', count: n }] }, output: '', findBlocks: () => Object.entries(at).filter(([, v]) => v === 'oak_log').map(([k]) => new Vec3(...k.split(',').map(Number))), blockAt: (p) => ({ name: at[`${p.x},${p.y},${p.z}`] ?? 'air' }) };
+  const collect = async (_b, _n, c, skip) => { assert.equal(c, 1); skips.push(skip.length); const k = Object.keys(at).find((x) => at[x] === 'oak_log' && !skip.some((s) => `${s.x},${s.y},${s.z}` === x)); delete at[k]; n++; if (n === 1) { at['30,0,0'] = 'oak_log'; at['31,0,0'] = 'oak_planks'; } };
+  await fell(bot, 'oak_log', 20, { collect }); assert.equal(n, 2); assert.equal(at['30,0,0'], 'oak_log'); assert.deepEqual(skips, [0, 1]);
 });
