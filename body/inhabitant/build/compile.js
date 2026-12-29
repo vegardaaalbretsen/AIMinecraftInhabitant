@@ -18,6 +18,7 @@ import { checkDesign, tidyDesign, drawnCells } from './design.js';
 
 export const DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 const nameOf = (dx, dz) => Object.entries(DIRS).find(([, v]) => v[0] === dx && v[1] === dz)?.[0];
+const HUNG = /ladder|torch|_door$|_sign$|lantern|button|carpet|pressure_plate|lever|banner|vine|flower|sapling/;
 const PHASE = { foundation: 1, floor: 2, walls: 3, openings: 4, roof: 5, details: 5.5, decoration: 6, contents: 7 };
 const LOCAL = { front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] };
 const k2 = (x, z) => `${x},${z}`;
@@ -79,6 +80,8 @@ export function compile(given, at, info = null) {
     if (s.has('type') && /_slab$/.test(block) && !p.type) p.type = 'bottom';
     const w = fr.world(lx, ly, lz);
     const entry = { ...w, block, props: p, part, phase: PHASE[phase], group: phase, ...(auto ? { auto: true } : {}) };
+    // a post drawn by hand into a wall goes up with the wall: put off to the end, the logs over it had nothing to stand on
+    const was = taken.has(key) ? out.blocks[taken.get(key)] : null; if (was && !was.cut && phase === 'details' && ['floor', 'walls', 'roof'].includes(was.group) && !HUNG.test(block)) entry.phase = was.phase;
     if (taken.has(key)) out.blocks[taken.get(key)] = entry; else { taken.set(key, out.blocks.length); out.blocks.push(entry); }
   };
   const air = (lx, ly, lz, part) => out.air.push({ ...fr.world(lx, ly, lz), part, _l: `${lx},${ly},${lz}` });

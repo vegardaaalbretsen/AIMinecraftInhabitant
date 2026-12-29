@@ -45,6 +45,9 @@ function ways(bot, target, want) {
   return ['north', 'south', 'east', 'west'].flatMap((facing) => waysAs(bot, target, { ...want, props: { facing } }));
 }
 
+/** Whether anything is there to set it against: asked from afar, before the walk. */
+export const hasHold = (bot, want) => ways(bot, new Vec3(want.x, want.y, want.z), want).length > 0;
+
 function waysAs(bot, target, want) {
   const p = want.props ?? {};
   const out = [];
