@@ -15,17 +15,31 @@ export function growsHere(bot, p) {
   return false;
 }
 
-/** Takes whole trees until it has gained `count` logs. */
+const MADE = /_planks$|_stairs$|_slab$|glass|_door$|_trapdoor$|_fence$|_fence_gate$|_wall$|bricks$|_bed$/;
+const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** Whether a log is part of something built: it, or one of the logs it hangs together with, touches planks, glass, a door or the like. */
+export function isBuiltIn(bot, p) {
+  const seen = new Set([String(p)]); const todo = [p]; const name = bot.blockAt(p, false)?.name;
+  while (todo.length && seen.size < 60) { const at = todo.pop();
+    for (const [x, y, z] of SIDES) { const q = at.offset(x, y, z); const n = bot.blockAt(q, false)?.name ?? ''; if (MADE.test(n)) return true; if (n === name && isTrunk(n) && !seen.has(String(q))) { seen.add(String(q)); todo.push(q); } } }
+  return false;
+}
+
+/** Takes whole trees until it has gained `count` logs. The posts of a building are no trees: one took ten logs out of its neighbour's walls, twice, and never knew. */
 export async function fell(bot, name, count = 1, { whole = collectOre, collect = skills.collectBlock } = {}) {
   const from = inv(bot)[name] ?? 0; const got = () => (inv(bot)[name] ?? 0) - from;
-  let trees = 0; let left = 0;
+  let trees = 0; let left = 0; const built = new Map();
   while (!bot.interrupt_code && trees < MOST && (!trees || got() < count)) {
     const me = bot.entity.position;
-    const near = bot.findBlocks({ matching: (b) => b?.name === name, maxDistance: 32, count: 200 }).sort((a, b) => a.distanceTo(me) - b.distanceTo(me))[0];
-    if (!near || !growsHere(bot, near)) { await collect(bot, name, Math.max(1, count - got())); break; }
+    const all = bot.findBlocks({ matching: (b) => b?.name === name, maxDistance: 32, count: 200 }).sort((a, b) => a.distanceTo(me) - b.distanceTo(me));
+    for (const p of all) if (!built.has(String(p)) && isBuiltIn(bot, p)) built.set(String(p), p);
+    const near = all.find((p) => !built.has(String(p)));
+    if (!near && built.size) break;
+    if (!near || !growsHere(bot, near)) { await collect(bot, name, Math.max(1, count - got()), [...built.values()]); break; }
     const r = await whole(bot, name, [name], undefined);
     left = r.left_of_vein; if (!r.mined) break;
     trees++;
   }
-  return { trees, told: `felled ${trees} ${trees === 1 ? 'tree' : 'trees'}${left ? `; ${left} logs of the last one are still in sight, out of reach` : ''}` };
+  const [posts] = built.values(); if (posts) skills.log(bot, `No tree: ${built.size} ${name} in sight belong to something built, and were left standing.`);
+  return { trees, told: `felled ${trees} ${trees === 1 ? 'tree' : 'trees'}${left ? `; ${left} logs of the last one are still in sight, out of reach` : ''}${posts ? `; ${built.size} ${name} in sight, as at ${posts.x} ${posts.y} ${posts.z}, are part of something somebody built, and were left: no tree, and without them it stands open. \`dig\` takes a single one, if that is meant` : ''}` };
 }
