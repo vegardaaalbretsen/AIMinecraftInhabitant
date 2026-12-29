@@ -97,10 +97,11 @@ export function liftWords(s) {
 
 /** What somebody has put on that place already, and where there is room, or null. @param {(t:any)=>boolean} [own] whether a thing is its own */
 export function groundWords(s, own = null) {
-  const t = s?.stands; if (!t || (!t.things.length && t.count < 4)) return null; const e = s.elsewhere;
+  const t = s?.stands; if (!t || (!t.things.length && t.count < 4 && !t.others)) return null; const e = s.elsewhere; const o = t.others;
   const things = t.things.map((x) => `${thing(x)}${own ? (own(x) ? ' (put there by itself)' : ' (somebody else put it there)') : ''}`).join(', ');
   return [t.things.length ? `UNDER ITS FLOOR stand ${things}: built over, nobody gets to them any more, not to what lies in a chest and not into a bed. They have to be taken up first and set where they are wanted, and what is somebody else's is for them to say.` : '',
     t.count > 3 ? `${t.count} blocks somebody has built with stand on or right under that place and are no part of this design (${Object.entries(t.built).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${n} ${k}`).join(', ')}): it would stand upon the remains of something else.` : '',
+    o ? `SOMEBODY ELSE'S BUILDING stands there: ${o.count} blocks on this plot (two blocks of room round it counted in) are part of one it did not put up itself, which reaches from x ${o.x.join(' to ')}, y ${o.y.join(' to ')}, z ${o.z.join(' to ')}. Clearing leaves those standing; building there would take the wall of the other down or stand up against it. Two buildings need ground of their own, or their owners can settle it between them.` : '',
     e?.length ? `Ground for the same outline with nothing on it that anybody has put there, its corner at ${e.map((g) => `${g.x} ${g.y} ${g.z} (${g.away} blocks from there, ${g.uneven ? `uneven by ${g.uneven}` : 'level'}${g.trees ? `, ${g.trees} trees to fell` : ', no trees'})`).join('; or ')}.` : e ? 'Within 40 blocks it has seen no level ground for that outline with nothing on it.' : ''].filter(Boolean).join(' ');
 }
 

@@ -5,6 +5,7 @@ import Vec3 from 'vec3';
 import * as skills from '../../src/agent/library/skills.js';
 import { FURNITURE } from '../room.js';
 import { isEmpty, placeOriented } from './place.js';
+import { othersWalls, wallWords } from './neighbours.js';
 import { clear, noGround, approach, planFor, SCAFFOLD } from './builder.js';
 
 const UP = 8; const TREE_UP = 24; const DEEP = 4;
@@ -30,14 +31,14 @@ export function plotFor(bot, a) {
 
 /** What there is to do on a plot. Changes nothing. @returns {{loaded:boolean, above:any[], holes:any[], kept:Record<string,number>, wet:number}} */
 export function siteWork(bot, { x0, x1, z0, z1, y }) {
-  const above = []; const holes = []; const kept = {}; let wet = 0;
+  const above = []; const holes = []; const kept = {}; let wet = 0; const others = othersWalls(bot, { x0, x1, z0, z1, y });
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
     const at = (h) => bot.blockAt(new Vec3(x, h, z), false);
     if (!at(y)) return { loaded: false, above, holes, kept, wet };
     for (let h = y + 1; h <= y + TREE_UP; h++) {
       const b = at(h); if (!b || isEmpty(b)) continue;
       if (h > y + UP && !/_log$/.test(b.name)) continue; // leaves without a trunk fall by themselves
-      if ((FURNITURE.test(b.name) && !/torch$/.test(b.name)) || MADE.test(b.name)) kept[b.name] = (kept[b.name] ?? 0) + 1;
+      if ((FURNITURE.test(b.name) && !/torch$/.test(b.name)) || MADE.test(b.name) || others?.cells.has(`${x},${h},${z}`)) kept[b.name] = (kept[b.name] ?? 0) + 1;
       else above.push({ x, y: h, z });
     }
     if (!noGround(at(y))) continue;
@@ -46,7 +47,7 @@ export function siteWork(bot, { x0, x1, z0, z1, y }) {
     // a shaft is given a lid of one block; a hollow is filled up from its bottom
     if (low <= y - DEEP) holes.push({ x, y, z }); else for (let h = low; h <= y; h++) holes.push({ x, y: h, z });
   }
-  return { loaded: true, above, holes, kept, wet };
+  return { loaded: true, above, holes, kept, wet, ...(others ? { others } : {}) };
 }
 
 /** What still has to be done there, in words, or null. */
@@ -92,7 +93,7 @@ export async function makeReady(bot, plot) {
   }
   bot.setControlState('sneak', false);
   const left = siteWork(bot, plot); const rest = left.loaded ? siteWords(left) : 'it is out of sight'; const kept = Object.entries(left.kept).map(([k, n]) => `${n} ${k}`).join(', ');
-  const told = [`${stats.cleared} blocks taken off the plot and ${stats.filled} put into its holes`, rest ?? 'it is bare and level', why, kept && `left standing, for somebody has made it: ${kept}`].filter(Boolean).join('; ');
+  const told = [`${stats.cleared} blocks taken off the plot and ${stats.filled} put into its holes`, rest ?? 'it is bare and level', why, kept && `left standing, for somebody has made it: ${kept}`, left.others && `${wallWords(left.others)}. That ground is taken`].filter(Boolean).join('; ');
   if (rest) bot.output = `${bot.output ?? ''}${told}\n`;
   return { ...stats, left: rest, told };
 }
