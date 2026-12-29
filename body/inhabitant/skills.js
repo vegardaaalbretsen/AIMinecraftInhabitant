@@ -261,7 +261,10 @@ export const SKILLS = {
       const room = ([x, z]) => [1, 2, 3].findIndex((i) => !open(x * i, z * i)) + 4 * [1, 2, 3].every((i) => open(x * i, z * i));
       const [x, z] = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort((p, q) => room(q) - room(p))[0];
       await bot.lookAt(bot.entity.position.offset(x * 4, 1.6, z * 4), true);
-      await skills.discard(bot, a.item, a.count ?? -1); await new Promise((r) => setTimeout(r, 2600)); // by then what lies too near is back in its pockets
+      await skills.discard(bot, a.item, a.count ?? -1); await new Promise((r) => setTimeout(r, 900));
+      // in a narrow place it bounces back to its feet, and it steps away before it can be picked up again
+      if (Object.values(bot.entities).some((e) => e.name === 'item' && e.position.distanceTo(bot.entity.position) < 2.5)) await skills.moveAway(bot, 5);
+      await new Promise((r) => setTimeout(r, 1700)); // by then what lies too near is back in its pockets
     },
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0),
   },
