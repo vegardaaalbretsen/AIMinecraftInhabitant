@@ -38,6 +38,8 @@ function lookUp(registry, item) {
 export function cheapest(recipes, owned, price, item, depth = 0, seen = new Set(), known = new Map()) {
   if (depth > 4 || seen.has(item)) return { cost: Infinity, recipe: null }; const at = `${item} ${depth}`; if (known.has(at)) return known.get(at); const next = new Set(seen).add(item); let best = { cost: Infinity, recipe: null };
   for (const r of recipes(item) ?? []) {
+    // a packed block is made of the very thing: taken apart it is a way only for whoever has one
+    if (Object.keys(r[0]).some((k) => owned(k) < r[0][k] && recipes(k)?.length && recipes(k).every((q) => q[0][item]))) continue;
     const made = Math.max(1, r[1].craftedCount); let cost = 0.2;
     for (const [k, n] of Object.entries(r[0])) { const lack = Math.max(0, n - owned(k)); if (lack) cost += lack * Math.min(price(k), cheapest(recipes, owned, price, k, depth + 1, next, known).cost + 0.1); if (cost / made >= best.cost) break; }
     if (cost / made < best.cost) best = { cost: cost / made, recipe: r };
@@ -104,7 +106,7 @@ export class Errand {
 
   async #make(item, n, depth) {
     this.prices = null; const recipe = cheapest(this.recipes, this.owned, this.price, item); const raw = this.price(item);
-    if (SMELTS[item] && raw <= recipe.cost) return this.#smelt(item, n, depth); if (recipe.recipe && recipe.cost < raw) return this.#craft(item, n, recipe.recipe, depth); return this.#gather(item, n, depth);
+    if (SMELTS[item] && raw <= recipe.cost) return this.#smelt(item, n, depth); if (recipe.recipe && recipe.cost < raw && (this.ways.has('craft') || !givers(this.bot.registry, item).length)) return this.#craft(item, n, recipe.recipe, depth); return this.#gather(item, n, depth);
   }
 
   async #craft(item, n, recipe, depth) {
