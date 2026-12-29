@@ -2,7 +2,7 @@
 // It runs through Mindcraft's ActionManager, so the reflexes (modes) can interrupt it as they would any action.
 import { SKILLS, checkArgs, inv } from './skills.js';
 import { watchEffort } from './effort.js';
-import { isSheltered } from '../src/agent/library/skills.js';
+import { isSheltered, syncInventory } from '../src/agent/library/skills.js';
 
 /** Sorts a Mindcraft log message into a reason, for skills that ended without the game showing them finished. */
 export function reasonFromMessage(msg) {
@@ -60,6 +60,9 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     let details;
     const effort = watchEffort(bot); if (bot.inhabitant) bot.inhabitant.doing = name;
     const r = await actions.runAction(`action:${name}`, async () => { details = await skill.run(bot, args); }, { timeout: skill.timeout_s / 60 });
+    // a skill that broke off with a furnace or a chest open: while a window is open its pockets are not told anew, and one
+    // mined 129 stone and thought he had none of it
+    if (current === me && bot.currentWindow) { try { bot.closeWindow(bot.currentWindow); await syncInventory(bot); } catch { /* closed by itself */ } }
     if (current === me) { current = null; if (bot.inhabitant) bot.inhabitant.doing = null; }
     const change = inventoryChange(before, inv(bot)); const byHand = effort();
     const base = { message: [String(r.message ?? '').replace(/^Action output:\n/, '').slice(-1500), byHand].filter(Boolean).join('\n'), ...change, details: details && typeof details === 'object' ? details : undefined };

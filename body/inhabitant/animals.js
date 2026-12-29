@@ -5,6 +5,7 @@ import * as skills from '../src/agent/library/skills.js';
 import Vec3 from 'vec3';
 import { inv, has, dist } from './helpers.js';
 import { canSeeEntity } from './perceive.js';
+import { goUpTo } from './search.js';
 import { entityMeta, customNameOf, itemName } from './things.js';
 
 const SEE = 32; // as far as it perceives creatures: what it is told of it can also act on
@@ -54,6 +55,8 @@ export function creaturesInSight(bot) {
   for (const e of Object.values(bot.entities)) if (e !== bot.entity && e.position && ['mob', 'animal', 'hostile', 'passive', 'water_creature', 'ambient'].includes(e.type) && dist(bot, e.position) <= SEE && canSeeEntity(bot, head, e)) n[e.name] = (n[e.name] ?? 0) + 1;
   const l = Object.entries(n).map(([k, c]) => `${c} ${k}`); return l.length ? ` (in sight are ${l.join(', ')})` : ' (no creature at all is in sight; `search` looks for one further off)';
 }
+/** Where a search saw one a moment ago, though a hill hides it now: whoever saw it goes there. */
+const spotted = (bot, a) => { const s = !a.called && a.animal !== 'player' && bot.inhabitant?.spotted?.get(a.animal); return s && Date.now() - s.at < 120_000 && Math.hypot(s.x - bot.entity.position.x, s.z - bot.entity.position.z) <= 80 ? s : null; };
 const isBaby = (bot, e) => !!entityMeta(bot, e, 'baby');
 const woolOf = (bot, e) => { const w = Number(entityMeta(bot, e, 'wool') ?? 0); return { color: COLORS[w & 0x0f], sheared: !!(w & 0x10) }; };
 const firstItem = (bot, test) => bot.inventory.items().find(test) ?? null;
@@ -223,12 +226,15 @@ export const ANIMALS = {
   },
 
   hunt: {
-    description: 'Kill one animal it can see and pick up what it drops (meat, and what else that kind carries). With a name tag on it, only when it is asked for by that name.',
+    description: 'Kill one animal it can see, or that a search saw a moment ago, and pick up what it drops (meat, and what else that kind carries). With a name tag on it, only when it is asked for by that name.',
     args: animalArgs,
-    timeout_s: 90, retry_when: ['sight', 'creatures'],
-    needs: (bot, a) => (prey(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}${creaturesInSight(bot)}`]),
+    timeout_s: 120, retry_when: ['sight', 'creatures'],
+    needs: (bot, a) => (prey(bot, a) || spotted(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}${creaturesInSight(bot)}`]),
     run: async (bot, a) => {
-      const e = prey(bot, a); a._killed = false;
+      a._killed = false; const s = prey(bot, a) ? null : spotted(bot, a);
+      if (s) { await goUpTo(bot, a.animal, s, 6); bot.inhabitant.spotted.delete(a.animal); }
+      const e = prey(bot, a);
+      if (!e) { const told = `no ${a.animal} is in sight at ${s?.x} ${s?.y} ${s?.z}, where one was seen: it has walked on`; skills.log(bot, told); return { animal: a.animal, killed: false, told }; }
       const dead = (x) => { if (x?.id === e.id) a._killed = true; };
       bot.on('entityDead', dead);
       try { await skills.attackEntity(bot, e, true); await wait(400); } finally { bot.off('entityDead', dead); }

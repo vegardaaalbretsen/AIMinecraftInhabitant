@@ -160,14 +160,14 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0) || (ARMOUR.test(a.item) && !wornBefore.get(a)?.includes(a.item) && worn(bot).includes(a.item)),
   },
   smelt: {
-    description: 'Smelt or cook an item it carries in a furnace, with fuel it carries: ten seconds for each. With leave "yes" it puts them in, at most 64, and goes on with something else while they burn; empty_furnace takes them out later. Otherwise it stands there until all are done.',
+    description: 'Smelt or cook an item it carries in a furnace, with fuel it carries: ten seconds for each, at most 64 at a time in one furnace. With leave "yes" it puts them in and goes on with something else while they burn; empty_furnace takes them out later. Otherwise it stands there until all are done.',
     args: { item: 'string', count: 'number?', leave: 'string?' },
-    timeout_s: 600, retry_when: ['inventory'],
+    timeout_s: 700, retry_when: ['inventory'],
     needs: (bot, a) => {
       const miss = [];
       if (!mc.isSmeltable(a.item)) miss.push(`${a.item} that can be smelted`);
       if (!has(bot, a.item, a.count ?? 1)) miss.push(`${a.count ?? 1} ${a.item}`);
-      if (a.leave === 'yes' && (a.count ?? 1) > 64) miss.push('a count of 64 at most to leave in the furnace');
+      if ((a.count ?? 1) > 64) miss.push(`a count of 64 at most: a furnace takes no more at a time, and burns ${Math.ceil((a.count * 10) / 60)} minutes on ${a.count}. Several furnaces side by side, each left to burn, are done sooner`);
       if (!mc.getSmeltingFuel(bot)) miss.push('fuel');
       if (!has(bot, 'furnace') && !near(bot, 'furnace', 16)) miss.push('a furnace, carried or nearby');
       return miss;
