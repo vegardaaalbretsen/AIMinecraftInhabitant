@@ -72,7 +72,7 @@ export function perceive(bot, isHostile, { blocks: scanBlocks = true } = {}) {
 
   return {
     where: whereIs(bot),
-    online: Object.keys(bot.players ?? {}).filter((n) => n !== bot.username), // the list any player can call up
+    online: Object.keys(bot.players ?? {}).filter((n) => n !== bot.username && bot.players[n].gamemode !== 3), // who only looks on (a spectator) lives nowhere here; the list any player can call up
     health: bot.health, food: bot.food, saturation: bot.foodSaturation, oxygen: bot.oxygenLevel ?? null,
     is_day: bot.time?.isDay ?? null, raining: !!bot.isRaining, thundering: !!bot.isRaining && bot.thunderState > 0, sleeping: !!bot.isSleeping,
     furniture: safe(() => furnitureOf((p) => bot.blockAt(p, false), near)) ?? [], // each bed, table and chest by itself

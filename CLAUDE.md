@@ -79,6 +79,7 @@ Create these in prompt 00 and keep this list correct.
 | `npm run capacity -- <lives>` | Samples memory and processor load of running lives |
 | `npm run window -- <life>` | A local web page that shows the goal, reason, project, step, action, needs, health, last events and the model queue |
 | `npm run check:trace -- <life>` | Checks the whole log: every action traces back to a goal, or to safe mode |
+| `npm run observe -- <life> <life> … [--hours h]` | An observer flies over where they live, takes pictures, compares them with their logs and writes a report for people in `data/_observer/latest.html`. It tells the characters nothing (1 model call, about 1 min) |
 | `npm run memory -- <life>` | Opens a page with its diary, tastes and facts; click a line for the events behind it |
 | `npm run ask -- <life> "question"` | Asks a character about its past; prints the events behind the answer |
 | `npm run deaths -- <life>` | Deaths per real day, with the cause of each |

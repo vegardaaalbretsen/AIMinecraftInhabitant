@@ -27,7 +27,7 @@ export async function draw(bot, file) {
 }
 
 /** One camera at a time on this computer, whoever's eyes they are: three at once would take a gigabyte. Returns what gives the turn back. */
-async function turnForCamera(bot) {
+export async function turnForCamera(bot) {
   const lock = path.join(ROOT, 'data', '_camera.lock');
   for (let i = 0; i < 60; i++) {
     try { writeFileSync(lock, String(process.pid), { flag: 'wx' }); return () => { try { rmSync(lock); } catch { /* gone */ } }; } catch { /* somebody else is looking */ }
