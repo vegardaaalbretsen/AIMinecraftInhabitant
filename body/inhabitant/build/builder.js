@@ -27,8 +27,17 @@ const inv = (bot) => { const c = {}; for (const it of bot.inventory.items()) c[i
 let infoCache = null;
 const info = (bot) => (infoCache ??= blockInfo(bot.version));
 
+const ROUND_IT = 'the cleared ground round the building'; // compile.js
 export function planFor(bot, a) {
-  return compile(a.design, { x: a.x, y: a.y, z: a.z, facing: a.facing }, info(bot));
+  const plan = compile(a.design, { x: a.x, y: a.y, z: a.z, facing: a.facing }, info(bot));
+  // The room it would like round it ends where the neighbour's house begins, and so does a path: two whose walls stood
+  // apart took the porch and the eaves off each other all morning, for nothing but free air.
+  if (a.design?.kind !== 'building' || !bot.inhabitant?.leftovers?.isOwn || !plan.blocks.length) return plan;
+  const plot = plotOf(plan, a.y); for (const c of plan.columns) { plot.x0 = Math.min(plot.x0, c.x); plot.x1 = Math.max(plot.x1, c.x); plot.z0 = Math.min(plot.z0, c.z); plot.z1 = Math.max(plot.z1, c.z); }
+  const o = othersWalls(bot, plot); if (!o) return plan;
+  plan.air = plan.air.filter((s) => !(s.part === ROUND_IT && o.cells.has(`${s.x},${s.y},${s.z}`)));
+  const end = plan.columns.findIndex((c) => [0, 1, 2, 3].some((h) => o.cells.has(`${c.x},${c.near_y + h},${c.z}`))); if (end >= 0) plan.columns = plan.columns.slice(0, end); // from the door outwards
+  return plan;
 }
 
 /** A tree is no ground: nothing stands on leaves, and a foundation goes down past them, to where the ground is. */

@@ -25,12 +25,12 @@ export function plotOf(plan, level) {
 
 /** The plot an action means: the one its design needs, or the one it names by its north-west corner. */
 export function plotFor(bot, a) {
-  if (a.design) { const plan = planFor(bot, a); return plan.questions.length ? null : { ...plotOf(plan, a.y), agreed: !!a.owner_agreed }; }
+  if (a.design) { const plan = planFor(bot, a); return plan.questions.length ? null : { ...plotOf(plan, a.y), agreed: !!a.owner_agreed, take: new Set([...plan.blocks, ...plan.air].map((s) => `${s.x},${s.y},${s.z}`)) }; }
   return { x0: a.x, x1: a.x + a.width - 1, z0: a.z, z1: a.z + a.length - 1, y: a.y, ...(a.owner_agreed ? { agreed: true } : {}) };
 }
 
 /** What there is to do on a plot. Changes nothing. @returns {{loaded:boolean, above:any[], holes:any[], kept:Record<string,number>, wet:number}} */
-export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false, want = null }) {
+export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false, want = null, take = null }) {
   const above = []; const holes = []; const kept = {}; let wet = 0; let right = 0; const others = othersWalls(bot, { x0, x1, z0, z1, y });
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
     const at = (h) => bot.blockAt(new Vec3(x, h, z), false);
@@ -39,7 +39,7 @@ export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false, want = null }
       const b = at(h); if (!b || isEmpty(b)) continue;
       const w = want?.get(`${x},${h},${z}`); if (w && matches(b, w)) { right++; continue; } // a block of the very building the plot is for, in its place
       if (h > y + UP && !/_log$/.test(b.name)) continue; // leaves without a trunk fall by themselves
-      if (agreed && others?.cells.has(`${x},${h},${z}`) && !FURNITURE.test(b.name)) { above.push({ x, y: h, z }); continue; }
+      if (agreed && (!take || take.has(`${x},${h},${z}`)) && others?.cells.has(`${x},${h},${z}`) && !FURNITURE.test(b.name)) { above.push({ x, y: h, z }); continue; }
       if ((FURNITURE.test(b.name) && !/torch$/.test(b.name)) || MADE.test(b.name) || others?.cells.has(`${x},${h},${z}`)) kept[b.name] = (kept[b.name] ?? 0) + 1;
       else above.push({ x, y: h, z });
     }

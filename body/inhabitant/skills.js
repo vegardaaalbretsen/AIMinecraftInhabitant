@@ -71,6 +71,7 @@ const wornBefore = new WeakMap(); // the arguments of a running craft -> what it
 /** The nearest bed it can lie down in; one with something on top only when there is no other. */
 const goodBed = (bot) => { const at = (p) => bot.blockAt(p, false); const beds = bot.findBlocks({ matching: (b) => !!b && b.name.endsWith('_bed'), maxDistance: 32, count: 12 }).map((p) => bot.blockAt(p)).filter(Boolean); return beds.find((b) => !overBed(at, b.position)) ?? beds[0] ?? null; };
 
+const SOON = 1200; // ticks: a minute before a bed takes anybody
 export const SKILLS = {
   go_to: {
     description: 'Walk to a place. distance: how close is close enough.',
@@ -231,12 +232,12 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a._ate] ?? 0) < (before[a._ate] ?? 0),
   },
   sleep: {
-    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm, with no hostile creature within 8 blocks, and only in a bed with the block above it free. One that can walk up to a sleeper wakes it with a blow. Afterwards it wakes there when it dies.',
+    description: 'Sleep in a bed it has seen, until morning. Only at night or in a thunderstorm (in the last minute before night it goes to its bed and waits beside it), with no hostile creature within 8 blocks, and only in a bed with the block above it free. One that can walk up to a sleeper wakes it with a blow. Afterwards it wakes there when it dies.',
     args: {},
     timeout_s: 720, retry_when: ['sight', 'time'],
     needs: (bot) => {
       const miss = [];
-      if (!isNight(bot)) { const t = NIGHT_FROM - (bot.time?.timeOfDay ?? 0); miss.push(`night or a thunderstorm${t > 0 ? `: no bed takes anybody by day, and it is ${t < 1200 ? `${Math.max(1, Math.round(t / 20))} seconds` : `${Math.round(t / 1200)} minutes`} yet until one does` : ''}`); }
+      const t = NIGHT_FROM - (bot.time?.timeOfDay ?? 0); if (!isNight(bot) && !(t > 0 && t <= SOON)) { miss.push(`night or a thunderstorm${t > 0 ? `: no bed takes anybody by day, and it is ${t < 1200 ? `${Math.max(1, Math.round(t / 20))} seconds` : `${Math.round(t / 1200)} minutes`} yet until one does` : ''}`); }
       const bed = goodBed(bot); if (!bed) miss.push('a bed it has seen nearby');
       const o = bed && overBed((p) => bot.blockAt(p, false), bed.position); if (o) miss.push(`one free block above the bed at ${bed.position.x} ${bed.position.y} ${bed.position.z}: ${o.name} at ${o.x} ${o.y} ${o.z} lies right on it, and nobody can sleep under that. Dig that block away, or take the bed up and set it where it stands free${roomWords(bot, bed.name, bed.position)}`);
       return miss;
@@ -245,6 +246,8 @@ export const SKILLS = {
       const bed = goodBed(bot);
       a._bed = bed ? { x: bed.position.x, y: bed.position.y, z: bed.position.z } : null;
       a._slept = false;
+      // evening: it goes to its bed and sits by it until it can lie down, instead of asking again every few seconds
+      if (!isNight(bot) && bed) { bot.modes?.pause?.('unstuck'); await skills.goToPosition(bot, bed.position.x, bed.position.y, bed.position.z, 2); for (let i = 0; i < 180 && !isNight(bot) && !bot.interrupt_code; i++) await new Promise((r) => setTimeout(r, 500)); if (bot.interrupt_code) return; await new Promise((r) => setTimeout(r, 500)); }
       const onSleep = () => { a._slept = true; }; let told = null; const onTold = (m) => { told = String(m); };
       bot.on('sleep', onSleep); bot.on('actionBar', onTold); // why not, in the game's own words
       try { await skills.goToBed(bot, bed); } finally { bot.off('sleep', onSleep); bot.off('actionBar', onTold); }
