@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from '../mind/log.js';
-import { views, did, page, aimAt } from './observe.js';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { views, did, page, aimAt, lastReport, flag } from './observe.js';
+
+test('holds a new report against the newest one on the same lives', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'observe-')); const put = (f, who, what) => writeFileSync(path.join(dir, f), JSON.stringify({ at: f, problems: [{ what }], facts: { people: { [who]: {} } } }));
+  try { assert.equal(lastReport(dir, ['a']), null); put('2026-01-01T01.json', 'a', 'old'); put('2026-01-01T02.json', 'a', 'new'); put('2026-01-01T03.json', 'b', 'others'); writeFileSync(path.join(dir, '2026-01-01T04.json'), '{'); assert.equal(lastReport(dir, ['a', 'c']).problems[0].what, 'new'); } finally { rmSync(dir, { recursive: true }); }
+  assert.equal(lastReport(path.join(dir, 'gone'), ['a']), null);
+});
+
+test('takes its flags out of the names', () => {
+  const a = ['x', '--every', '60', 'y']; assert.equal(flag(a, '--every', 0), 60); assert.deepEqual(a, ['x', 'y']); assert.equal(flag(a, '--every', 0), 0); assert.throws(() => flag(['--hours', 'z'], '--hours', 2));
+});
 
 test('homes close together are one view, others have their own', () => {
   assert.deepEqual(views([{ x: 0, y: 64, z: 0 }, { x: 10, y: 66, z: 0 }, { x: 100, y: 70, z: 0 }]), [{ x: 5, y: 65, z: 0 }, { x: 100, y: 70, z: 0 }]);
