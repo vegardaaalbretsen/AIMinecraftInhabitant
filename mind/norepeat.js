@@ -41,7 +41,7 @@ export class NoRepeat {
    */
   record(skill, args, result, before, after = before) {
     if (IN_CHESTS.has(skill) && (skill === 'look_in' ? result.ok : result.reason === 'not_found')) {
-      const at = this.now(); this.failed.set(chestKey(skill, args), { skill, args, reason: 'same_chest', parts: [], sig: '', at: new Date(at).toISOString(), since: at, until: at + CHEST_MS });
+      const at = this.now(); this.failed.set(chestKey(skill, args), { skill, args, reason: 'same_chest', parts: [], sig: '', at: new Date(at).toISOString(), since: at, until: at + CHEST_MS, ...(Number.isFinite(+args?.x) && args?.x != null ? {} : { near: before?.where }) });
       return;
     }
     const key = actionKey(skill, args, before);
@@ -71,7 +71,7 @@ export class NoRepeat {
     this.seen(perception);
     for (const key of [dangerKey(skill, args), chestKey(skill, args), actionKey(skill, args, perception)]) {
       const e = this.failed.get(key);
-      if (e && this.#holds(key, e, perception)) return e;
+      if (e && !elsewhere(e, perception?.where) && this.#holds(key, e, perception)) return e;
     }
     return null;
   }
@@ -90,7 +90,7 @@ export class NoRepeat {
     const here = cell(perception?.where);
     const out = [];
     for (const [key, e] of this.failed) {
-      if (!this.#holds(key, e, perception)) continue;
+      if (elsewhere(e, perception?.where) || !this.#holds(key, e, perception)) continue;
       if (e.until || key.endsWith(`@${here}`)) out.push({ skill: e.skill, args: e.args, reason: e.reason, missing: e.missing, by: e.by, ...(e.since ? { ago_s: Math.round((this.now() - e.since) / 1000) } : {}) });
     }
     return out;
@@ -113,6 +113,8 @@ export function actionKey(skill, args, perception) {
   return `${skill}:${stable(args)}@${cell(perception?.where)}`;
 }
 const chestKey = (skill, args) => `${skill}:${stable(args)}!chest`;
+/** With no chest named, the chests round about were looked through: that says nothing of those at another place. */
+const elsewhere = (e, w) => !!e.near && Number.isFinite(e.near.x) && Number.isFinite(w?.x) && Math.hypot(e.near.x - w.x, e.near.z - w.z) > 16;
 const dangerKey = (skill, args) => `${skill}:${stable(args)}!danger`;
 
 /**

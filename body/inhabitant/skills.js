@@ -23,7 +23,7 @@ import { lacking, inv, has, dist, near, hostilesSeen, hostilesNear, isNight, ite
 import { EXPRESSIVE } from './expressive.js';
 import { ANIMALS } from './animals.js';
 import { SOCIAL } from './social.js';
-import { CONTAINER_SKILLS } from './containers.js';
+import { CONTAINER_SKILLS, chestsFor, noChest } from './containers.js';
 import { BUILD_SKILLS } from './build/skill.js';
 import { SITE_SKILLS } from './build/site.js';
 import { PHOTO_SKILLS } from './build/photo.js';
@@ -266,28 +266,28 @@ export const SKILLS = {
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0),
   },
   store: {
-    description: 'Put items it carries into a chest it has seen. count -1 means all of that item. With item "all" it puts away everything it carries at once, except the items named in keep, separated by commas.',
-    args: { item: 'string', count: 'number?', keep: 'string?' },
+    description: 'Put items it carries into a chest it has seen: the one at x y z, or without them the nearest that has room. count -1 means all of that item. With item "all" it puts away everything it carries at once, except the items named in keep, separated by commas.',
+    args: { item: 'string', count: 'number?', keep: 'string?', x: 'number?', y: 'number?', z: 'number?' },
     timeout_s: 120, retry_when: ['inventory', 'sight'],
     needs: (bot, a) => {
       const miss = [];
       if (a.item === 'all' ? !toStore(bot, a).length : !has(bot, a.item)) miss.push(a.item === 'all' ? 'anything to put away' : `${a.item} in its inventory`);
-      if (!near(bot, ['chest', 'barrel'], 16)) miss.push('a chest or barrel it knows of within 16 blocks');
+      if (!chestsFor(bot, a, skills).length) miss.push(noChest(a));
       return miss;
     },
     run: async (bot, a) => {
-      const chest = near(bot, ['chest', 'barrel'], 16);
+      const chest = chestsFor(bot, a, skills);
       if (a.item !== 'all') return skills.putInChest(bot, a.item, a.count ?? -1, chest);
       for (const n of toStore(bot, a)) { if (bot.interrupt_code || !(await skills.putInChest(bot, n, -1, chest))) break; }
     },
     done: (bot, a, before) => (a.item === 'all' ? !toStore(bot, a).length : (inv(bot)[a.item] ?? 0) < (before[a.item] ?? 0)),
   },
   take: {
-    description: 'Take items out of a chest it has seen.',
-    args: { item: 'string', count: 'number?' },
+    description: 'Take items out of a chest it has seen: the one at x y z, or without them the chests within 16 blocks, looked through nearest first until it is found.',
+    args: { item: 'string', count: 'number?', x: 'number?', y: 'number?', z: 'number?' },
     timeout_s: 120, retry_when: ['sight'],
-    needs: (bot) => (near(bot, ['chest', 'barrel'], 16) ? [] : ['a chest or barrel it knows of within 16 blocks']),
-    run: (bot, a) => skills.takeFromChest(bot, a.item, a.count ?? -1, near(bot, ['chest', 'barrel'], 16)),
+    needs: (bot, a) => (chestsFor(bot, a, skills).length ? [] : [noChest(a)]),
+    run: (bot, a) => skills.takeFromChest(bot, a.item, a.count ?? -1, chestsFor(bot, a, skills)),
     done: (bot, a, before) => (inv(bot)[a.item] ?? 0) > (before[a.item] ?? 0),
   },
   defend: {

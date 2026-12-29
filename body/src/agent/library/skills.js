@@ -3125,7 +3125,7 @@ function chestCells(bot, chest) {
 }
 
 /** The block that keeps a chest shut, if any: a whole solid block on top of either half. */
-function chestBlocker(bot, chest) {
+export function chestBlocker(bot, chest) {
     for (const cell of chestCells(bot, chest)) {
         const above = bot.blockAt(cell.offset(0, 1, 0));
         const s = above?.shapes;
@@ -3136,7 +3136,7 @@ function chestBlocker(bot, chest) {
 }
 
 /** The chests about, nearest first, a double chest once. */
-function nearbyChests(bot, range = 32, count = 8) {
+export function nearbyChests(bot, range = 32, count = 8) {
     const found = bot.findBlocks({ matching: (block) => block.name === 'chest' || block.name === 'trapped_chest' || block.name === 'barrel', maxDistance: range, count: count * 2 });
     const taken = new Set();
     const chests = [];
@@ -3194,7 +3194,8 @@ export async function putInChest(bot, itemName, num=-1, chest_block=null) {
      * @example
      * await skills.putInChest(bot, "oak_log");
      **/
-    let chest = chest_block ?? nearestOpenableChest(bot);
+    const given = Array.isArray(chest_block) ? chest_block : null; // several to choose from, nearest first
+    let chest = given ? given.find(c => !chestBlocker(bot, c)) ?? given[0] : chest_block ?? nearestOpenableChest(bot);
     if (!chest) {
         log(bot, `Could not find a chest nearby.`);
         return false;
@@ -3212,7 +3213,7 @@ export async function putInChest(bot, itemName, num=-1, chest_block=null) {
     if (!chestContainer) return false;
     let problem = '';
     // (y2d) with no chest named, what does not fit in the nearest goes into the next ones
-    const others = chest_block ? [] : nearbyChests(bot).filter(other => !other.position.equals(chest.position) && !chestBlocker(bot, other));
+    const others = chest_block && !given ? [] : (given ?? nearbyChests(bot)).filter(other => !other.position.equals(chest.position) && !chestBlocker(bot, other));
     while (true) {
         problem = '';
         // only what fits is moved: a deposit into a full chest leaves the stack on the cursor, neither here nor there
@@ -3252,7 +3253,7 @@ export async function takeFromChest(bot, itemName, num=-1, chest_block=null) {
      * @example
      * await skills.takeFromChest(bot, "oak_log");
      * **/
-    const chests = chest_block ? [chest_block] : nearbyChests(bot, 32, 6);
+    const chests = Array.isArray(chest_block) ? chest_block : chest_block ? [chest_block] : nearbyChests(bot, 32, 6);
     if (chests.length === 0) {
         log(bot, `Could not find a chest nearby.`);
         return false;

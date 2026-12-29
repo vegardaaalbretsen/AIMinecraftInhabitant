@@ -21,6 +21,7 @@ import { ASK, askProblem } from './ask.js';
 import { craftOf, teachers } from './craft.js';
 import { draw, DRAWING_SCHEMA } from './drawing.js';
 import { DREAM_SCHEMA, dreamMessages, checkDream, dreamFrom, dreamDue, describeDream, cameTrue } from './dream.js';
+import { otherKinds, withKinds, namesIn } from './materials.js';
 import { STRATEGY_SCHEMA, strategyMessages, checkStrategy, strategyFrom, describeRoad, describeIfs } from './strategist.js';
 import { gathersFirst, groundWords, roomWords, liftWords, checkParts, cleanParts, nextOpen, planFrom, describePlan, describeMeanwhile, describeSurvey, describeStores } from './plan.js';
 import { NoRepeat } from './norepeat.js';
@@ -336,9 +337,15 @@ export class Mind {
         const a = parseAnswer(res.text);
         // once it has drawn a new design here, that is the one it keeps: one was sent back over a torch, kept, and the old one was built
         const from = drawn ? { ...base, ...drawn } : base;
+        const swaps = Object.fromEntries((from?.design && !(a.design && !a.keep_design && !a.keep_plan) ? a.other_blocks ?? [] : []).map((s) => [bareName(s.drawn), bareName(s.instead)]).filter(([x, y]) => x !== y && namesIn(from.design).has(x)));
+        const swapped = Object.keys(swaps).length > 0;
+        // the plan goes on, with another block in its design: what is left of its parts, and nothing drawn anew
+        if (swapped && a.keep_plan) Object.assign(a, { keep_plan: false, plan: from.parts.filter((x) => !x.done).map((x) => ({ what: x.what, finish: x.finish })) });
+        if (swapped) Object.assign(a, { keep_design: true, design: null });
         if (a.design && !a.keep_plan && !a.keep_design) a.drawing = await this.#drawing(a.design, { input, goal, base, drawn, wokeId });
-        const site = this.#site(a, from); const wish = (a.keep_design ? from?.wish : a.design?.wish?.trim()) || null;
+        const site = swapped ? withKinds(from.design, swaps) : this.#site(a, from); const wish = (a.keep_design ? from?.wish : a.design?.wish?.trim()) || null;
         if (site && !a.keep_design) drawn = { design: site, wish };
+        if (swapped) measured = JSON.stringify(site);
         if (a.design && !a.keep_plan && !a.keep_design && !site) { if (undrawn && !undrawn.drawing) break; undrawn = a; } // twice at the table for nothing: the work before it can begin
         problem = undrawn === a ? 'nothing that can be built came of the drawing. Wish for it in other words, or make a plan without it for now (design null)' : this.#checkPlan(a, site, a.keep_plan ? base : from) ?? this.#unwished(a, base, drawn);
         if (!problem && !a.keep_plan) {
@@ -349,7 +356,7 @@ export class Mind {
             survey = await this.body.survey(site);
             if (survey.questions?.length) undrawn = a;
             if (survey.questions?.length) problem = `the design leaves open: ${survey.questions.join(' ')}${survey.format ? `\nThis is how a design is written:\n${survey.format}` : ''}`;
-            else if (!survey.loaded && JSON.stringify(site) === JSON.stringify(base?.design)) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
+            else if (!survey.loaded && (swapped || JSON.stringify(site) === JSON.stringify(base?.design))) survey = base === this.state.plan ? this.survey : null; // its own building, out of sight: as it was last seen
             else if (!survey.loaded) problem = 'that place is too far away to measure the design from here; choose a place it can see, or make a plan that first goes there';
           }
           // asked once: whoever wants to live up in the air says so again
@@ -925,6 +932,15 @@ export class Mind {
   /** Whether an action is work on the design of the plan, which the plan owns: a plot named by its own numbers is not. */
   #ofDesign(skill, args) { return !!this.state.plan?.design && (skill === 'build' || (skill === 'clear_site' && (this.state.project?.finish?.kind === 'site_ready' || !Number.isFinite(args?.width)))); }
 
+  /** The Planner wrote another material into the design than is drawn, one it owns where the drawn one is lacking: whoever makes the plan hears of it, once. */
+  #wrongWord(args, project) {
+    const drawn = this.state.plan.design; const kinds = otherKinds(drawn, args, this.#known().owned); if (!kinds) return;
+    const key = JSON.stringify([this.state.plan.id, kinds]); if (this.wordTold === key) return; this.wordTold = key;
+    const words = Object.entries(kinds).map(([a, b]) => `${a}, of which it owns none, while it owns ${b}`).join('; ');
+    this.state.results.push({ skill: 'build', args: {}, ok: false, reason: 'as_drawn', message: `The build goes by the drawing of the plan, whatever block names are given with it. The drawing asks for ${words}. This is being thought over now, and the drawing can change; other work can be done until then.` });
+    this.#wake(`at the work ${this.character.name} saw that the drawing asks for ${words}. The plan can put the one in the place of the other (other_blocks) without drawing anew`, project.id, true);
+  }
+
   /** One question to the Planner. Returns its answer with the arguments read, or null when it cannot be used. Changes nothing. */
   async #ask(p, project, { during = null, ahead = null } = {}) {
     const blocked = this.norepeat.list(p);
@@ -946,7 +962,7 @@ export class Mind {
     try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
     if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
     // The plan owns the design. The Planner only says that it is time to work on it.
-    if (this.#ofDesign(a.skill, args)) args = { ...this.state.plan.design };
+    if (this.#ofDesign(a.skill, args)) { if (!ahead) this.#wrongWord(args, project); args = { ...this.state.plan.design }; }
     if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
       this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
       return null;

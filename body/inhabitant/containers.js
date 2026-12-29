@@ -34,6 +34,13 @@ export function installContainerWatch(bot, emit) {
   bot.openChest = wrapped;
 }
 
+/** The chest at x y z when one is named, else those it knows of round about, nearest first. */
+export const chestsFor = (bot, a, skills) => {
+  if (!Number.isFinite(a.x)) return skills.nearbyChests(bot, 16, 8);
+  const b = bot.blockAt(new (bot.entity.position.constructor)(a.x, a.y, a.z)); return b && KINDS.test(b.name) && (bot.inhabitant?.known?.(b) ?? true) ? [b] : [];
+};
+export const noChest = (a) => (Number.isFinite(a.x) ? `a chest or barrel it has seen at ${a.x} ${a.y} ${a.z}` : 'a chest or barrel it knows of within 16 blocks');
+
 export const CONTAINER_SKILLS = {
   look_in: {
     description: 'Open a chest or barrel it has seen at x y z, look at what is inside, and close it. Takes nothing.',
@@ -45,11 +52,12 @@ export const CONTAINER_SKILLS = {
       return bot.inhabitant?.known?.(b) ? [] : [`to have seen the ${b.name} at ${a.x} ${a.y} ${a.z}`];
     },
     run: async (bot, a) => {
-      const { goToPosition } = await import('../src/agent/library/skills.js');
+      const { goToPosition, chestBlocker, log } = await import('../src/agent/library/skills.js');
       const b = bot.blockAt(new (bot.entity.position.constructor)(a.x, a.y, a.z));
       if (bot.entity.position.distanceTo(b.position) > 4) await goToPosition(bot, a.x, a.y, a.z, 2);
       if (bot.interrupt_code) return;
-      const win = await bot.openContainer(b);
+      const lid = chestBlocker(bot, b); if (lid) { log(bot, `The ${b.name} cannot be opened: the ${lid.name} on top of it, at ${a.x} ${a.y + 1} ${a.z}, keeps it shut.`); return; }
+      let win; try { win = await bot.openContainer(b); } catch { log(bot, `The ${b.name} at ${a.x} ${a.y} ${a.z} did not open.`); return; }
       a._seen = contents(win);
       await new Promise((r) => setTimeout(r, 300));
       bot.closeWindow(win);
