@@ -20,6 +20,7 @@
     "test:build": "node --disable-warning=ExperimentalWarning tools/build-test.js",
     "memory": "node --disable-warning=ExperimentalWarning tools/memory.js",
     "ask": "node --disable-warning=ExperimentalWarning tools/ask.js",
+    "observe": "node --disable-warning=ExperimentalWarning tools/observe.js",
     "why": "node --disable-warning=ExperimentalWarning tools/why.js",
     "capacity": "node tools/capacity.js",
     "board": "node --disable-warning=ExperimentalWarning tools/board/board.js",
