@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventLog } from '../mind/log.js';
-import { views, did, page } from './observe.js';
+import { views, did, page, aimAt } from './observe.js';
 
 test('homes close together are one view, others have their own', () => {
   assert.deepEqual(views([{ x: 0, y: 64, z: 0 }, { x: 10, y: 66, z: 0 }, { x: 100, y: 70, z: 0 }]), [{ x: 5, y: 65, z: 0 }, { x: 100, y: 70, z: 0 }]);
+});
+
+test('looks down at what lies below', () => {
+  const a = aimAt({ x: 24, y: 88, z: 24 }, { x: 0, y: 64, z: 0 }); assert.ok(a.pitch < -0.6 && a.pitch > -0.7); assert.equal(a.yaw, Math.PI / 4);
 });
 
 test('counts what was done since a moment, and the page shows no markup from a log', () => {

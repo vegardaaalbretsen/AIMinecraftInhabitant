@@ -83,11 +83,33 @@ export function putItself(log, t) {
 
 /** Whether something standing there is its own: it put it there, or sleeps in it. A bed and a door are two blocks. */
 export function isOwn(log, t) {
-  if (leftStanding(log).some((l) => Math.abs(l.x - t.x) + Math.abs(l.y - t.y) + Math.abs(l.z - t.z) <= 1)) return true;
+  if (![t?.x, t?.y, t?.z].every(Number.isFinite)) return false; const m = marks(log);
   // to have slept in a bed that somebody else put there does not make it its own
-  const seen = log.db.prepare("SELECT 1 FROM events WHERE kind = 'others_place_seen' AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1 LIMIT 1").get({ $x: t.x, $y: t.y, $z: t.z });
-  return !!log.db.prepare(`SELECT 1 FROM events WHERE (kind IN (${seen ? "'block_placed'" : "'block_placed', 'home_set'"}) AND ABS(json_extract(details, '$.x') - $x) + ABS(json_extract(details, '$.y') - $y) + ABS(json_extract(details, '$.z') - $z) <= 1)
-    OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND json_extract(details, '$.ok') = 1 AND ABS(json_extract(details, '$.args.x') - $x) + ABS(json_extract(details, '$.args.y') - $y) + ABS(json_extract(details, '$.args.z') - $z) <= 1) LIMIT 1`).get({ $x: t.x, $y: t.y, $z: t.z });
+  return m.put.near(t) || (m.home.near(t) && !m.seen.near(t));
+}
+
+/** Spots, asked whether one of them is at most a step from a place. */
+class Spots {
+  whole = new Set(); odd = []; // odd: put down at half a block or the like
+  add(p) { if (!p || ![p.x, p.y, p.z].every(Number.isFinite)) return; if ([p.x, p.y, p.z].every(Number.isInteger)) this.whole.add(`${p.x},${p.y},${p.z}`); else this.odd.push({ x: p.x, y: p.y, z: p.z }); }
+  near(t) {
+    const by = (p) => Math.abs(p.x - t.x) + Math.abs(p.y - t.y) + Math.abs(p.z - t.z) <= 1; if (this.odd.some(by)) return true;
+    for (let x = Math.ceil(t.x - 1); x <= t.x + 1; x++) for (let y = Math.ceil(t.y - 1); y <= t.y + 1; y++) for (let z = Math.ceil(t.z - 1); z <= t.z + 1; z++) if (by({ x, y, z }) && this.whole.has(`${x},${y},${z}`)) return true;
+    return false;
+  }
+}
+
+/** What it put down, where it slept and what it saw of others. The log is only added to, so each line of it is read once. */
+const MARKS = new WeakMap();
+function marks(log) {
+  let m = MARKS.get(log); if (!m) MARKS.set(log, m = { upto: 0, put: new Spots(), home: new Spots(), seen: new Spots() });
+  const last = log.db.prepare('SELECT MAX(id) n FROM events').get().n ?? 0; if (last === m.upto) return m;
+  for (const l of leftStanding(log)) if (l.id > m.upto) m.put.add(l);
+  for (const r of log.db.prepare(`SELECT kind, details FROM events WHERE id > ? AND id <= ? AND (kind IN ('block_placed', 'home_set', 'others_place_seen')
+    OR (kind = 'action_result' AND json_extract(details, '$.skill') = 'place' AND json_extract(details, '$.ok') = 1))`).all(m.upto, last)) {
+    const d = JSON.parse(r.details); if (r.kind === 'home_set') m.home.add(d); else if (r.kind === 'others_place_seen') m.seen.add(d); else m.put.add(r.kind === 'action_result' ? d.args : d);
+  }
+  m.upto = last; return m;
 }
 
 const span = (r) => r[1] - r[0] + 1;
