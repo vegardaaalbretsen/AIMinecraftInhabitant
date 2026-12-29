@@ -962,7 +962,7 @@ export class Mind {
     try { args = JSON.parse(a.args_json || '{}'); } catch { args = null; }
     if (args && typeof args === 'object') for (const k of Object.keys(args)) if (typeof args[k] === 'string') args[k] = bareName(args[k]);
     // The plan owns the design. The Planner only says that it is time to work on it.
-    if (this.#ofDesign(a.skill, args)) { if (!ahead) this.#wrongWord(args, project); args = { ...this.state.plan.design }; }
+    if (this.#ofDesign(a.skill, args)) { if (!ahead) this.#wrongWord(args, project); args = { ...this.state.plan.design, ...(args?.owner_agreed === true ? { owner_agreed: true } : {}) }; }
     if (!a.skill || !args || typeof args !== 'object' || Array.isArray(args)) {
       this.#record('model_answer_invalid', { role: 'planner', problem: 'no skill, or args_json is not a JSON object', answer: a }, project.id);
       return null;

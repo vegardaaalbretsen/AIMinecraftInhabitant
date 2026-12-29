@@ -2,7 +2,7 @@
 // the wall of the building next door: one cleared hers five times in a night, and each time her neighbour went looking for the
 // stones that were gone. A wall is told by what it hangs together with: worked blocks, many of them, that it did not put there itself.
 import Vec3 from 'vec3';
-import { isEmpty } from './place.js';
+import { isEmpty, matches } from './place.js';
 
 const WORKED = /_planks$|brick|glass|_door$|_stairs$|_slab$|_fence(_gate)?$|_wall$|polished|^stripped|^smooth_|trapdoor|concrete/;
 const PLAIN = /cobblestone$|_log$/;
@@ -29,9 +29,15 @@ export function othersWalls(bot, { x0, x1, z0, z1, y }) {
       for (const [a, b, c] of SIDES) { const n = v.offset(a, b, c); const k = `${n}`; if (seen.has(k) || n.x < x0 - ROUND || n.x > x1 + ROUND || n.z < z0 - ROUND || n.z > z1 + ROUND || n.y < y - 1 || !part(n)) continue; seen.add(k); todo.push(n); }
     }
     if (worked < FEW) continue;
-    for (const v of all) { for (const k of ['x', 'y', 'z']) reach[k] = [Math.min(reach[k][0], v[k]), Math.max(reach[k][1], v[k])]; if (inside(v) && v.y > y) cells.add(`${v.x},${v.y},${v.z}`); }
+    for (const v of all) { for (const k of ['x', 'y', 'z']) reach[k] = [Math.min(reach[k][0], v[k]), Math.max(reach[k][1], v[k])]; if (inside(v) && v.y >= y) cells.add(`${v.x},${v.y},${v.z}`); }
   }
   return cells.size ? { cells, count: cells.size, ...reach } : null;
+}
+
+/** Of somebody else's building, what this design would take down: a block of theirs where it wants another one, or room. */
+export function theirsInWay(bot, plan, others) {
+  if (!others) return 0; const at = (s) => bot.blockAt(new Vec3(s.x, s.y, s.z), false); const is = (s) => others.cells.has(`${s.x},${s.y},${s.z}`);
+  return new Set([...plan.blocks.filter((b) => is(b) && !matches(at(b), b)), ...plan.air.filter(is)].map((s) => `${s.x},${s.y},${s.z}`)).size;
 }
 
 export const wallWords = (o) => `${o.count} blocks there are part of a building it did not put up itself, which reaches from x ${o.x.join(' to ')}, y ${o.y.join(' to ')}, z ${o.z.join(' to ')}`;

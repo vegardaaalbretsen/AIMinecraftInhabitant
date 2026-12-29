@@ -13,7 +13,7 @@ import { picture } from './picture.js';
 import { blockInfo } from './info.js';
 import { SOWN, placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
-import { othersWalls } from './neighbours.js';
+import { othersWalls, theirsInWay } from './neighbours.js';
 import { openGround, standingOn } from './ground.js';
 import { plotOf, siteWork } from './site.js';
 
@@ -146,7 +146,7 @@ export function survey(bot, a, compared = false) {
   if (over && (over.by >= 2 || over.by <= -3)) { const o = survey(bot, { ...a, y: over.level }, true); lift = { ...over, clear, at_level: o.loaded ? { fill: o.fill, clear: o.clear } : null, trees: flat.filter(([x, z]) => { for (let y = over.level + 1; y <= a.y + 6; y++) if (TREE.test(bot.blockAt(new Vec3(x, y, z))?.name ?? '')) return true; return false; }).length }; }
   const covers = { x: span('x'), y: [span('y')[0], Math.max(span('y')[1], plan.size?.top ?? -Infinity)], z: span('z') };
   const stands = compared || a.design.kind !== 'building' || right === total ? null : standingOn(bot, plan, covers, a.y);
-  if (stands) { const o = othersWalls(bot, plotOf(plan, a.y)); if (o) { const { cells, ...rest } = o; stands.others = rest; } }
+  if (stands) { const o = othersWalls(bot, plotOf(plan, a.y)); if (o) { const { cells, ...rest } = o; stands.others = { ...rest, in_way: theirsInWay(bot, plan, o) }; } }
   const plot = compared || a.design.kind !== 'building' || right > total / 20 ? null : siteWork(bot, plotOf(plan, a.y));
   const yard = plot?.loaded ? { above: plot.above.length, holes: plot.holes.length } : null;
   // elsewhere is only looked for while there is something to choose
