@@ -104,7 +104,7 @@ export const SKILLS = {
     },
   },
   dig: {
-    description: 'Break the one block at x y z, with the best tool it carries. For shaping: a stair, a room, a doorway. A block of a building of its own is left alone, unless on_purpose is yes: to make a doorway or a window there, or to rebuild.',
+    description: 'Break the one block at x y z, with the best tool it carries. Rock without a pickaxe goes too, by hand: 8 to 25 seconds a block, and it gives nothing. For shaping: a stair, a room, a doorway. A block of a building of its own is left alone, unless on_purpose is yes: to make a doorway or a window there, or to rebuild.',
     args: { x: 'number', y: 'number', z: 'number', on_purpose: 'string?' },
     timeout_s: 60, retry_when: [],
     needs: (bot, a) => {
@@ -119,7 +119,7 @@ export const SKILLS = {
     },
     run: async (bot, a) => {
       const name = bot.blockAt(new Vec3(a.x, a.y, a.z))?.name ?? ''; const had = inv(bot)[name] ?? 0; const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-      if (!(await skills.breakBlockAt(bot, a.x, a.y, a.z)) || !FURNITURE.test(name) || !item(name)) return;
+      if (!(await skills.breakBlockAt(bot, a.x, a.y, a.z, true)) || !FURNITURE.test(name) || !item(name)) return;
       // a bed or a chest is taken down to be used again: it is picked up, and if that fails it is said (Toto walked off without his bed)
       const got = () => (inv(bot)[name] ?? 0) > had; for (let i = 0; i < 6 && !got(); i++) await pause(150);
       if (!got() && !bot.interrupt_code) { await skills.pickupNearbyItems(bot); for (let i = 0; i < 6 && !got(); i++) await pause(150); }

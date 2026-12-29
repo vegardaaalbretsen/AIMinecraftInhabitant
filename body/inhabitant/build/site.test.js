@@ -26,3 +26,8 @@ test("a neighbour's wall stays, stone and all, and it is told whose ground that 
   const o = othersWalls(world(put), plot); const wants = (block, z) => ({ blocks: [{ x: 3, y: 65, z, block, props: {} }], air: [{ x: 4, y: 65, z }] }); assert.deepEqual([theirsInWay(world(put), wants('oak_planks', 9), o), theirsInWay(world(put), wants('cobblestone', 9), o), theirsInWay(world(put), wants('oak_planks', 5), o)], [2, 1, 0]);
   const mine = { ...world(put), inhabitant: { leftovers: { isOwn: () => true } } }; assert.equal(siteWork(mine, plot).others, undefined); assert.equal(siteWork(mine, plot).above.length, 21);
 });
+
+test('a plot cleared again keeps what stands of its own building where the design has it', () => {
+  const put = { '3,65,3': 'cobblestone', '3,66,3': 'cobblestone', '5,65,5': 'cobblestone' }; const want = new Map([['3,65,3', { block: 'cobblestone', props: {} }], ['3,66,3', { block: 'oak_planks', props: {} }]]);
+  const w = siteWork(world(put), { ...plot, want }); assert.deepEqual(w.above.map((b) => `${b.x},${b.y},${b.z}`), ['3,66,3', '5,65,5']); assert.equal(w.right, 1);
+});

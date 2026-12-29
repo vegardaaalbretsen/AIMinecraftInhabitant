@@ -4,7 +4,7 @@
 import Vec3 from 'vec3';
 import * as skills from '../../src/agent/library/skills.js';
 import { FURNITURE } from '../room.js';
-import { isEmpty, placeOriented } from './place.js';
+import { isEmpty, matches, placeOriented } from './place.js';
 import { othersWalls, wallWords } from './neighbours.js';
 import { clear, noGround, approach, planFor, SCAFFOLD } from './builder.js';
 
@@ -20,7 +20,7 @@ const inv = (bot) => { const c = {}; for (const it of bot.inventory.items()) c[i
 export function plotOf(plan, level) {
   const body = plan.blocks.filter((b) => !['roof', 'details', 'decoration', 'contents'].includes(b.group));
   const spots = body.length ? body : [...plan.blocks, ...plan.columns]; const at = (k, f) => f(...spots.map((s) => s[k]));
-  return { x0: at('x', Math.min) - MARGIN, x1: at('x', Math.max) + MARGIN, z0: at('z', Math.min) - MARGIN, z1: at('z', Math.max) + MARGIN, y: level };
+  return { x0: at('x', Math.min) - MARGIN, x1: at('x', Math.max) + MARGIN, z0: at('z', Math.min) - MARGIN, z1: at('z', Math.max) + MARGIN, y: level, want: new Map(plan.blocks.map((b) => [`${b.x},${b.y},${b.z}`, b])) };
 }
 
 /** The plot an action means: the one its design needs, or the one it names by its north-west corner. */
@@ -30,13 +30,14 @@ export function plotFor(bot, a) {
 }
 
 /** What there is to do on a plot. Changes nothing. @returns {{loaded:boolean, above:any[], holes:any[], kept:Record<string,number>, wet:number}} */
-export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false }) {
-  const above = []; const holes = []; const kept = {}; let wet = 0; const others = othersWalls(bot, { x0, x1, z0, z1, y });
+export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false, want = null }) {
+  const above = []; const holes = []; const kept = {}; let wet = 0; let right = 0; const others = othersWalls(bot, { x0, x1, z0, z1, y });
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
     const at = (h) => bot.blockAt(new Vec3(x, h, z), false);
     if (!at(y)) return { loaded: false, above, holes, kept, wet };
     for (let h = y + 1; h <= y + TREE_UP; h++) {
       const b = at(h); if (!b || isEmpty(b)) continue;
+      const w = want?.get(`${x},${h},${z}`); if (w && matches(b, w)) { right++; continue; } // a block of the very building the plot is for, in its place
       if (h > y + UP && !/_log$/.test(b.name)) continue; // leaves without a trunk fall by themselves
       if (agreed && others?.cells.has(`${x},${h},${z}`) && !FURNITURE.test(b.name)) { above.push({ x, y: h, z }); continue; }
       if ((FURNITURE.test(b.name) && !/torch$/.test(b.name)) || MADE.test(b.name) || others?.cells.has(`${x},${h},${z}`)) kept[b.name] = (kept[b.name] ?? 0) + 1;
@@ -48,7 +49,7 @@ export function siteWork(bot, { x0, x1, z0, z1, y, agreed = false }) {
     // a shaft is given a lid of one block; a hollow is filled up from its bottom
     if (low <= y - DEEP) holes.push({ x, y, z }); else for (let h = low; h <= y; h++) holes.push({ x, y: h, z });
   }
-  return { loaded: true, above, holes, kept, wet, ...(others ? { others } : {}) };
+  return { loaded: true, above, holes, kept, wet, ...(right ? { right } : {}), ...(others ? { others } : {}) };
 }
 
 /** What still has to be done there, in words, or null. */
@@ -94,7 +95,7 @@ export async function makeReady(bot, plot) {
   }
   bot.setControlState('sneak', false);
   const left = siteWork(bot, plot); const rest = left.loaded ? siteWords(left) : 'it is out of sight'; const kept = Object.entries(left.kept).map(([k, n]) => `${n} ${k}`).join(', ');
-  const told = [`${stats.cleared} blocks taken off the plot and ${stats.filled} put into its holes`, rest ?? 'it is bare and level', why, kept && `left standing, for somebody has made it: ${kept}`, left.others && `${wallWords(left.others)}. That ground is taken`].filter(Boolean).join('; ');
+  const told = [left.right && `${left.right} blocks of the design stood in their place already and were left`, `${stats.cleared} blocks taken off the plot and ${stats.filled} put into its holes`, rest ?? 'it is bare and level', why, kept && `left standing, for somebody has made it: ${kept}`, left.others && `${wallWords(left.others)}. That ground is taken`].filter(Boolean).join('; ');
   if (rest) bot.output = `${bot.output ?? ''}${told}\n`;
   return { ...stats, left: rest, told };
 }
