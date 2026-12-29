@@ -17,3 +17,9 @@ test('a plan that gathers everything before the site is touched is asked about, 
   assert.equal(gathersFirst(f('owns_item', 'owns_item', 'built'), { ...bare, right: 40 }), null, 'it is begun');
   assert.equal(gathersFirst(f('owns_item', 'has_item'), bare), null, 'nothing is to be built');
 });
+
+test('a house that lacks only its bed is told to lack nothing of the building itself', async () => {
+  const { describeSurvey } = await import('./plan.js');
+  const s = { loaded: true, total: 504, right: 9, parts: {}, needs: { oak_planks: 201, red_bed: 1 }, contents: [{ block: 'red_bed', stands: false }], inside: [] }; const has = (k) => ({ carried: k === 'red_bed' ? 0 : 201, stored: 0 });
+  assert.match(describeSurvey(s, has), /Of the building itself nothing is missing.*\(1 red_bed\)/); assert.doesNotMatch(describeSurvey(s, () => ({ carried: 0, stored: 0 })), /nothing is missing/);
+});

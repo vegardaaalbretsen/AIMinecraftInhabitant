@@ -22,8 +22,11 @@ export const item = (name) => mc.getItemId(name) != null;
 export const block = (name) => mc.getBlockId(name) != null;
 
 /** What a recipe takes and what of it is not carried, by the recipe that lacks the least. "Ingredients missing" alone was met five times over. */
-export function lacking(recipes, have, name) {
+export function lacking(all, have, name) {
+  // a red bed is also a black bed and red dye: told only of a bed or wool it has, or she goes looking for a black one
+  const [, kind] = /_(bed|wool|carpet)$/.exec(name) ?? []; const other = (r) => Object.keys(r[0]).find((k) => kind && k !== name && k.endsWith(`_${kind}`));
+  const plain = all.filter((r) => !other(r) || (have[other(r)] ?? 0) > 0); const recipes = plain.length ? plain : all; const dye = all.find((r) => other(r)); const dyed = dye && !recipes.includes(dye) ? `. Or ${Object.keys(dye[0]).find((k) => /_dye$/.test(k)) ?? 'dye'} on a ${kind} of any other colour` : '';
   const short = (r) => Object.entries(r[0]).map(([k, n]) => [k, n - (have[k] ?? 0)]).filter(([, n]) => n > 0); const sum = (r) => short(r).reduce((s, [, n]) => s + n, 0);
   const best = [...recipes].sort((a, b) => sum(a) - sum(b))[0]; const words = (l) => l.map(([k, n]) => `${n} ${k}`).join(', ');
-  return `${words(short(best))} more for ${name}: it takes ${words(Object.entries(best[0]))}${best[1]?.craftedCount > 1 ? ` and gives ${best[1].craftedCount}` : ''}`;
+  return `${words(short(best))} more for ${name}: it takes ${words(Object.entries(best[0]))}${best[1]?.craftedCount > 1 ? ` and gives ${best[1].craftedCount}` : ''}${dyed}`;
 }

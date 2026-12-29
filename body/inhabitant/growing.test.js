@@ -26,3 +26,9 @@ test('any wool is wool, and any bed a bed', () => {
 test('a craft that cannot be made says what is lacking', () => {
   assert.equal(lacking([[{ oak_planks: 3, stick: 2 }, { craftedCount: 1 }], [{ birch_planks: 3, stick: 2 }, { craftedCount: 1 }]], { birch_planks: 4 }, 'wooden_pickaxe'), '2 stick more for wooden_pickaxe: it takes 3 birch_planks, 2 stick');
 });
+
+test('a bed is told by its wool, with the dye as the other way, and by the dye when there is a bed to colour', () => {
+  const all = [[{ red_dye: 1, black_bed: 1 }, {}], [{ red_dye: 1, white_bed: 1 }, {}], [{ red_wool: 3, oak_planks: 3 }, {}]];
+  assert.equal(lacking(all, { red_dye: 1, oak_planks: 9 }, 'red_bed'), '3 red_wool more for red_bed: it takes 3 red_wool, 3 oak_planks. Or red_dye on a bed of any other colour');
+  assert.match(lacking(all, { white_bed: 1, oak_planks: 9 }, 'red_bed'), /^1 red_dye more for red_bed: it takes 1 red_dye, 1 white_bed/);
+});
