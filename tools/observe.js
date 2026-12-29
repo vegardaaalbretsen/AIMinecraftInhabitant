@@ -30,6 +30,12 @@ export function views(places, apart = 24) {
 /** Which way to look from one place to another, as the game counts it: down is below 0. */
 export const aimAt = (from, to) => ({ yaw: Math.atan2(from.x - to.x, from.z - to.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) });
 
+/** Waits until the land round a place has come, as far as a picture shows it: a house cut off at its edge was taken for a wall hanging in the air. Gives how many pieces did not come. */
+export async function landThere(bot, p, wait, tries = 60) {
+  const cx = Math.floor(p.x / 16); const cz = Math.floor(p.z / 16); const lacking = () => { let n = 0; for (let x = cx - 4; x <= cx + 4; x++) for (let z = cz - 4; z <= cz + 4; z++) if (!bot.world.getColumn(x, z)) n++; return n; };
+  await wait(1500); for (let i = 0; i < tries && lacking(); i++) await wait(400); await wait(800); return lacking();
+}
+
 /** What a life did since a moment, counted from its log. @param {any} db @param {string} since */
 export function did(db, since) {
   const rows = db.prepare('SELECT kind, details FROM events WHERE real_time >= ? ORDER BY id').all(since).map((r) => ({ kind: r.kind, d: JSON.parse(r.details ?? '{}') })); const n = (k) => rows.filter((r) => r.kind === k).length; const skills = {};
@@ -46,7 +52,7 @@ since_last: last_report holds what you found wrong before. Go through it: what i
 problems: what an ordinary player would shake their head at, the worst first: ruins, open walls and roofs, torn up ground, things left lying about, buildings in each other's way, places nothing leads to, work that fails again and again or takes very long. where: how to find it in which picture, or in whose log. shown_by: picture or log.
 good: what has turned out well, or that nothing has.
 progress: whether what they did in these hours led anywhere, by the numbers.
-What they ought to want or to build is not yours to say. A picture may leave out what lies behind or inside. Answer with JSON only.`;
+The land in a picture ends where it was not drawn: a wall or a roof cut off straight at such an edge, or somebody in the empty sky beyond it, is no fault, and what you said of it before was none either. A slope in steps of one block is how every hill here looks. What they ought to want or to build is not yours to say. A picture may leave out what lies behind or inside. Answer with JSON only.`;
   return [{ role: 'system', content: system }, { role: 'user', content: [{ type: 'text', text: JSON.stringify(facts, null, 1) }, ...images.map((b) => ({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${b.toString('base64')}` } }))] }];
 }
 
@@ -86,17 +92,17 @@ async function main() {
   if (!homes.length) throw new Error('None of them has a home to look at yet');
   const dir = path.join(ROOT, 'data', '_observer'); mkdirSync(dir, { recursive: true }); const at = new Date().toISOString(); const stamp = at.slice(0, 19).replace(/:/g, '-');
   const rcon = await rconFor(config.server, lives[0]); const need = createRequire(path.join(ROOT, 'body', 'package.json')); const { draw, turnForCamera } = await import('../body/inhabitant/build/photo.js');
-  const bot = need('mineflayer').createBot({ host: config.server.host, port: lives[0].port, username: 'Onlooker', version: config.server.minecraft_version, auth: 'offline' }); bot.physicsEnabled = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const pictures = [];
+  const bot = need('mineflayer').createBot({ host: config.server.host, port: lives[0].port, username: 'Onlooker', version: config.server.minecraft_version, auth: 'offline' }); bot.physicsEnabled = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const pictures = []; let cut = 0;
   try {
     await new Promise((ok, no) => { bot.once('spawn', ok); bot.once('kicked', (x) => no(new Error(`Not let in: ${JSON.stringify(x)}`))); bot.once('error', no); }); bot.on('error', () => {}); await rcon.command('gamemode spectator Onlooker'); const release = await turnForCamera(bot);
     try {
       for (const v of views(homes).slice(0, 3)) for (const [dx, dz] of [[24, 24], [-24, -24]]) {
-        const p = { x: v.x + dx, y: v.y + 24, z: v.z + dz }; await rcon.command(`tp Onlooker ${p.x} ${p.y} ${p.z}`); await wait(4000); const aim = aimAt(p, v); const hold = setInterval(() => { bot.entity.position.set(p.x, p.y, p.z); bot.entity.velocity.set(0, 0, 0); Object.assign(bot.entity, aim); }, 5); // nothing holds it up there
-        try { await wait(800); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
+        const p = { x: v.x + dx, y: v.y + 24, z: v.z + dz }; await rcon.command(`tp Onlooker ${p.x} ${p.y} ${p.z}`); const aim = aimAt(p, v); const hold = setInterval(() => { bot.entity.position.set(p.x, p.y, p.z); bot.entity.velocity.set(0, 0, 0); Object.assign(bot.entity, aim); }, 5); // nothing holds it up there
+        try { cut += await landThere(bot, p, wait); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
       }
     } finally { release(); }
   } finally { bot.quit(); rcon.close(); }
-  const log = new EventLog(path.join(dir, 'life.db'), { lifeId: '_observer' }); const queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: process.env[config.idun.key_env] }), log }); const facts = { hours, people, last_report: lastReport(dir, args) };
+  const log = new EventLog(path.join(dir, 'life.db'), { lifeId: '_observer' }); const queue = new ModelQueue({ config, transport: new IdunTransport({ baseUrl: config.idun.base_url, apiKey: process.env[config.idun.key_env] }), log }); const facts = { hours, people, last_report: lastReport(dir, args), land_missing_in_pictures: cut };
   const res = await queue.call('observer', { messages: reportMessages(facts, pictures.map((f) => readFileSync(path.join(dir, f)))), response_format: { type: 'json_schema', json_schema: { name: 'report', strict: true, schema: REPORT_SCHEMA } }, max_tokens: config.roles.observer.max_tokens, temperature: 0.2 }, {});
   const r = { at, ...parseAnswer(res.text), pictures, facts }; writeFileSync(path.join(dir, `${stamp}.json`), JSON.stringify(r, null, 1)); writeFileSync(path.join(dir, 'latest.html'), page(r));
   console.log(`${r.sees}\n\nSince last time: ${r.since_last}\n\nProblems:\n${r.problems.map((p) => `- ${p.what} (${p.where}; ${p.shown_by})`).join('\n')}\n\nGood: ${r.good}\n\nProgress: ${r.progress}\n\nWith pictures: ${path.join(dir, 'latest.html')}`); process.exit(0);

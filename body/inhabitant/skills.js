@@ -205,7 +205,7 @@ export const SKILLS = {
       if (!has(bot, a.block)) miss.push(`a ${a.block} in its inventory`);
       const at = bot.blockAt(new Vec3(a.x, a.y, a.z));
       // What stands there is only said when it can be seen; otherwise it walks up and finds out.
-      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(`free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})${NEEDS_ROOM.test(a.block) ? roomWords(bot, a.block, at.position) : ''}`);
+      if (at && (bot.inhabitant?.known?.(at) ?? true) && !['air', 'cave_air', 'water', 'lava'].includes(at.name) && at.boundingBox !== 'empty') miss.push(at.name === a.block ? `anything to do at ${a.x} ${a.y} ${a.z}: ${a.block} stands there already, that place is filled` : `free space at ${a.x} ${a.y} ${a.z} (there is ${at.name})${NEEDS_ROOM.test(a.block) ? roomWords(bot, a.block, at.position) : ''}`);
       if (a.block.endsWith('_bed') && at && dist(bot, at.position) < 24 && !miss.length && !bedWays(bot, at.position).length) miss.push(`room for a bed at ${a.x} ${a.y} ${a.z}: it takes two free blocks end to end, with nothing on top of either${roomWords(bot, a.block, at.position)}`);
       return miss;
     },

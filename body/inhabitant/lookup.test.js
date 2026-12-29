@@ -12,4 +12,5 @@ test('the tables of the game say what a thing is made of, what takes it and how 
 test('a place that holds nothing says why', () => {
   const P = (x, y, z) => ({ x, y, z, offset: (a, b, c) => P(x + a, y + b, z + c) }); const bot = (m) => ({ blockAt: (p) => ({ name: m[`${p.x},${p.y},${p.z}`] ?? 'air' }) });
   assert.match(whyNotHeld(bot({ '0,0,-1': 'oak_slab' }), 'ladder', P(0, 0, 0)), /there is oak_slab/); assert.equal(whyNotHeld(bot({ '0,0,-1': 'stone' }), 'ladder', P(0, 0, 0)), null); assert.equal(whyNotHeld(bot({ '0,-1,0': 'stone' }), 'torch', P(0, 0, 0)), null);
+  assert.match(whyNotHeld(bot({ '0,-1,0': 'stone', '0,1,0': 'cobblestone' }), 'oak_door', P(0, 0, 0)), /two blocks high.*cobblestone/); assert.equal(whyNotHeld(bot({ '0,-1,0': 'stone' }), 'oak_door', P(0, 0, 0)), null);
 });
