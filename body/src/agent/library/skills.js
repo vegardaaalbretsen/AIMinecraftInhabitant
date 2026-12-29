@@ -2746,7 +2746,7 @@ export async function pickupNearbyItems(bot) {
 }
 
 
-export async function breakBlockAt(bot, x, y, z) {
+export async function breakBlockAt(bot, x, y, z, byHand = false) {
     /**
      * Break the block at the given position. Will use the bot's equipped item.
      * @param {MinecraftBot} bot, reference to the minecraft bot.
@@ -2780,7 +2780,8 @@ export async function breakBlockAt(bot, x, y, z) {
         if (bot.game.gameMode !== 'creative') {
             await bot.tool.equipForBlock(block);
             const itemId = bot.heldItem ? bot.heldItem.type : null
-            if (!block.canHarvest(itemId)) {
+            // rock gives way to bare hands too, only slowly and for nothing: one sat a whole night behind a single cobblestone
+            if (!block.canHarvest(itemId) && !(byHand && !/_ore$|ancient_debris/.test(block.name) && bot.digTime(block) < 40000)) {
                 log(bot, `Don't have right tools to break ${block.name}.`);
                 return false;
             }
@@ -4216,7 +4217,7 @@ export async function goToGoal(bot, goal) {
         destructiveMovements.mayBreakBuilt = through;
         if (through) log(bot, `There is no way but through a wall that somebody built: it breaks through.`);
         log(bot, `Path not found, but attempting to navigate anyway using destructive movements.` +
-            (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}.` : ''));
+            (blocked.length ? ` You have no tool that can mine ${blocked.join(', ')}, so no path digs through ${blocked.length > 1 ? 'them' : 'it'}. Single blocks of rock break by hand too, slowly (\`dig\`).` : ''));
     }
 
     const doorCheckInterval = startDoorInterval(bot);
