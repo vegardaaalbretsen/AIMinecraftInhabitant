@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { siteWork, plotFor } from './site.js';
+import { othersWalls, theirsInWay } from './neighbours.js';
 
 const world = (put = {}) => ({ blockAt: (p) => { const name = put[`${p.x},${p.y},${p.z}`] ?? (p.y > 64 ? 'air' : 'dirt'); return { name, position: p, boundingBox: /air|water|grass$/.test(name) ? 'empty' : 'block' }; } });
 const plot = { x0: 0, x1: 9, z0: 0, z1: 9, y: 64 };
@@ -21,6 +22,7 @@ test('a plot can be named by its corner', () => assert.deepEqual(plotFor(null, {
 
 test("a neighbour's wall stays, stone and all, and it is told whose ground that is; its own old walls and loose stone come off", () => {
   const put = { '1,65,1': 'cobblestone' }; for (let x = 0; x < 10; x++) { for (const y of [65, 66]) put[`${x},${y},9`] = 'cobblestone'; for (const y of [67, 68]) put[`${x},${y},9`] = 'oak_planks'; }
-  const w = siteWork(world(put), plot); assert.deepEqual(w.above, [{ x: 1, y: 65, z: 1 }]); assert.equal(w.kept.cobblestone, 20); assert.equal(w.others.count, 40); assert.deepEqual(w.others.z, [9, 9]);
+  const w = siteWork(world(put), plot); assert.deepEqual(w.above, [{ x: 1, y: 65, z: 1 }]); assert.equal(w.kept.cobblestone, 20); assert.equal(w.others.count, 40); assert.deepEqual(w.others.z, [9, 9]); assert.equal(siteWork(world(put), { ...plot, agreed: true }).above.length, 41);
+  const o = othersWalls(world(put), plot); const wants = (block, z) => ({ blocks: [{ x: 3, y: 65, z, block, props: {} }], air: [{ x: 4, y: 65, z }] }); assert.deepEqual([theirsInWay(world(put), wants('oak_planks', 9), o), theirsInWay(world(put), wants('cobblestone', 9), o), theirsInWay(world(put), wants('oak_planks', 5), o)], [2, 1, 0]);
   const mine = { ...world(put), inhabitant: { leftovers: { isOwn: () => true } } }; assert.equal(siteWork(mine, plot).others, undefined); assert.equal(siteWork(mine, plot).above.length, 21);
 });

@@ -80,6 +80,7 @@ export function evaluateFinish(f0, p, { sleptSinceStart = false, owned = null, s
     case 'site_ready': {
       if (!survey?.loaded) return { done: false, evidence: 'the place has not been measured from here' };
       if (survey.right > survey.total / 20) return { done: true, evidence: `${survey.right} blocks of the design stand there already` };
+      const theirs = survey.stands?.others?.in_way; if (theirs) return { done: false, evidence: `${theirs} blocks of somebody else's building stand where the design comes` };
       const y = survey.yard ?? { above: survey.clear ?? 0, holes: survey.fill ?? 0 };
       return { done: !y.above && !y.holes, evidence: y.above || y.holes ? `${y.above} blocks still stand on the plot and ${y.holes} blocks of hole are in it` : 'the plot is bare and level' };
     }
