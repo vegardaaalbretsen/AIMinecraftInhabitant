@@ -21,3 +21,11 @@ test('a wall of logs is no tree: only as many as were asked for', async () => {
   await fell(a.bot, 'spruce_log', 2, { ...a, collect: async (_b, _n, n) => asked.push(n) }); assert.deepEqual(asked, [2]); assert.equal(a.have.spruce_log, 0);
   assert.equal(isTrunk('spruce_log'), true); assert.equal(isTrunk('stripped_spruce_log'), false); assert.equal(isTrunk('spruce_planks'), false);
 });
+
+test('the posts of a house are left, and what is a tree beside it is taken', async () => {
+  const at = { '0,0,0': 'spruce_log', '0,1,0': 'spruce_log', '1,1,0': 'spruce_planks', '9,0,0': 'spruce_log' }; const asked = [];
+  const bot = { entity: { position: new Vec3(-2, 0, 0) }, inventory: { items: () => [] }, output: '', findBlocks: () => Object.entries(at).filter(([, n]) => n === 'spruce_log').map(([k]) => new Vec3(...k.split(',').map(Number))), blockAt: (p) => ({ name: at[`${p.x},${p.y},${p.z}`] ?? 'air' }) };
+  const collect = async (_b, _n, _c, skip) => { asked.push(skip.map(String)); delete at['9,0,0']; };
+  const r = await fell(bot, 'spruce_log', 4, { collect }); assert.deepEqual(asked, [['(0, 0, 0)', '(0, 1, 0)']]); assert.match(r.told, /part of something somebody built/);
+  asked.length = 0; await fell(bot, 'spruce_log', 4, { collect }); assert.deepEqual(asked, []);
+});
