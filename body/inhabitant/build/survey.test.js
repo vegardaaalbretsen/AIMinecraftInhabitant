@@ -140,3 +140,11 @@ test('it knows when any part of its body is where a block goes', () => {
   assert.equal(inTheWay({ x: 5.5, y: 64, z: 5.5 }, pos), true); assert.equal(inTheWay({ x: 6.2, y: 64, z: 5.5 }, pos), true, 'its middle over the next block, a shoulder in this one');
   assert.equal(inTheWay({ x: 6.4, y: 64, z: 5.5 }, pos), false); assert.equal(inTheWay({ x: 5.5, y: 65, z: 5.5 }, pos), false); assert.equal(inTheWay({ x: 5.5, y: 65, z: 5.5 }, pos, true), true, 'standing on it');
 });
+
+test('the path to a door lies on the ground, not on the porch over it, and a ladder is a ladder on whichever wall', () => {
+  const d = { ...design, decoration: [{ type: 'path_to_door', block: 'cobblestone', length: 2 }], details: [{ block: 'oak_planks', from: [2, 4, -1], to: [2, 4, -1], what: 'a porch roof' }] };
+  const plan = planFor(world(), { ...site, design: d }); assert.deepEqual(plan.questions, []); const porch = plan.blocks.find((b) => b.part === 'a porch roof' || b.what === 'a porch roof' || (b.block === 'oak_planks'));
+  const full = Object.fromEntries(plan.blocks.map((b) => [`${b.x},${b.y},${b.z}`, { name: b.block, props: b.props }])); for (const c of plan.columns) full[`${c.x},64,${c.z}`] = 'cobblestone';
+  assert.ok(plan.columns.some((c) => c.x === porch.x && c.z === porch.z && c.own?.includes(porch.y))); const s = survey(world(full), { ...site, design: d }); assert.equal(s.right, s.total);
+  assert.ok(matches({ name: 'ladder', getProperties: () => ({ facing: 'north' }) }, { block: 'ladder', props: { facing: 'east' } }));
+});

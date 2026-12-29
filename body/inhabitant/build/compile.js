@@ -100,6 +100,8 @@ export function compile(given, at, info = null) {
   for (const b of out.blocks) if (!b.auto) count(b.block);
   for (const f of out.foundation) count(f.block, 2); // a guess at how deep the ground falls away; checked again on site
   for (const c of out.columns) count(c.block, c.height ?? 1);
+  // a roof over a path is no ground: the path to a door was laid on top of the porch, and porch and path took turns in one spot for ever
+  if (out.columns.length) { const over = new Map(); for (const b of out.blocks) { const k = k2(b.x, b.z); if (!over.has(k)) over.set(k, []); over.get(k).push(b.y); } for (const c of out.columns) { const l = (over.get(k2(c.x, c.z)) ?? []).filter((y) => y > c.near_y); if (l.length) c.own = l; } }
   out.materials = materials;
   const ys = out.blocks.map((b) => b.y);
   out.size = { blocks: out.blocks.length, top: ys.length ? Math.max(...ys) : at.y };
