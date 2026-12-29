@@ -10,12 +10,17 @@ const list = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Tables and the like it put down in the middle of other work and did not take up again: the action's words are the only trace. */
-export function leftStanding(log) {
-  const out = [];
-  for (const r of log.db.prepare("SELECT id, mc_day, json_extract(details, '$.message') m FROM events WHERE kind = 'action_result' AND json_extract(details, '$.message') LIKE '%Placed %' ORDER BY id").all()) {
-    for (const [, block, x, y, z] of r.m.matchAll(/Placed ([a-z_]+) at \((-?\d+), (-?\d+), (-?\d+)\)/g)) if (FURNITURE.test(block) && !new RegExp(`(Collected|Picked up) [1-9]\\d* ${block}`).test(r.m)) out.push({ id: r.id, day: r.mc_day ?? 0, block, x: +x, y: +y, z: +z });
+export function leftStanding(log) { return [...leftFrom(log).list]; }
+
+/** The log is only ever added to, so each of its lines is read once: read whole for every place it knew of, this took four fifths of a mind's time. */
+const LEFT = new WeakMap(); // log -> {upto, list}
+function leftFrom(log) {
+  let k = LEFT.get(log); if (!k) LEFT.set(log, k = { upto: 0, list: [] });
+  const last = log.db.prepare('SELECT MAX(id) n FROM events').get().n ?? 0; if (last === k.upto) return k;
+  for (const r of log.db.prepare("SELECT id, mc_day, json_extract(details, '$.message') m FROM events WHERE id > ? AND id <= ? AND kind = 'action_result' AND json_extract(details, '$.message') LIKE '%Placed %' ORDER BY id").all(k.upto, last)) {
+    for (const [, block, x, y, z] of r.m.matchAll(/Placed ([a-z_]+) at \((-?\d+), (-?\d+), (-?\d+)\)/g)) if (FURNITURE.test(block) && !new RegExp(`(Collected|Picked up) [1-9]\\d* ${block}`).test(r.m)) k.list.push({ id: r.id, day: r.mc_day ?? 0, block, x: +x, y: +y, z: +z });
   }
-  return out;
+  k.upto = last; return k;
 }
 
 /** The places where it has put things that stay, most of its work first. @param {any} log */

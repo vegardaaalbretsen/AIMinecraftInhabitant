@@ -24,6 +24,9 @@ export function views(places, apart = 24) {
   return out.map((v) => { const mid = (k) => Math.round(v.of.reduce((s, p) => s + p[k], 0) / v.of.length); return { x: mid('x'), y: mid('y'), z: mid('z') }; });
 }
 
+/** Which way to look from one place to another, as the game counts it: down is below 0. */
+export const aimAt = (from, to) => ({ yaw: Math.atan2(from.x - to.x, from.z - to.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) });
+
 /** What a life did since a moment, counted from its log. @param {any} db @param {string} since */
 export function did(db, since) {
   const rows = db.prepare('SELECT kind, details FROM events WHERE real_time >= ? ORDER BY id').all(since).map((r) => ({ kind: r.kind, d: JSON.parse(r.details ?? '{}') })); const n = (k) => rows.filter((r) => r.kind === k).length; const skills = {};
@@ -55,14 +58,14 @@ async function main() {
   for (const [i, l] of lives.entries()) { const db = new DatabaseSync(path.join(l.dataDir, 'life.db'), { readOnly: true }); people[args[i]] = did(db, since); const home = db.prepare("SELECT details FROM events WHERE kind = 'home_set' ORDER BY id DESC LIMIT 1").get(); if (home) homes.push(JSON.parse(home.details)); db.close(); }
   if (!homes.length) throw new Error('None of them has a home to look at yet');
   const dir = path.join(ROOT, 'data', '_observer'); mkdirSync(dir, { recursive: true }); const at = new Date().toISOString(); const stamp = at.slice(0, 19).replace(/:/g, '-');
-  const rcon = await rconFor(config.server, lives[0]); const need = createRequire(path.join(ROOT, 'body', 'package.json')); const { Vec3 } = need('vec3'); const { draw, turnForCamera } = await import('../body/inhabitant/build/photo.js');
+  const rcon = await rconFor(config.server, lives[0]); const need = createRequire(path.join(ROOT, 'body', 'package.json')); const { draw, turnForCamera } = await import('../body/inhabitant/build/photo.js');
   const bot = need('mineflayer').createBot({ host: config.server.host, port: lives[0].port, username: 'Onlooker', version: config.server.minecraft_version, auth: 'offline' }); bot.physicsEnabled = false; const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const pictures = [];
   try {
     await new Promise((ok, no) => { bot.once('spawn', ok); bot.once('kicked', (x) => no(new Error(`Not let in: ${JSON.stringify(x)}`))); bot.once('error', no); }); bot.on('error', () => {}); await rcon.command('gamemode spectator Onlooker'); const release = await turnForCamera(bot);
     try {
       for (const v of views(homes).slice(0, 3)) for (const [dx, dz] of [[24, 24], [-24, -24]]) {
-        const p = { x: v.x + dx, y: v.y + 24, z: v.z + dz }; await rcon.command(`tp Onlooker ${p.x} ${p.y} ${p.z}`); await wait(4000); const hold = setInterval(() => { bot.entity.position.set(p.x, p.y, p.z); bot.entity.velocity.set(0, 0, 0); }, 5); // nothing holds it up there
-        try { await wait(800); /* it has fallen a little before it is held, and would look from there */ await bot.lookAt(new Vec3(v.x, v.y, v.z), true); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
+        const p = { x: v.x + dx, y: v.y + 24, z: v.z + dz }; await rcon.command(`tp Onlooker ${p.x} ${p.y} ${p.z}`); await wait(4000); const aim = aimAt(p, v); const hold = setInterval(() => { bot.entity.position.set(p.x, p.y, p.z); bot.entity.velocity.set(0, 0, 0); Object.assign(bot.entity, aim); }, 5); // nothing holds it up there
+        try { await wait(800); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
       }
     } finally { release(); }
   } finally { bot.quit(); rcon.close(); }
