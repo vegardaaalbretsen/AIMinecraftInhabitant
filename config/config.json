@@ -79,7 +79,7 @@
       "rcon_port": 25583,
       "bot_name": "Nobody",
       "person": false,
-      "gamerules": { "players_sleeping_percentage": "100" }
+      "gamerules": { "players_sleeping_percentage": "50" }
     },
     "vegard3": { "world": "meadow", "bot_name": "Vegard", "character": "A", "mind": true, "window_port": 8099 },
     "frida3": { "world": "meadow", "bot_name": "Frida", "character": "C", "mind": true, "window_port": 8100 },

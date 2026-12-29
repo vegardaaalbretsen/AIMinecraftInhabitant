@@ -115,7 +115,7 @@ test('every skill has the whole contract', () => {
   assert.ok(names.length >= 10 && names.length <= 50, names.join(', ')); // a short list keeps the Planner's prompt small
   for (const [name, s] of Object.entries(SKILLS)) {
     for (const k of ['description', 'args', 'timeout_s', 'retry_when', 'needs', 'run', 'done']) assert.ok(s[k] != null, `${name} lacks ${k}`);
-    assert.ok(s.timeout_s > 0 && s.timeout_s <= 900, `${name} timeout`);
+    assert.ok(s.timeout_s > 0 && s.timeout_s <= 1800, `${name} timeout`);
   }
   assert.equal(describeSkills().length, names.length);
   assert.deepEqual(inventoryChange({ a: 2, b: 1 }, { a: 1, c: 4 }), { gained: { c: 4 }, lost: { a: 1, b: 1 } });

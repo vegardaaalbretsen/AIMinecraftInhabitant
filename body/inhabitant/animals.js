@@ -226,21 +226,23 @@ export const ANIMALS = {
   },
 
   hunt: {
-    description: 'Kill one animal it can see, or that a search saw a moment ago, and pick up what it drops (meat, and what else that kind carries). With a name tag on it, only when it is asked for by that name.',
-    args: animalArgs,
-    timeout_s: 120, retry_when: ['sight', 'creatures'],
+    description: 'Kill an animal it can see, or that a search saw a moment ago, and pick up what it drops (meat, and what else that kind carries). count is how many of that kind, one after another (1 if left out, at most 12): a herd is seldom found twice. With a name tag on it, only when it is asked for by that name.',
+    args: { ...animalArgs, count: 'number?' },
+    timeout_s: 300, retry_when: ['sight', 'creatures'],
     needs: (bot, a) => (prey(bot, a) || spotted(bot, a) ? [] : [`${who(a)}${a.called ? '' : ', without a name tag'}${creaturesInSight(bot)}`]),
     run: async (bot, a) => {
       a._killed = false; const s = prey(bot, a) ? null : spotted(bot, a);
       if (s) { await goUpTo(bot, a.animal, s, 6); bot.inhabitant.spotted.delete(a.animal); }
       const e = prey(bot, a);
       if (!e) { const told = `no ${a.animal} is in sight at ${s?.x} ${s?.y} ${s?.z}, where one was seen: it has walked on`; skills.log(bot, told); return { animal: a.animal, killed: false, told }; }
-      const dead = (x) => { if (x?.id === e.id) a._killed = true; };
-      bot.on('entityDead', dead);
-      try { await skills.attackEntity(bot, e, true); await wait(400); } finally { bot.off('entityDead', dead); }
-      if (a._killed && !bot.interrupt_code) await skills.pickupNearbyItems(bot);
+      const want = Math.min(12, Math.max(1, Math.round(a.count ?? 1))); const until = Date.now() + 240_000; let n = 0;
+      for (let next = e; next && n < want && !bot.interrupt_code && Date.now() < until; next = prey(bot, a)) {
+        let fell = false; const dead = (x) => { if (x?.id === next.id) fell = true; }; bot.on('entityDead', dead);
+        try { await skills.attackEntity(bot, next, true); await wait(400); } finally { bot.off('entityDead', dead); }
+        if (!fell) break; n++; a._killed = true; if (!bot.interrupt_code) await skills.pickupNearbyItems(bot);
+      }
       const left = seenAnimals(bot, a.animal).length; // what a hunter sees when he looks up again
-      return { animal: a.animal, killed: a._killed, ...(a._killed ? { left_in_sight: left, told: left > 2 ? `${left} more of them are in sight` : `${left || 'none'} of them ${left === 1 ? 'is' : 'are'} left in sight. They do not come back by themselves: only two that are left alive and fed make more${a.animal === 'sheep' ? ', and shears take 1 to 3 wool from a living one, again each time it has eaten grass' : ''}` } : {}) };
+      return { animal: a.animal, killed: a._killed, ...(want > 1 ? { count: n } : {}), ...(a._killed ? { left_in_sight: left, told: left > 2 ? `${left} more of them are in sight` : `${left || 'none'} of them ${left === 1 ? 'is' : 'are'} left in sight. They do not come back by themselves: only two that are left alive and fed make more${a.animal === 'sheep' ? ', and shears take 1 to 3 wool from a living one, again each time it has eaten grass' : ''}` } : {}) };
     },
     done: (_bot, a) => a._killed === true,
   },

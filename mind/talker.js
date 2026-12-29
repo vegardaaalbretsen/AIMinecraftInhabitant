@@ -7,6 +7,7 @@ import { parseAnswer } from './prompts.js';
 import { sleepsSoon, addressed, TALK_SCHEMA, talkMessages, offVoice, untrue, oversteps } from './talk.js';
 import { trust, promises, describePromise } from './promises.js';
 import { whyWords } from './why.js';
+import { CLAIMS_SCHEMA, claimMessages, falseIn, idle } from './truth.js';
 
 const TRIES = 3;
 const LINES = 14;               // how much of a conversation it has in mind
@@ -16,6 +17,7 @@ const KIN_MS = 480_000;         // ... in this long: they would otherwise go on 
 const FIRST_PER_VISIT = 3;      // lines of its own accord while somebody is there
 const FIRST_GAP_MS = 60_000;
 const EMBED_MS = 350;
+const PARTED_MS = 600_000;    // half a day: somebody who has said good night has said it
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n)}...` : s);
 
 export class Talker {
@@ -148,6 +150,7 @@ export class Talker {
   }
 
   async #speak({ who, to, heard = null, at = Date.now(), cause = null, occasion = null, first = false, must = false, decided = false, memories = null }) {
+    if (heard && this.#allSaid(who, heard.text)) { this.log.append({ source: 'talker', kind: 'unsaid', details: { to_whom: who, first, must, why: 'nothing is left to say to that' }, cause_id: heard.id }); return null; }
     const lines = this.lines(who); const shown = new Map(); let told = memories?.text ?? '';
     for (const id of memories?.ids ?? []) shown.set(id, this.log.get(id));
     if (heard && this.memory) {
@@ -174,13 +177,15 @@ export class Talker {
       const res = await this.queue.call('talker', { messages: [...messages], temperature: 0.8, max_tokens: 700, response_format: { type: 'json_schema', json_schema: { name: 'talk', strict: true, schema: TALK_SCHEMA } } }, { event_id: from });
       try { a = parseAnswer(res.text); a.reply = String(a.reply ?? '').replace(/\s+/g, ' ').replace(/\s*[([]?#\d+[)\]]?/g, '').replace(/^"(.*)"$/, '$1').trim(); problem = null; } catch (e) { a = null; problem = `it was not usable (${e.message})`; }
       if (a?.reply && !(a.request && a.request.size !== 'large' && !heard?.obeyed)) problem = this.#wrong(a, shown, around, { hidden, decided });
+      if (!problem && a?.reply && idle(a.reply, this.#everybody()) === 'parting' && this.#parted(who)) { a.reply = ''; break; } // once is enough
+      if (!problem && a?.reply && !(a.request && a.request.size !== 'large' && !heard?.obeyed)) problem = await this.#untrue(a.reply, who, [s.now, s.person, looked ? `What ${this.called(who)} is looking at: ${looked}` : '', told ? `What ${this.character.name} remembers:\n${told}` : '', lines.length ? `Said in the chat before:\n${lines.join('\n')}` : '', s.knows ? `What ${this.character.name} knows of how things are done:\n${s.knows}` : '', occasion ? `Why ${this.character.name} speaks: ${occasion}` : ''].filter(Boolean).join('\n'), from);
       if (!problem) break;
       messages.push({ role: 'assistant', content: String(res.text ?? '') }, { role: 'user', content: `That line cannot be said: ${problem}. Answer again.` });
     }
     if (a?.request && (heard?.obeyed || !heard)) a.request = null; // the stop word has been obeyed already
     if (a?.request && a.request.size !== 'large') { a.reply = ''; problem = null; } // whoever decides answers in a moment
     let reply = a?.reply ?? ''; let withheld = null;
-    if (problem) { withheld = { reply, problem }; reply = heard && (a?.about === 'past' || a?.about === 'unknown') ? 'I don\'t remember.' : ''; }
+    if (problem) { withheld = { reply, problem }; reply = heard && (a?.about === 'past' || a?.about === 'unknown') ? 'I don\'t remember.' : heard && /\?\s*$/.test(heard.text) ? 'I can\'t say for sure.' : ''; }
     if (heard && a) this.#note(a, heard);
     if (!reply) { this.log.append({ source: 'talker', kind: 'unsaid', details: { to_whom: who, first, must, ...(withheld ? { withheld } : {}) }, cause_id: from }); return null; }
     // with more than two in the world a line without a name is for anybody: Frida answered what Vegard said to Toto
@@ -190,6 +195,18 @@ export class Talker {
     const said = this.log.append({ source: 'talker', kind: 'said', details: { to, to_whom: who, text: reply, about: a?.about ?? null, event_ids: a?.about === 'past' && !withheld ? a.event_ids : [], first, ms: Date.now() - at, private: to != null, ...(withheld ? { withheld } : {}) }, cause_id: from });
     await this.say(reply, to);
     return said;
+  }
+
+  /** Whether it has taken leave of somebody already, not long ago. */
+  #parted(who) { return this.log.recent(40, 'said').some((e) => e.details.to_whom === who && Date.now() - Date.parse(e.real_time) < PARTED_MS && idle(e.details.text, this.#everybody()) === 'parting'); }
+  /** Whether a line leaves nothing to answer: good night, said again, or a nod. Two of them wished each other good night twenty times. */
+  #allSaid(who, text) { if (!this.isKin(who)) return false; const k = idle(text, this.#everybody()); return k === 'nod' || (k === 'parting' && this.#parted(who)); }
+
+  /** What in a line is not so, by a second look, or null. When nobody can look, it is said as it is. */
+  async #untrue(reply, who, known, from) {
+    if (idle(reply, this.#everybody())) return null; let claims;
+    try { claims = parseAnswer((await this.queue.call('talker', { messages: claimMessages({ name: this.character.name, who: this.called(who), line: reply, known }), temperature: 0, max_tokens: 900, response_format: { type: 'json_schema', json_schema: { name: 'claims', strict: true, schema: CLAIMS_SCHEMA } } }, { event_id: from })).text).claims; } catch { return null; }
+    const wrong = Array.isArray(claims) ? falseIn(claims, known) : null; if (wrong) this.log.append({ source: 'talker', kind: 'claim_checked', details: { to_whom: who, line: reply, wrong }, cause_id: from }); return wrong;
   }
 
   /** Why a line may not be said, or null. */

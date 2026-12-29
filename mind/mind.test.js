@@ -439,7 +439,7 @@ test('a design is completed, measured and settled before the plan counts; the Pl
   assert.equal(queue.drawings, 2, 'drawn, looked at, and kept when it was measured');
   assert.match(d[2].req.messages.at(-1).content, /40 aa \(has 0, 40 short\)[^]*7 blocks stand in its way/);
   assert.equal(log.recent(9, 'plan_set').at(-1).details.design.design.size, 1);
-  assert.deepEqual({ ...sent, _build_id: 0 }, { design: { kind: 'k', size: 1 }, x: 1, y: 64, z: 2, facing: 'south', _build_id: 0 });
+  assert.deepEqual({ ...sent, _build_id: 0 }, { _stores: [], design: { kind: 'k', size: 1 }, x: 1, y: 64, z: 2, facing: 'south', _build_id: 0 });
   assert.equal(log.recent(9, 'project_finished').at(-1).details.evidence, 'all 40 blocks of the design stand');
   assert.equal(log.recent(9, 'action_result').filter((e) => e.details.skill === 'build').length, 2, 'half was not enough');
 });

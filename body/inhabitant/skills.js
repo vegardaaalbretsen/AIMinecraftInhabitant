@@ -30,6 +30,9 @@ import { SITE_SKILLS } from './build/site.js';
 import { PHOTO_SKILLS } from './build/photo.js';
 import { PROSPECT_SKILLS } from './prospect.js';
 import { WAY_SKILLS } from './way.js';
+import { FISHING } from './fishing.js';
+import { OBTAIN } from './obtain.js';
+import { PATHWAY } from './pathway.js';
 import { LEFTOVER_SKILLS } from './leftovers.js';
 import { SEARCH_SKILLS } from './search.js';
 import { SHELTER_SKILLS } from './shelter.js';
@@ -365,7 +368,7 @@ export const SKILLS = {
   ...BUILD_SKILLS, ...SITE_SKILLS,
   ...PHOTO_SKILLS,
   ...PROSPECT_SKILLS,
-  ...WAY_SKILLS, ...LEFTOVER_SKILLS,
+  ...WAY_SKILLS, ...LEFTOVER_SKILLS, ...FISHING, ...PATHWAY, ...OBTAIN,
   ...SEARCH_SKILLS,
   ...SHELTER_SKILLS,
 };

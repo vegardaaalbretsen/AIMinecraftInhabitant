@@ -28,6 +28,8 @@ export const KINDS = new Set([
   'action_kept', 'death_place_visited', 'death_place_empty',
   'plan_set', 'plan_kept', 'plan_part_done', 'design_drawn', // mind/drawing.js
   'others_place_seen', // mind/places.js
+  'place_shared', 'place_told', // what is for everybody: mind/commons.js
+  'claim_checked', // a line held against what is so, and what was wrong in it: mind/truth.js
   'creature_seen', // an animal, where it was: mind/sightings.js
   'step_set', 'action_chosen', 'action_blocked', 'action_result', 'home_set', 'home_seen',
   'safe_mode_entered', 'safe_mode_left',
