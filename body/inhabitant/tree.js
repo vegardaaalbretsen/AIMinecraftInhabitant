@@ -4,16 +4,13 @@
 import * as skills from '../src/agent/library/skills.js';
 import { inv } from './helpers.js';
 import { collectOre } from './vein.js';
+import { growsHere } from './build/neighbours.js';
 
 const MOST = 20; // trees in one go
 
 export const isTrunk = (name) => /^(?!stripped_).*_(log|stem)$/.test(name);
 
-/** Whether a log is part of a tree and not of something built: leaves (or what a huge fungus has) touch the trunk it is in. */
-export function growsHere(bot, p) {
-  for (let y = -2; y <= 12; y++) for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) if (/_leaves$|wart_block$/.test(bot.blockAt(p.offset(x, y, z), false)?.name ?? '')) return true;
-  return false;
-}
+export { growsHere };
 
 const MADE = /_planks$|_stairs$|_slab$|glass|_door$|_trapdoor$|_fence$|_fence_gate$|_wall$|bricks$|_bed$/;
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

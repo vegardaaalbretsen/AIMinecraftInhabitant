@@ -18,3 +18,9 @@ test('a hollow is filled from the bottom, a shaft gets a lid', () => {
 });
 
 test('a plot can be named by its corner', () => assert.deepEqual(plotFor(null, { x: 5, y: 64, z: 6, width: 3, length: 4 }), { x0: 5, x1: 7, z0: 6, z1: 9, y: 64 }));
+
+test("a neighbour's wall stays, stone and all, and it is told whose ground that is; its own old walls and loose stone come off", () => {
+  const put = { '1,65,1': 'cobblestone' }; for (let x = 0; x < 10; x++) { for (const y of [65, 66]) put[`${x},${y},9`] = 'cobblestone'; for (const y of [67, 68]) put[`${x},${y},9`] = 'oak_planks'; }
+  const w = siteWork(world(put), plot); assert.deepEqual(w.above, [{ x: 1, y: 65, z: 1 }]); assert.equal(w.kept.cobblestone, 20); assert.equal(w.others.count, 40); assert.deepEqual(w.others.z, [9, 9]);
+  const mine = { ...world(put), inhabitant: { leftovers: { isOwn: () => true } } }; assert.equal(siteWork(mine, plot).others, undefined); assert.equal(siteWork(mine, plot).above.length, 21);
+});
