@@ -19,3 +19,9 @@ test('a window drawn over the door shuts it, and a stair of its own leads up', (
   assert.match(picture(own, info).picture, /at up 4 there are \d+ places to stand, and all of them/);
   assert.match(picture({ ...hut, contents: undefined }, info).questions[0], /What stands in it/);
 });
+
+test('a drawing says where a ladder has nothing to hang on, and where a wall is not whole', () => {
+  assert.doesNotMatch(picture(hut, info).picture, /not whole/); const line = { block: 'oak_slab', from: [0, 3, 5], to: [6, 3, 5], what: 'a ledge' };
+  const p = picture({ ...hut, details: [line] }, info); assert.match(p.questions[0], /ladder does not hold at up 3: .*oak_slab \(a ledge\)/); assert.match(p.picture, /7 oak_slab \(a ledge\) stand IN the wall at up 3/);
+  const front = picture({ ...hut, details: [{ ...line, from: [0, 3, 0], to: [6, 3, 0] }] }, info); assert.deepEqual(front.questions, []); assert.match(front.picture, /The roof begins at up 8/);
+});

@@ -1,3 +1,4 @@
+import { whyNotHeld } from '../../../inhabitant/build/holds.js';
 import * as mc from "../../utils/mcdata.js";
 import * as world from "./world.js";
 import pf from 'mineflayer-pathfinder';
@@ -2798,6 +2799,9 @@ export async function breakBlockAt(bot, x, y, z, byHand = false) {
 }
 
 
+/** Why a thing does not stay there, when that is plain from what is round it. */
+function heldWords(bot, name, at) { const w = whyNotHeld(bot, name, at); return w ? ` ${w}.` : ''; }
+
 export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dontCheat=false) {
     /**
      * Place the given block type at the given position. It will build off from any adjacent blocks. Will fail if there is a block in the way or nothing to build off of. In creative mode the item is supplied automatically, it does not need to be in your inventory.
@@ -2944,7 +2948,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         }
     }
     if (!buildOffBlock) {
-        log(bot, `Cannot place ${blockType} at ${targetBlock.position}: nothing to place on.`);
+        log(bot, `Cannot place ${blockType} at ${targetBlock.position}: nothing to place on.${heldWords(bot, blockType, target_dest)}`);
         return false;
     }
 
@@ -3034,7 +3038,7 @@ export async function placeBlock(bot, blockType, x, y, z, placeOn='bottom', dont
         // a refusal can mean the item in hand is not really there, so check with the server before the next try
         await syncInventory(bot);
         const left = bot.inventory.findInventoryItem(item_name) ? '' : ` You have no ${item_name} left.`;
-        log(bot, `Failed to place ${blockType} at ${target_dest}: ${err.message}.${left}`);
+        log(bot, `Failed to place ${blockType} at ${target_dest}: ${err.message}.${heldWords(bot, blockType, target_dest)}${left}`);
         return false;
     }
 }

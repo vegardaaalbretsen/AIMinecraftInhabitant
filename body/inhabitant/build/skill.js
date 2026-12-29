@@ -2,7 +2,8 @@
 import Vec3 from 'vec3';
 import { DIRS } from './compile.js';
 import { matches, itemFor } from './place.js';
-import { goToPosition } from '../../src/agent/library/skills.js';
+import { handWords } from '../hand.js';
+import { goToPosition, log } from '../../src/agent/library/skills.js';
 import { plotOf } from './site.js';
 import { othersWalls, theirsInWay, wallWords } from './neighbours.js';
 import { errandFor, fetchAll, waysIn } from '../obtain.js';
@@ -20,8 +21,8 @@ export function loadFor(bot, plan, level) {
 
 export const BUILD_SKILLS = {
   build: {
-    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration, contents) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. fetch says how it comes by what it lacks: home (default) out of its own chests and by crafting and smelting, without going out for anything; none, only what it carries; or the ways of `get` it is willing to go, such as "chests, craft, gather", or all; within is how many blocks it will go for it. It stops when a material runs out, tells which, and run again it carries on where it stopped. Where somebody else\'s building stands in the way of it, it is not begun: owner_agreed true says that whoever built that has said yes to its coming down.',
-    args: { design: 'object', x: 'number', y: 'number', z: 'number', facing: 'string', owner_agreed: 'boolean?', fetch: 'string?', within: 'number?' },
+    description: 'Build a design (a description: kind, purpose, footprint, floors, wall_height, roof, materials, symmetry, openings, decoration, contents) with its front-left corner at x y z (ground level) and its front facing north, south, east or west. It clears the site, lays the foundation, builds from the floor up and checks every block. fetch says how it comes by what it lacks: home (default) out of its own chests and by crafting and smelting, without going out for anything; none, only what it carries; or the ways of `get` it is willing to go, such as "chests, craft, gather", or all; within is how many blocks it will go for it. What was changed by hand since it was drawn stays as it was changed, unless as_drawn is yes. It stops when a material runs out, tells which, and run again it carries on where it stopped. Where somebody else\'s building stands in the way of it, it is not begun: owner_agreed true says that whoever built that has said yes to its coming down.',
+    args: { design: 'object', x: 'number', y: 'number', z: 'number', facing: 'string', owner_agreed: 'boolean?', fetch: 'string?', within: 'number?', as_drawn: 'string?' },
     timeout_s: 1700, retry_when: ['inventory'],
     needs: (bot, a) => {
       if (!DIRS[a.facing]) return ['facing north, south, east or west'];
@@ -48,6 +49,7 @@ export const BUILD_SKILLS = {
       return miss;
     },
     run: async (bot, a) => {
+      const hand = handWords(planFor(bot, a).by_hand); if (hand) log(bot, hand);
       if (!a._stores || a.fetch === 'none') return build(bot, a);
       const e = await errandFor(bot, a, 20, !a.fetch || a.fetch === 'home' ? ['chests', 'craft', 'smelt'] : waysIn(a.fetch)); let r; let last = null;
       for (let load = 0; load < 6 && !e.over; load++) {

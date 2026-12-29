@@ -1,5 +1,6 @@
 // Runs one skill at a time under the skill contract (skills.js), and turns what happened into a SkillResult.
 // It runs through Mindcraft's ActionManager, so the reflexes (modes) can interrupt it as they would any action.
+import Vec3 from 'vec3';
 import { SKILLS, checkArgs, inv } from './skills.js';
 import { watchEffort } from './effort.js';
 import { isSheltered, syncInventory } from '../src/agent/library/skills.js';
@@ -55,7 +56,7 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     if (current) await stopCurrent('replaced');
     const me = { skill: name, args, endedBy: null, died: false };
     current = me;
-    const before = inv(bot);
+    const before = inv(bot); const spot = /^(dig|place)$/.test(name) && [args.x, args.y, args.z].every(Number.isFinite) ? new Vec3(Math.floor(args.x), Math.floor(args.y), Math.floor(args.z)) : null; const stood = () => { try { return bot.blockAt(spot, false)?.name ?? null; } catch { return null; } }; const was = spot && stood();
     actions.timedout = false; // Mindcraft never resets this flag after a timeout
     let details;
     const effort = watchEffort(bot); if (bot.inhabitant) bot.inhabitant.doing = name;
@@ -64,6 +65,7 @@ export function createRunner({ bot, actions, now = () => Date.now() }) {
     // mined 129 stone and thought he had none of it
     if (current === me && bot.currentWindow) { try { bot.closeWindow(bot.currentWindow); await syncInventory(bot); } catch { /* closed by itself */ } }
     if (current === me) { current = null; if (bot.inhabitant) bot.inhabitant.doing = null; }
+    const is = was && stood(); if (is && is !== was) { bot.inhabitant?.hand?.note(spot, was, is); bot.inhabitant?.leftovers?.byHand?.(spot, is); }
     const change = inventoryChange(before, inv(bot)); const byHand = effort();
     const base = { message: [String(r.message ?? '').replace(/^Action output:\n/, '').slice(-1500), byHand].filter(Boolean).join('\n'), ...change, details: details && typeof details === 'object' ? details : undefined };
     let left = []; try { left = isSheltered(bot) ? [] : bot.inhabitant?.leftovers?.since?.(started) ?? []; } catch { /* the world is not there */ }

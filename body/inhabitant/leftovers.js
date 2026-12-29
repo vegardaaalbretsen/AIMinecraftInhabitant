@@ -98,7 +98,7 @@ export function installLeftovers(bot, { file = null, builtFile = null } = {}) {
     return any(8, (h) => has(p.x, p.y + 1 + h, p.z)) && SIDES.every(([dx, dz]) => any(14, (i) => [0, 1, 2].some((h) => [-1, 0, 1].some((s) => has(p.x + dx * i + dz * s, p.y + h, p.z + dz * i + dx * s)))));
   };
   const timer = setInterval(save, 10_000); timer.unref?.(); bot.once('end', () => { clearInterval(timer); save(); });
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), leftovers: { standing, drop, gone, forget, indoors, keep: (p) => { drop(p); if (p.block && !LOOSE_THINGS.test(p.block) && built.get(key(p)) !== p.block) { built.set(key(p), p.block); builtChanged = true; } }, isOwn: (b) => !!b?.position && built.has(key(b.position)), isBuilt: (b) => !!b?.position && (built.has(key(b.position)) || MADE.test(b.name ?? '')), since: (t) => groups(standing().filter((c) => c.at >= t)).map(shapeOf) } };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), leftovers: { standing, drop, /* changed by hand on purpose: that is how it is meant to be now */ byHand: (p, now) => { const k = key(p); if (!built.has(k)) return; if (/air$/.test(now)) built.delete(k); else built.set(k, now); builtChanged = true; }, gone, forget, indoors, keep: (p) => { drop(p); if (p.block && !LOOSE_THINGS.test(p.block) && built.get(key(p)) !== p.block) { built.set(key(p), p.block); builtChanged = true; } }, isOwn: (b) => !!b?.position && built.has(key(b.position)), isBuilt: (b) => !!b?.position && (built.has(key(b.position)) || MADE.test(b.name ?? '')), since: (t) => groups(standing().filter((c) => c.at >= t)).map(shapeOf) } };
 }
 
 /** Its own, wherever they are, and bare pillars in sight that it does not remember putting up; the nearest first. */

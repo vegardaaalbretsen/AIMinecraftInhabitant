@@ -80,6 +80,7 @@ export function compile(given, at, info = null) {
     if (s.has('type') && /_slab$/.test(block) && !p.type) p.type = 'bottom';
     const w = fr.world(lx, ly, lz);
     const entry = { ...w, block, props: p, part, phase: PHASE[phase], group: phase, ...(auto ? { auto: true } : {}) };
+    { const w0 = taken.has(key) ? out.blocks[taken.get(key)] : null; if (w0 && !w0.cut && (w0.group === 'walls' || w0.cuts_wall) && phase === 'details' && /_slab$|_stairs$|_fence$|^air$/.test(block)) Object.assign(entry, { cuts_wall: true, up: ly, across: lx, back: lz }); }
     // a post drawn by hand into a wall goes up with the wall: put off to the end, the logs over it had nothing to stand on
     const was = taken.has(key) ? out.blocks[taken.get(key)] : null; if (was && !was.cut && phase === 'details' && ['floor', 'walls', 'roof'].includes(was.group) && !HUNG.test(block)) entry.phase = was.phase;
     if (taken.has(key)) out.blocks[taken.get(key)] = entry; else { taken.set(key, out.blocks.length); out.blocks.push(entry); }
