@@ -44,6 +44,7 @@ export const PLAN_SCHEMA = closed({
   keep_plan: { type: 'boolean' },
   do_again: { type: 'array', items: { type: 'number' } },
   keep_design: { type: 'boolean' },
+  other_blocks: { type: 'array', items: closed({ drawn: text, instead: text }) },
   design: { ...closed({ wish: text, from_old: { type: 'boolean' }, x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, facing: { type: 'string', enum: ['north', 'south', 'east', 'west'] } }), type: ['object', 'null'] },
   plan: { type: 'array', items: closed({ what: text, finish: FINISH_SCHEMA }) },
   meanwhile: { ...closed({ what: text, finish: FINISH_SCHEMA }), type: ['object', 'null'] },
@@ -162,7 +163,7 @@ What has been begun is there to be gone on with: a hole, a wall, a store. The wo
 
 In places goes what ${s.name} calls the places it goes back to, as anybody has a word for the spots of their life. name: its own word; kind: what sort of place it is, other when none of them fits or it is somebody else's; use: what the place is to it and what goes on there; x y z: where it begins or stands. Only places that are there already. A name stays until another is given, so places is [] when there is nothing new to name.
 
-When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. Answer with JSON only.`;
+When there is a plan already and it still holds, set keep_plan to true, plan to [] and design to null: the work goes on with the first part that is not done. If a part that was done has to be done over, put its number in do_again; otherwise do_again is []. Change the plan when what has happened shows that it does not work. A new plan can go on with the design of the old one, also from far away: set keep_design to true and design to null, and what stands of it counts. Otherwise keep_design is false. When only a material in the design is to be another one, it does not have to be drawn again: other_blocks names the block that is drawn and the one to take instead, by their exact game names, and everything else stays as it is. Otherwise other_blocks is []. Answer with JSON only.`;
 
   const user = `# Who ${s.name} is
 ${s.sheet.trim()}

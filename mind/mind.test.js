@@ -318,6 +318,7 @@ test('one look in a chest holds good until somebody has been at it, a word was s
   assert.equal(r.blocked('look_in', at, { ...p, entities: [{ kind: 'player', name: 'Ola', x: 7, y: 64, z: 5 }] }), null); assert.equal(r.blocked('look_in', at, p), null);
   look(); r.chestsChanged(); assert.equal(r.blocked('look_in', at, p), null); look(); t = CHEST_MS + 1; assert.equal(r.blocked('look_in', at, p), null);
   const wool = { item: 'black_wool', count: 2 }; r.record('take', wool, { ok: false, reason: 'not_found' }, p); assert.equal(r.blocked('take', wool, { ...p, inventory: { coal: 9 } }).reason, 'same_chest'); assert.equal(r.blocked('take', { item: 'coal' }, p), null);
+  assert.equal(r.blocked('take', wool, { ...p, where: { ...p.where, x: 60 } }), null, 'other chests stand there'); assert.equal(r.blocked('take', wool, p).reason, 'same_chest');
 });
 
 test('when nothing comes of a project the Director is told, with the facts, and decides', async () => {
@@ -476,6 +477,20 @@ test('after a death far away a new plan keeps the design and what stands of it',
   assert.equal(n, 3, 'it is not asked to measure from afar');
   assert.deepEqual(mind.state.plan.design, { design: { kind: 'k' }, x: 1, y: 64, z: 2, facing: 'south' });
   assert.match(queue.calls.filter((c) => c.role === 'planner').at(-1).req.messages[1].content, /30 of its 40 blocks stand/);
+});
+
+test('one wrong material: the Planner names the one it has, the Strategist puts it in, and nothing is drawn anew', async () => {
+  const log = new EventLog(':memory:', { lifeId: 't' }); let n = 0;
+  const survey = () => ({ questions: [], loaded: true, total: 40, right: 30, parts: {}, needs: { dark_oak_stairs: 10 }, clear: 0, built: false });
+  const body = new FakeBody({ survey, skills: { build: () => ({ ok: false, reason: 'not_finished', details: { out_of: 'dark_oak_stairs' } }) } }); body.perception.inventory = { oak_stairs: 20 };
+  const design = { design_json: '{"kind":"k","roof":"dark_oak_stairs","walls":"stone"}', x: 1, y: 64, z: 2, facing: 'south' };
+  const queue = fakeQueue({ director: () => (++n <= 2 ? goalAnswer({ design, plan: planOf(['put it up', fin('built')]) }) : goalAnswer({ keep_goal: true, keep_plan: true, plan: [], other_blocks: [{ drawn: 'dark_oak_stairs', instead: 'oak_stairs' }] })), planner: () => act('build', { design: { kind: 'k', roof: 'oak_stairs', walls: 'dirt' }, x: 1, y: 64, z: 2, facing: 'south' }) });
+  const mind = start({ log, queue, body });
+  await until(() => log.recent(9, 'plan_set').length === 2);
+  await mind.stop();
+  assert.match(log.recent(20, 'director_woke').map((e) => e.details.trigger).join(), /dark_oak_stairs, of which it owns none, while it owns oak_stairs/);
+  assert.deepEqual(mind.state.plan.design, { design: { kind: 'k', roof: 'oak_stairs', walls: 'stone' }, x: 1, y: 64, z: 2, facing: 'south' });
+  assert.deepEqual(mind.state.plan.parts.map((x) => x.what), ['put it up']); assert.equal(n, 3);
 });
 
 test('a design drawn anew and then kept is the new one, with its wish, not the one from before', async () => {
