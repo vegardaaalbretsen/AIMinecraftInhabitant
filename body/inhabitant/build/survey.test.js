@@ -156,3 +156,9 @@ test("the room round a building ends at the neighbour's, and so does its path: n
   const over = { ...put, '2,66,-4': 'oak_planks' }; for (let z = -4; z < 2; z++) over[`5,67,${z}`] = 'oak_planks'; for (let x = 2; x < 6; x++) over[`${x},66,-4`] = 'oak_planks'; over['5,66,-3'] = 'oak_planks';
   const b2 = world(over); b2.inhabitant = bot.inhabitant; assert.ok(survey(b2, { ...site, design: d }).stands.others.in_way >= 1, 'what stands in its walls does count');
 });
+
+test('a corner post drawn by hand goes up with the wall it stands in, a ladder after it', () => {
+  const d = { ...design, details: [{ block: 'oak_log', from: [0, 1, 0], to: [0, 3, 0], what: 'corner post' }, { block: 'ladder', from: [2, 1, 4], to: [2, 1, 4], facing: 'front', what: 'ladder' }] };
+  const b = planFor(world(), { ...site, design: d }).blocks; const at = (n) => b.findIndex(n); const post = at((x) => x.part === 'corner post' && x.y === 65); const over = at((x) => x.group === 'walls' && x.y === 66);
+  assert.ok(post >= 0 && post < over); assert.ok(at((x) => x.block === 'ladder') > b.findLastIndex((x) => x.group === 'walls'));
+});

@@ -11,7 +11,7 @@ import { compile, DIRS } from './compile.js';
 import { DESIGN_FORMAT } from './design.js';
 import { picture } from './picture.js';
 import { blockInfo } from './info.js';
-import { SOWN, placeOriented, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
+import { SOWN, placeOriented, hasHold, matches, isEmpty, itemFor, REACH, comesWith } from './place.js';
 import { FURNITURE } from '../room.js';
 import { othersWalls, theirsInWay } from './neighbours.js';
 import { openGround, standingOn } from './ground.js';
@@ -237,6 +237,13 @@ export async function clear(bot, pos, protect = new Set(), scaffold = null, step
   return isEmpty(bot.blockAt(pos));
 }
 
+/** A building drawn anew on its old ground: what the old one had there and is gone is no hole in the new one. `mend` put back 28 blocks of a wall that `build` had just taken down for the new drawing, and so on, round after round. */
+export function forgetOld(bot, plan, level) {
+  const l = bot.inhabitant?.leftovers; if (!l?.forget || !plan.blocks.length) return 0; const p = plotOf(plan, level);
+  const want = new Set([...plan.blocks, ...plan.foundation.map((f) => ({ ...f, y: f.top }))].map(key));
+  return l.forget((c) => c.x >= p.x0 && c.x <= p.x1 && c.z >= p.z0 && c.z <= p.z1 && c.y >= level - 1 && !want.has(key(c)));
+}
+
 /**
  * Builds the design. Returns a summary. Throws only when the body cannot go on; a stop leaves it half done, which
  * the next run continues.
@@ -246,6 +253,7 @@ export async function build(bot, a) {
   const plan = planFor(bot, a);
   if (plan.questions.length) throw new Error(`The design leaves open: ${plan.questions.join(' ')}`);
   const emit = bot.inhabitant?.emit ?? (() => {});
+  forgetOld(bot, plan, a.y);
   const buildId = a.build_id ?? a._build_id ?? null;
   const want = new Map(plan.blocks.map((b) => [key(b), b]));
   const protect = new Set();          // blocks of the design that are already right: never broken on the way
@@ -280,6 +288,7 @@ export async function build(bot, a) {
     if (!isEmpty(bot.blockAt(pos))) { if (!(await clear(bot, pos, protect, scaffold, true))) return false; stats.cleared++; } // not the ground under its own feet: it falls in, and stands where the block goes
     // a door is two high and a bed two long: a stone where the other half comes, and the game refuses the whole of it
     if (/_door$|_bed$/.test(b.block)) for (const o of otherHalves(plan.blocks, b)) { const q = new Vec3(o.x, o.y, o.z); if (!isEmpty(bot.blockAt(q)) && bot.blockAt(q).name !== b.block && await clear(bot, q, protect, scaffold)) stats.cleared++; }
+    if (isEmpty(bot.blockAt(pos)) && !hasHold(bot, b)) { stats.failed.push({ ...pos, block: b.block, why: `Nothing to place the ${b.block} against at ${pos} the way the design wants it.` }); return false; } // seen from here: no walk for that
     if (!(await approach(bot, pos, protect, scaffold))) return false;
     placing = true;
     try {
@@ -314,7 +323,7 @@ export async function build(bot, a) {
     const goBack = async () => { const l = missed; missed = []; for (const m of l) { if (stop()) return; if (!matches(bot.blockAt(new Vec3(m.b.x, m.b.y, m.b.z)), m.b) && (inv(bot)[itemFor(m.b.block)] ?? 0) > 0 && !(await placeOne(m.b)) && m.n < 4) missed.push({ b: m.b, n: m.n + 1 }); } };
     // 3. the blocks, in the design's order: floor, walls from the bottom up, openings, roof, decoration
     for (const b of plan.blocks) { if (stop()) return stats; if (b.auto) continue;
-      const at = `${b.group} ${b.y}`; if (missed.length && (at !== row || (inv(bot)[itemFor(b.block)] ?? 0) <= missed.filter((m) => m.b.block === b.block).length)) await goBack();
+      const at = `${b.phase} ${b.y}`; if (missed.length && (at !== row || (inv(bot)[itemFor(b.block)] ?? 0) <= missed.filter((m) => m.b.block === b.block).length)) await goBack();
       row = at;
       if (!matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)) {
         if (CAN_WAIT.has(b.group)) { // its place is cleared, and the work goes on without it

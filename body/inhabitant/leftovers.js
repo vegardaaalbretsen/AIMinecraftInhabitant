@@ -87,6 +87,8 @@ export function installLeftovers(bot, { file = null, builtFile = null } = {}) {
     for (const [k, block] of built) { const [x, y, z] = k.split(',').map(Number); if (Math.hypot(x - me.x, z - me.z) > 48) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && EMPTY(b)) out.push({ x, y, z, block, distance: Math.round(Math.hypot(x - me.x, y - me.y, z - me.z)) }); }
     return out.sort((a, b) => a.distance - b.distance);
   };
+  /** Takes back that something is meant to stand there, where nothing stands any more. @param {(c:{x:number,y:number,z:number})=>boolean} where */
+  const forget = (where) => { let n = 0; for (const k of [...built.keys()]) { const [x, y, z] = k.split(',').map(Number); if (!where({ x, y, z })) continue; const b = bot.blockAt(new Vec3(x, y, z), false); if (b && EMPTY(b)) { built.delete(k); n++; } } if (n) builtChanged = true; return n; };
   /** Whether it stands in a building of its own: walls of it on every side and something of it overhead. */
   const indoors = () => {
     const p = bot.entity?.position?.floored(); if (!p) return false; const has = (x, y, z) => built.has(`${x},${y},${z}`);
@@ -94,7 +96,7 @@ export function installLeftovers(bot, { file = null, builtFile = null } = {}) {
     return any(8, (h) => has(p.x, p.y + 1 + h, p.z)) && SIDES.every(([dx, dz]) => any(14, (i) => [0, 1, 2].some((h) => [-1, 0, 1].some((s) => has(p.x + dx * i + dz * s, p.y + h, p.z + dz * i + dx * s)))));
   };
   const timer = setInterval(save, 10_000); timer.unref?.(); bot.once('end', () => { clearInterval(timer); save(); });
-  bot.inhabitant = { ...(bot.inhabitant ?? {}), leftovers: { standing, drop, gone, indoors, keep: (p) => { drop(p); if (p.block && !LOOSE_THINGS.test(p.block) && built.get(key(p)) !== p.block) { built.set(key(p), p.block); builtChanged = true; } }, isOwn: (b) => !!b?.position && built.has(key(b.position)), isBuilt: (b) => !!b?.position && (built.has(key(b.position)) || MADE.test(b.name ?? '')), since: (t) => groups(standing().filter((c) => c.at >= t)).map(shapeOf) } };
+  bot.inhabitant = { ...(bot.inhabitant ?? {}), leftovers: { standing, drop, gone, forget, indoors, keep: (p) => { drop(p); if (p.block && !LOOSE_THINGS.test(p.block) && built.get(key(p)) !== p.block) { built.set(key(p), p.block); builtChanged = true; } }, isOwn: (b) => !!b?.position && built.has(key(b.position)), isBuilt: (b) => !!b?.position && (built.has(key(b.position)) || MADE.test(b.name ?? '')), since: (t) => groups(standing().filter((c) => c.at >= t)).map(shapeOf) } };
 }
 
 /** Its own, wherever they are, and bare pillars in sight that it does not remember putting up; the nearest first. */
