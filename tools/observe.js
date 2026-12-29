@@ -27,13 +27,13 @@ export function views(places, apart = 24) {
 /** What a life did since a moment, counted from its log. @param {any} db @param {string} since */
 export function did(db, since) {
   const rows = db.prepare('SELECT kind, details FROM events WHERE real_time >= ? ORDER BY id').all(since).map((r) => ({ kind: r.kind, d: JSON.parse(r.details ?? '{}') })); const n = (k) => rows.filter((r) => r.kind === k).length; const skills = {};
-  for (const r of rows) if (r.kind === 'action_result') { const s = skills[r.d.skill] ??= { ok: 0, not: 0, minutes: 0 }; s[r.d.ok ? 'ok' : 'not']++; s.minutes += (r.d.ms ?? 0) / 60_000; }
+  for (const r of rows) if (r.kind === 'action_result') { const s = skills[r.d.skill] ??= { ok: 0, not: 0, minutes: 0 }; s[r.d.ok ? 'ok' : 'not']++; s.minutes += (r.d.ms ?? 0) / 60_000; if (r.d.details?.placed) s.blocks_placed = (s.blocks_placed ?? 0) + r.d.details.placed; if (!r.d.ok) { const w = r.d.missing?.length ? `refused, it lacked: ${r.d.missing.join(', ')}` : String(r.d.message ?? r.d.reason ?? '').trim().split('\n').at(-1); s.last_time_not = w.slice(0, 200); } }
   for (const s of Object.values(skills)) s.minutes = +s.minutes.toFixed(1); const last = (k) => { const r = db.prepare('SELECT details FROM events WHERE kind = ? ORDER BY id DESC LIMIT 1').get(k); return r ? JSON.parse(r.details) : null; };
   return { goal: last('goal_set')?.goal ?? null, project: last('project_set')?.project ?? last('project_set')?.what ?? null, projects_finished: n('project_finished'), projects_failed: n('project_failed'), lines_said: n('said'), skills };
 }
 
 export function reportMessages(facts, images) {
-  const system = `You are an observer of a Minecraft survival world in which a few characters live as ordinary players and choose for themselves what to do. The pictures are taken from the air over the place where they live; the numbers are counted from their logs. You write for the people who build the characters' minds and want to know how the world really looks and what gets in the way.
+  const system = `You are an observer of a Minecraft survival world in which a few characters live as ordinary players and choose for themselves what to do. The pictures are taken from the air over the place where they live; the numbers are counted from their logs. In them, not means that an action did not get all the way: it may still have done much of its work (blocks_placed), or have been refused at once and cost no time. You write for the people who build the characters' minds and want to know how the world really looks and what gets in the way.
 
 sees: what the pictures show, plainly, in three or four sentences. Say nothing they do not show.
 problems: what an ordinary player would shake their head at, the worst first: ruins, open walls and roofs, torn up ground, things left lying about, buildings in each other's way, places nothing leads to, work that fails again and again or takes very long. where: how to find it in which picture, or in whose log. shown_by: picture or log.
@@ -62,7 +62,7 @@ async function main() {
     try {
       for (const v of views(homes).slice(0, 3)) for (const [dx, dz] of [[24, 24], [-24, -24]]) {
         const p = { x: v.x + dx, y: v.y + 24, z: v.z + dz }; await rcon.command(`tp Onlooker ${p.x} ${p.y} ${p.z}`); await wait(4000); const hold = setInterval(() => { bot.entity.position.set(p.x, p.y, p.z); bot.entity.velocity.set(0, 0, 0); }, 5); // nothing holds it up there
-        try { await bot.lookAt(new Vec3(v.x, v.y, v.z), true); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
+        try { await wait(800); /* it has fallen a little before it is held, and would look from there */ await bot.lookAt(new Vec3(v.x, v.y, v.z), true); const f = `${stamp}-${pictures.length + 1}.jpg`; await draw(bot, path.join(dir, f)); pictures.push(f); } finally { clearInterval(hold); }
       }
     } finally { release(); }
   } finally { bot.quit(); rcon.close(); }
