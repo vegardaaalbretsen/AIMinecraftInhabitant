@@ -364,7 +364,19 @@ export async function build(bot, a) {
   }
   stats.wrong = plan.blocks.filter((b) => !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)).length;
   stats.failed = stats.failed.filter((f) => bot.blockAt(new Vec3(f.x, f.y ?? 0, f.z))?.name !== f.block).slice(-10);
+  // what is left and why: one built sixteen times on a ladder with nothing behind it, and was only ever told "not finished"
+  const told = notPlaced(plan.blocks.filter((b) => !b.auto && !matches(bot.blockAt(new Vec3(b.x, b.y, b.z)), b)), stats.failed);
+  if (told && !stats.out_of && !bot.interrupt_code) { skills.log(bot, told); stats.stuck = stats.failed.length > 0; }
   return stats;
+}
+
+/** Which blocks of the design do not stand, and what was in the way, in words. @param {any[]} wrong @param {any[]} failed */
+export function notPlaced(wrong, failed) {
+  if (!wrong.length) return null;
+  const by = new Map();
+  for (const b of wrong) { const f = failed.find((x) => x.x === b.x && x.y === b.y && x.z === b.z); const why = f ? f.why.replace(/ at \(-?\d+, -?\d+, -?\d+\)/g, ' there').replace(/[.\s]+$/, '') : 'no reason seen'; const k = `${b.block}|${why}`; by.set(k, [...(by.get(k) ?? []), b]); }
+  const parts = [...by].slice(0, 5).map(([k, l]) => { const [block, why] = k.split('|'); return `${l.length} ${block} (${l[0].part}) at ${l.slice(0, 4).map((b) => `${b.x} ${b.y} ${b.z}`).join(', ')}${l.length > 4 ? ' and more' : ''}: ${why}`; });
+  return `Not as drawn yet: ${parts.join('; ')}. Building again places the same blocks: where one cannot stand as it is drawn, something there or the drawing has to change first.`;
 }
 
 /** Scaffold-kind blocks standing above the ground within 3 blocks of the building that the design does not have. */

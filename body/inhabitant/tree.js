@@ -20,8 +20,9 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -
 /** Whether a log is part of something built: it, or one of the logs it hangs together with, touches planks, glass, a door or the like. */
 export function isBuiltIn(bot, p) {
   const seen = new Set([String(p)]); const todo = [p]; const name = bot.blockAt(p, false)?.name;
+  const bare = !growsHere(bot, p); // cobblestone beside a trunk with leaves is what somebody climbed on; beside a bare post it is a wall
   while (todo.length && seen.size < 60) { const at = todo.pop();
-    for (const [x, y, z] of SIDES) { const q = at.offset(x, y, z); const n = bot.blockAt(q, false)?.name ?? ''; if (MADE.test(n)) return true; if (n === name && isTrunk(n) && !seen.has(String(q))) { seen.add(String(q)); todo.push(q); } } }
+    for (const [x, y, z] of SIDES) { const q = at.offset(x, y, z); const n = bot.blockAt(q, false)?.name ?? ''; if (MADE.test(n) || (bare && /cobblestone$/.test(n))) return true; if (n === name && isTrunk(n) && !seen.has(String(q))) { seen.add(String(q)); todo.push(q); } } }
   return false;
 }
 
@@ -36,10 +37,10 @@ export async function fell(bot, name, count = 1, { whole = collectOre, collect =
     const near = all.find((p) => !built.has(String(p)));
     if (!near && built.size) break;
     if (!near || !growsHere(bot, near)) { await collect(bot, name, Math.max(1, count - got()), [...built.values()]); break; }
-    const r = await whole(bot, name, [name], undefined);
+    const r = await whole(bot, name, [name], undefined, { leave: [...built.values()] }); // else it goes to the nearest log of all, a post, and gets nothing
     left = r.left_of_vein; if (!r.mined) break;
     trees++;
   }
-  const [posts] = built.values(); if (posts) skills.log(bot, `No tree: ${built.size} ${name} in sight belong to something built, and were left standing.`);
+  const [posts] = built.values(); if (posts) skills.log(bot, `No tree: ${built.size} ${name} in sight belong to something built, and were left standing. \`search\` for ${name} passes those by and looks for a real tree.`);
   return { trees, told: `felled ${trees} ${trees === 1 ? 'tree' : 'trees'}${left ? `; ${left} logs of the last one are still in sight, out of reach` : ''}${posts ? `; ${built.size} ${name} in sight, as at ${posts.x} ${posts.y} ${posts.z}, are part of something somebody built, and were left: no tree, and without them it stands open. \`dig\` takes a single one, if that is meant` : ''}` };
 }
