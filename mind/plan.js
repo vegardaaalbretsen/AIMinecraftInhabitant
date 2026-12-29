@@ -114,6 +114,13 @@ export function roomWords(s, name = 'it') {
   return `before this is begun: with what is to stand in it, ${left} blocks of floor are left free, in all its rooms together. Walk through a whole day in it, and then through one a season from now: everything ${name} will own by then and where it is put, what is worked on indoors, who comes by and where they sit and sleep, what one sees standing in the middle of it. It takes ${s.total} blocks; one with four times that room takes little more than twice as many, and can be built in turns, the first part lived in while the rest grows. If it is too small for that life, set keep_design to false and wish again, with from_old true or on a new sheet, and say in the wish how many blocks wide and deep it is and which rooms it has. If it is as large as ${name} wants it to be, answer as before`;
 }
 
+/** When all that is missing is something that stands in the building: told, for one owned all of it in pieces and waited days for the last. */
+function onlyFurniture(s, owned) {
+  const count = {}; for (const c of s.contents ?? []) if (!c.stands) count[c.block] = (count[c.block] ?? 0) + 1;
+  const short = Object.entries(s.needs).map(([k, n]) => { const o = owned(k); return [k, n - o.carried - o.stored]; }).filter(([, n]) => n > 0);
+  return short.length && short.every(([k, n]) => (count[k] ?? 0) >= n) ? `Of the building itself nothing is missing: floor, walls and roof can go up with what is owned. What is missing (${short.map(([k, n]) => `${n} ${k}`).join(', ')}) only stands in it, and can be set in on any later day.` : '';
+}
+
 /** A design held against its site, in words, with what is owned beside what it takes, and its own things near by. */
 export function describeSurvey(s, owned, things = [], torn = null, own = null) {
   if (!s) return 'It has not been measured yet.';
@@ -132,7 +139,7 @@ export function describeSurvey(s, owned, things = [], torn = null, own = null) {
   return [
     lieOf(s, things),
     `${s.right} of its ${s.total} blocks stand${s.right ? ` (${Object.entries(s.parts).map(([k, v]) => `${k} ${v.done}/${v.of}`).join(', ')})` : ''}.`,
-    `It still takes: ${needs.join(', ') || 'nothing more'}.`,
+    `It still takes: ${needs.join(', ') || 'nothing more'}.`, onlyFurniture(s, owned),
     s.stand_on ? `Besides that it has to carry 8 or more blocks to stand on while it builds high (${s.stand_on.join(', ')}); they are taken down again.` : '',
     s.fill ? `${s.fill} of those only fill up the ground under and round it, because it falls away there; on flat ground they are not needed.` : '',
     liftWords(s) ?? '', groundWords(s, own) ?? '',

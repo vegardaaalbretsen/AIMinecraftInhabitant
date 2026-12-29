@@ -1,25 +1,29 @@
 // The photograph skill: walk to a spot with a view of x y z, look at it, and take a picture with Mindcraft's camera
 // (which renders what the bot's own eyes see). The picture is saved under data/<life>/photos; the result gives the
-// file. The camera costs about 350 MB while it runs, so it is started for one picture and closed again.
+// file. The camera costs about 350 MB while it runs, so it runs in a process of its own, for one picture.
 import pf from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
 import path from 'node:path';
+import { fork } from 'node:child_process';
 import { mkdirSync, writeFileSync, statSync, rmSync } from 'node:fs';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', '..', '..');
 
-/**
- * Closes the camera without destroying its GL context. Mindcraft's close() destroys the context while three.js
- * still has buffers to free, and the error that follows ends the whole process. A context left behind costs a
- * little memory per picture; pictures are rare.
- */
-function closeCamera(cam) {
-  cam.closed = true;
-  cam.ready = false;
-  clearInterval(cam.tween_timer);
-  try { cam.worldView?.removeListenersFromBot(cam.bot); } catch { /* it never finished starting */ }
-  for (const w of cam.viewer?.world?.workers ?? []) { try { w.terminate(); } catch { /* gone */ } }
+const NEAR = 4; // chunks drawn round it
+
+/** Sends what stands round it to a process that draws it and ends (camera-child.js); the file is there when this returns. */
+export async function draw(bot, file) {
+  const e = bot.entity; const cx = Math.floor(e.position.x / 16); const cz = Math.floor(e.position.z / 16); const at = (p) => ({ x: p.x, y: p.y, z: p.z });
+  const columns = []; for (let x = cx - NEAR; x <= cx + NEAR; x++) { for (let z = cz - NEAR; z <= cz + NEAR; z++) { const c = bot.world.getColumn(x, z); if (c) columns.push({ x, z, json: c.toJson() }); } await wait(0); }
+  const child = fork(path.join(ROOT, 'body', 'inhabitant', 'build', 'camera-child.js'), [], { cwd: path.join(ROOT, 'body'), serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+  let end; try {
+    const answer = new Promise((r) => { child.once('message', r); child.once('error', (x) => r({ ok: false, error: x.message })); child.once('exit', (code) => r({ ok: false, error: `it ended with ${code}` })); });
+    child.send({ username: bot.username, version: bot.version, distance: NEAR, file, columns, entity: { position: at(e.position), height: e.height, yaw: e.yaw, pitch: e.pitch },
+      entities: Object.values(bot.entities).filter((x) => x !== e && x.position).map((x) => ({ id: x.id, name: x.name, position: at(x.position), width: x.width, height: x.height, username: x.username })) });
+    const given = await Promise.race([answer, new Promise((r) => { end = setInterval(() => { if (bot.interrupt_code) r({ ok: false, error: 'stopped before it had looked' }); }, 300); }), wait(100_000).then(() => ({ ok: false, error: 'timed out' }))]);
+    if (!given.ok) throw new Error(`The camera gave no picture: ${given.error}`);
+  } finally { clearInterval(end); if (child.exitCode === null) child.kill(); }
 }
 
 /** One camera at a time on this computer, whoever's eyes they are: three at once would take a gigabyte. Returns what gives the turn back. */
@@ -74,24 +78,16 @@ export const PHOTO_SKILLS = {
       if (!placed) throw new Error('No dry spot with a view found.');
       if (bot.interrupt_code) return;
       await bot.lookAt(target, true);
-      const { Camera } = await import('../../src/agent/vision/camera.js');
       const dir = path.join(ROOT, 'data', bot.inhabitant?.lifeName ?? 'photos', 'photos');
       mkdirSync(dir, { recursive: true });
-      const free = await turnForCamera(bot); const cam = new Camera(bot, dir, 4);
+      const free = await turnForCamera(bot);
       try {
-        await Promise.race([new Promise((r) => cam.once('ready', r)), wait(60_000)]);
-        if (!cam.ready) throw new Error(`The camera did not start: ${cam.error?.message ?? 'timed out'}`);
-        // the chunks are meshed in a worker: wait until every section is drawn (at most 30 s), then a moment more
-        await wait(1500);
-        await Promise.race([cam.viewer.world.waitForChunksToRender(), wait(30_000)]);
-        await wait(1000);
         await bot.lookAt(target, true);
-        const buf = await cam.render();
         const file = path.join(dir, `${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`);
-        writeFileSync(file, buf);
+        await draw(bot, file);
         a._file = file;
         return { file, from: bot.entity.position.floored(), looking_at: { x: a.x, y: a.y, z: a.z } };
-      } finally { closeCamera(cam); free(); }
+      } finally { free(); }
     },
     done: (bot, a) => !!a._file,
   },

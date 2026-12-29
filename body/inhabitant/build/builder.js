@@ -76,7 +76,7 @@ export function materialsNeeded(bot, plan, contents = true) {
 
 export function missingMaterials(bot, plan) {
   const have = inv(bot);
-  return Object.entries(materialsNeeded(bot, plan)).filter(([k, v]) => (have[k] ?? 0) < v).map(([k, v]) => `${v - (have[k] ?? 0)} more ${k}`);
+  return Object.entries(materialsNeeded(bot, plan)).filter(([k, v]) => (have[k] ?? 0) < v).map(([k, v]) => `${v - (have[k] ?? 0)} more ${k}${/_bed$/.test(k) ? ' (a bed of any other colour set in its place does as well; a dye colours it later)' : ''}`);
 }
 
 /** What the rest does not rest on: a gap for a door can stay open while the roof goes on. */

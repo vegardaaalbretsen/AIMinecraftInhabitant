@@ -27,6 +27,7 @@ const SOIL = new Set(['dirt', 'grass_block']);
 /** Whether the block in the world is what the design wants there: the same block, with the states it names. */
 export function matches(block, want) {
   if (block && want.block === 'torch' && block.name === 'wall_torch') return true; // a torch in the drawing may hang on the wall beside it
+  if (block && /_bed$/.test(want.block) && /_bed$/.test(block.name)) return true; // a bed is a bed, whatever its colour and however it lies: a finished house was refused twenty times for two white ones
   if (!block || !(block.name === want.block || (SOIL.has(block.name) && SOIL.has(want.block)))) return false;
   const props = block.getProperties?.() ?? {};
   for (const [k, v] of Object.entries(want.props ?? {})) if (k in props && String(props[k]) !== String(v)) return false;
