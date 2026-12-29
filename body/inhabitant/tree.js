@@ -26,14 +26,17 @@ export function isBuiltIn(bot, p) {
 /** Takes whole trees until it has gained `count` logs. The posts of a building are no trees: one took ten logs out of its neighbour's walls, twice, and never knew. */
 export async function fell(bot, name, count = 1, { whole = collectOre, collect = skills.collectBlock } = {}) {
   const from = inv(bot)[name] ?? 0; const got = () => (inv(bot)[name] ?? 0) - from;
-  let trees = 0; let left = 0; const built = new Map();
-  while (!bot.interrupt_code && trees < MOST && (!trees || got() < count)) {
+  let trees = 0; let left = 0; let loose = 0; const built = new Map();
+  while (!bot.interrupt_code && trees < MOST && loose < 200 && (!(trees + loose) || got() < count)) {
     const me = bot.entity.position;
-    const all = bot.findBlocks({ matching: (b) => b?.name === name, maxDistance: 32, count: 200 }).sort((a, b) => a.distanceTo(me) - b.distanceTo(me));
+    const all = bot.findBlocks({ matching: (b) => b?.name === name, maxDistance: 64, count: 300 }).sort((a, b) => a.distanceTo(me) - b.distanceTo(me));
     for (const p of all) if (!built.has(String(p)) && isBuiltIn(bot, p)) built.set(String(p), p);
     const near = all.find((p) => !built.has(String(p)));
     if (!near && built.size) break;
-    if (!near || !growsHere(bot, near)) { await collect(bot, name, Math.max(1, count - got()), [...built.values()]); break; }
+    // logs that lie about are taken one at a time, and looked at anew each time: left to go on by itself, `collect` took
+    // every post that came in sight on the way, 31 out of a neighbour's walls, and a pillager shot through the gaps
+    if (!near) { await collect(bot, name, 1, []); break; }
+    if (!growsHere(bot, near)) { const had = got(); await collect(bot, name, 1, [...built.values()]); loose++; if (got() <= had) break; continue; }
     const r = await whole(bot, name, [name], undefined, { leave: [...built.values()] }); // else it goes to the nearest log of all, a post, and gets nothing
     left = r.left_of_vein; if (!r.mined) break;
     trees++;
