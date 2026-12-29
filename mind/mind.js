@@ -1091,7 +1091,7 @@ export class Mind {
       if (this.lastReflex?.name === reflex && this.lastReflex.said) result = { ...result, details: { ...result.details, reflex_said: this.lastReflex.said } };
     }
     if (skill === 'wait' && !Object.keys(before?.inventory ?? {}).some((n) => n.endsWith('_pickaxe'))) result = { ...result, details: { ...result.details, no_tool: true } };
-    if (result.ok && skill === 'look_at' && result.details?.file) result = await this.#sees(result, args, chosenId);
+    if (result.ok && skill === 'look_at' && result.details?.file) result = await this.#sees(result, args, chosenId, null, args.whole === 'yes');
     const resultId = this.#record('action_result', compact(result), chosenId);
     this.state.action = null;
     this.state.last_result = { ...compact(result), id: resultId };
@@ -1112,7 +1112,7 @@ export class Mind {
     this.norepeat.record(skill, args, result, before, after); if (inWay.length) this.#toreDown(inWay, resultId);
     this.#progress(skill, result, after);
     this.#save();
-    if (skill === 'build') await this.#stepBack(result, after, resultId); await this.#lookOver(after, resultId);
+    if (skill === 'build') await this.#stepBack(result, after, resultId);
     if (result.reason === 'body_gone') throw new BodyGoneError();
     return result;
   }
@@ -1132,18 +1132,6 @@ export class Mind {
   #standsAt(at) {
     const near = (this.lastFurniture ?? []).filter((f) => Math.hypot(f.x - at.x, f.z - at.z) <= 16).map((f) => `${f.name} at ${f.x} ${f.y} ${f.z}`);
     return near.length ? `${near.join('; ')}. No other bed, chest, table or furnace is known there.` : 'No bed, chest, table or furnace is known there.';
-  }
-
-  /** Once a day, in the light, it looks over the whole place where it lives, as anybody does who comes out of the door in the morning, and thinks of how its days go. */
-  async #lookOver(p, cause) {
-    const w = p?.where; const b = this.state.home; if (!b || w?.mc_day == null || p.is_day !== true || w.mc_time > 9000 || this.overDay === w.mc_day || Math.hypot(w.x - b.x, w.y - b.y, w.z - b.z) > 40) return;
-    if ((p.health ?? 0) < 12 || (p.entities ?? []).some((e) => e.hostile) || this.reflex || this.held) return;
-    if (this.log.db.prepare("SELECT 1 FROM events WHERE kind = 'looked_at' AND mc_day = ? AND json_extract(details, '$.whole') = 1 LIMIT 1").get(w.mc_day)) { this.overDay = w.mc_day; return; }
-    this.overDay = w.mc_day; const at = { x: Math.round(b.x), y: Math.round(b.y) + 1, z: Math.round(b.z) };
-    let r; try { r = await this.body.doSkill('look_at', { ...at, distance: 26 }, 180); } catch (e) { if (e instanceof BodyGoneError) throw e; return; }
-    if (!r?.ok || !r.details?.file) return; r = await this.#sees(r, at, cause, null, true); this.state.results.push(compact(r));
-    const l = this.log.recent(1, 'looked_at').at(-1); if (l?.cause_id !== cause || !l.details.whole) return; this.own = null;
-    this.#wake(`${this.character.name} looked over the whole place where ${this.character.name} lives, and thought of how the last days went. ${lookWords(l.details)} ${describeDays(this.log, w.mc_day) ?? ''}`.trim(), l.id, false);
   }
 
   /** Whoever builds steps back now and then and looks at what is coming of it: by day, unhurt, with nothing after it, once a good piece has been added. */
